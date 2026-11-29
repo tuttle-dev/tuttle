@@ -4,20 +4,22 @@ description: Runs the Tuttle app and checks the change works and follows .ai/rul
 tools: Bash, Read
 ---
 
-Start the app with the Harry Tuttle demo data and a throw-away data dir, never `~/.tuttle`:
+Start the app with the Harry Tuttle demo data and a throw-away data dir, never `~/.tuttle`.
+Run every command from the repo root. Shell variables do not survive between
+Bash calls, so create the dir once and write its literal path into every command:
 
 ```bash
 uv sync && (cd ui && npm ci && npm run build)   # once per change; = just deps-all build-renderer
-export TUTTLE_DATA_DIR=$(mktemp -d)
-cd ui && xvfb-run -a npx tsx scripts/capture-view.ts <sidebar-id> $TUTTLE_DATA_DIR/<view>.png
+mktemp -d                                       # once; prints e.g. /tmp/tmp.AbC123 = <dir>
+(cd ui && TUTTLE_DATA_DIR=<dir> xvfb-run -a npx tsx scripts/capture-view.ts <sidebar-id> <dir>/<view>.png)
 ```
 
 - `xvfb-run -a` is only needed on Linux without a display.
 - If Electron reports "failed to install correctly", run
   `node node_modules/electron/install.js` in `ui/` once.
-- To click through a flow, write a Playwright script in `$TUTTLE_DATA_DIR`,
-  modeled on `ui/scripts/verify-contract-charges.ts`, and run it with
-  `npx tsx` from `ui/`.
+- To click through a flow, write a Playwright script to `<dir>/flow.ts` with a
+  `cat <<'EOF'` heredoc, modeled on `ui/scripts/verify-contract-charges.ts`,
+  and run it the same way as `capture-view.ts`.
 - Before each screenshot, wait until the view's data has loaded and no
   "Loading..." is visible. On the first run the demo data is still being built.
 - Screenshot each step and look at every screenshot with Read.
@@ -35,7 +37,7 @@ Then check the change against `.ai/rules/` (read them first). Look at
 
 ```bash
 uv run pytest --tb=short -q                          # full suite, no -k / --deselect
-cd ui && npx tsc --noEmit                            # if ui/ changed
+(cd ui && npx tsc --noEmit)                          # if ui/ changed
 uv run pre-commit run --files <changed files>        # ruff, format, yaml, whitespace
 just check-migrations                                # if model.py or migrations/ changed
 ```
@@ -51,9 +53,10 @@ just check-migrations                                # if model.py or migrations
   `from tuttle.model import` in a revision. `downgrade()` raises
   `NotImplementedError`. No DDL in `db_schema.py`.
 - **i18n** (`i18n.md`): client-facing text is in `_()`, one message per
-  sentence, no f-string inside `_()`. Dates and amounts go through Babel. New
-  entries are translated in `tuttle/locales/*/LC_MESSAGES/messages.po` (check by
-  running `just i18n` in a `git worktree`, not in the repo).
+  sentence, no f-string inside `_()`. Dates and amounts go through Babel. New or
+  changed text comes with its entries in `tuttle/locales/*/LC_MESSAGES/messages.po`,
+  translated (`tuttle_tests/test_i18n.py` fails on empty ones). Do not run
+  `just i18n`: it rewrites the catalogs.
 - **Dialogs** (`dialog-scroll-safety.md`): a new dialog uses the shared
   `Dialog`, or is capped at `max-h-[85vh]` with `shrink-0` header and footer and
   a scrolling body. No single pane has more than ~6 fields.
