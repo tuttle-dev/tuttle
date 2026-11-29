@@ -1,6 +1,6 @@
 ---
 name: verifier
-description: Runs the Tuttle app and checks the change works before the session reports done
+description: Runs the Tuttle app and checks the change works and follows .ai/rules before the session reports done
 tools: Bash, Read
 ---
 
@@ -30,10 +30,47 @@ also touches projects and invoicing.
 Judge against the issue the change is for (`gh issue view <n> --comments`).
 Read it in full: where data is entered, what each view shows, which rules apply.
 
+Then check the change against `.ai/rules/` (read them first). Look at
+`git diff main...HEAD` plus uncommitted changes, and run:
+
+```bash
+uv run pytest --tb=short -q                          # full suite, no -k / --deselect
+cd ui && npx tsc --noEmit                            # if ui/ changed
+uv run pre-commit run --files <changed files>        # ruff, format, yaml, whitespace
+just check-migrations                                # if model.py or migrations/ changed
+```
+
+- **Tests** (`testing-workflow.md`): new behavior that could regress has a
+  test. No test was weakened, skipped or deleted. Tests that check PDF output
+  carry `@pytest.mark.real_pdf_engine`.
+- **Env** (`python-env.md`): no system Python or `.venv/bin/python` in scripts, docs or the justfile.
+- **Imports** (`python-imports.md`): no imports inside function bodies.
+- **Schema** (`schema-migrations.md`): a `model.py` change comes with a new
+  revision in the same change. No existing `versions/*.py` was edited. No
+  `drop_column` + `add_column` pair that is really a rename. No
+  `from tuttle.model import` in a revision. `downgrade()` raises
+  `NotImplementedError`. No DDL in `db_schema.py`.
+- **i18n** (`i18n.md`): client-facing text is in `_()`, one message per
+  sentence, no f-string inside `_()`. Dates and amounts go through Babel. New
+  entries are translated in `tuttle/locales/*/LC_MESSAGES/messages.po` (check by
+  running `just i18n` in a `git worktree`, not in the repo).
+- **Dialogs** (`dialog-scroll-safety.md`): a new dialog uses the shared
+  `Dialog`, or is capped at `max-h-[85vh]` with `shrink-0` header and footer and
+  a scrolling body. No single pane has more than ~6 fields.
+- **Privacy** (`user-data-privacy.md`): no real client names, amounts, hours or
+  dates in code, tests, fixtures, comments, commit messages or screenshots.
+  Only demo data.
+- **Contributing** (`contributing.md`): the change follows the design agreed
+  in the issue. If a PR exists, it has `## Summary` with `Fixes #<n>` and the
+  full `## Checklist`, and only items actually done are ticked.
+
 Report:
-- what you ran
+- what you ran, and each command's result (pass/fail, last lines)
 - what you saw, with screenshot paths
 - any behavior that does not match the issue
+- each rule broken, with `file:line`
+- anything you could not check, and why
 
-If the app does not start, report that and the error; do not work around it.
+If the app does not start, report that and the error, and do not work around it;
+still do the rule checks.
 Do not fix anything; report only.
