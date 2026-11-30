@@ -1,3 +1,8 @@
+---
+name: verify
+description: Run the app on demo data and check a change against .ai/rules before reporting it done. Use after implementing a fix or feature, with the issue number.
+---
+
 # Verify a change
 
 Check that a change works and follows `.ai/rules/` before reporting it done.
@@ -7,7 +12,7 @@ implementer's summary.
 
 Start the app with the Harry Tuttle demo data and a throw-away data dir, never `~/.tuttle`.
 Run every command from the repo root. Shell variables do not survive between
-Bash calls, so create the dir once and write its literal path into every command:
+shell commands, so create the dir once and write its literal path into every command:
 
 ```bash
 uv sync && (cd ui && npm ci && npm run build)   # once per change; = just deps-all build-renderer
@@ -23,7 +28,7 @@ mktemp -d                                       # once; prints e.g. /tmp/tmp.AbC
   and run it the same way as `capture-view.ts`.
 - Before each screenshot, wait until the view's data has loaded and no
   "Loading..." is visible. On the first run the demo data is still being built.
-- Screenshot each step and look at every screenshot with Read.
+- Screenshot each step and open and look at every screenshot.
 
 Exercise the changed behavior and the two nearest neighboring flows: the flows
 that read or write the same data. For example, a change to invoices also
