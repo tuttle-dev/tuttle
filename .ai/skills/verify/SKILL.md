@@ -26,8 +26,9 @@ mktemp -d                                       # once; prints e.g. /tmp/tmp.AbC
 - To click through a flow, write a Playwright script to `<dir>/flow.ts` with a
   `cat <<'EOF'` heredoc, modeled on `ui/scripts/verify-contract-charges.ts`,
   and run it the same way as `capture-view.ts`.
-- Before each screenshot, wait until the view's data has loaded and no
-  "Loading..." is visible. On the first run the demo data is still being built.
+- Before each screenshot, wait until the view's data has loaded: `capture-view.ts`
+  does this; in a flow script wait until `[aria-busy="true"]` (the loading
+  placeholder) is hidden. On the first run the demo data is still being built.
 - Screenshot each step and open and look at every screenshot.
 
 Exercise the changed behavior and the two nearest neighboring flows: the flows
