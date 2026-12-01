@@ -658,18 +658,19 @@ class TestBillingPeriods:
             session, created=made(45), title="Invoice {contract} for the period ending {date}", event="contract.period_end"
         )
         generate_tasks(session, TODAY)
-        last_end = TODAY.replace(day=1) - datetime.timedelta(days=1)
+        # On a month's last day, today itself is the latest period end.
+        last_end = days(1).replace(day=1) - datetime.timedelta(days=1)
         (task,) = tasks_of(session, r)
         assert task.due_date == last_end
         assert task.key == f"rule:{r.id}:contract:{ct.id}:{last_end.isoformat()}"
-        next_end = add_months(TODAY.replace(day=1), 1) - datetime.timedelta(days=1)
+        next_end = add_months(last_end, 1, 31)
         assert evaluate(r, session, TODAY).next.trigger == next_end
 
     def test_each_period_keeps_its_own_task(self, session):
         contract(session, client(session), start=add_months(TODAY, -6, 1))
         r = rule(session, created=made(45), event="contract.period_end")
         generate_tasks(session, TODAY)
-        generate_tasks(session, add_months(TODAY, 1))
+        generate_tasks(session, add_months(TODAY, 1, 31))
         assert len(tasks_of(session, r, "pending")) == 2
 
     def test_the_last_period_ends_with_the_contract(self, session):
