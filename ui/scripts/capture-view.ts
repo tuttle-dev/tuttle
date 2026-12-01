@@ -22,9 +22,11 @@ const VIEW_LABELS: Record<string, string> = {
   invoicing: "Invoicing",
   tax: "Tax & Reserves",
   salary: "Salary",
+  tasks: "Tasks",
   import: "Import",
   timeline: "Timeline",
   projects: "Projects",
+  expenses: "Expenses",
   contracts: "Contracts",
   clients: "Clients",
   contacts: "Contacts",
@@ -107,7 +109,10 @@ async function main() {
   console.log(`Navigating to ${label}...`);
   const navButton = window.locator("nav button", { hasText: label });
   await navButton.click();
-  await window.waitForTimeout(2500);
+  await window.waitForTimeout(500);
+  // LoadingState (aria-busy) stays up until the view's data arrives; slow on a fresh demo DB.
+  await window.locator('[aria-busy="true"]').first().waitFor({ state: "hidden", timeout: 60000 });
+  await window.waitForTimeout(500);
 
   const rawPath = outPath.replace(/\.png$/, ".raw.png");
   await window.screenshot({ path: rawPath, type: "png" });

@@ -12,7 +12,7 @@ export function LoadingState() {
     return () => clearTimeout(t);
   }, []);
   return (
-    <div className="flex-1 flex items-center justify-center text-sm text-muted">
+    <div aria-busy="true" className="flex-1 flex items-center justify-center text-sm text-muted">
       {visible && "Loading…"}
     </div>
   );
