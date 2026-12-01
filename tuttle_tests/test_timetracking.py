@@ -254,8 +254,8 @@ def test_df_to_records_with_tz_aware_data():
     """
     from tuttle.app.timetracking.aggregation import df_to_records
 
-    begin = pandas.to_datetime(["2026-07-01 09:00:00", "2026-12-01 09:00:00"], utc=True).tz_convert("CET")
-    end = pandas.to_datetime(["2026-07-01 11:00:00", "2026-12-01 11:00:00"], utc=True).tz_convert("CET")
+    begin = pandas.to_datetime(["2020-07-01 09:00:00", "2099-12-01 09:00:00"], utc=True).tz_convert("CET")
+    end = pandas.to_datetime(["2020-07-01 11:00:00", "2099-12-01 11:00:00"], utc=True).tz_convert("CET")
 
     df = pandas.DataFrame(
         {
