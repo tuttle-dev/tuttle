@@ -1,3 +1,8 @@
+---
+name: readme-screenshots
+description: Take screenshots of Tuttle app views for the README. Use when updating, refreshing, or regenerating README screenshots.
+---
+
 # README Screenshots
 
 Take screenshots of Tuttle app views for the README. Use when updating,
