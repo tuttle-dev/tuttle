@@ -172,8 +172,21 @@ def compute_planned_revenue(
 
     With *tracked_only*, only work before today counts: what is ready to invoice.
     """
+    by_project = planned_revenue_by_project(projects, time_data, currency, invoices, left_out, tracked_only)
+    return sum((amount for _, amount in by_project), Decimal(0)).quantize(Decimal("0.01"))
+
+
+def planned_revenue_by_project(
+    projects: List[Project],
+    time_data: Optional[DataFrame] = None,
+    currency: Optional[str] = None,
+    invoices: Optional[List[Invoice]] = None,
+    left_out: Optional[List[str]] = None,
+    tracked_only: bool = False,
+) -> List[tuple[Project, Decimal]]:
+    """:func:`compute_planned_revenue` per project: (project, net revenue) for each project with planned work."""
     if time_data is None or time_data.empty:
-        return Decimal(0)
+        return []
 
     today = datetime.date.today()
     year_start = datetime.date(today.year, 1, 1)
@@ -182,7 +195,7 @@ def compute_planned_revenue(
     tag_to_project = {p.tag: p for p in projects if p.tag and p.contract}
 
     if not tag_to_project:
-        return Decimal(0)
+        return []
 
     tag_to_workday = {tag: p.contract.units_per_workday for tag, p in tag_to_project.items()}
 
@@ -190,11 +203,11 @@ def compute_planned_revenue(
     mask = (idx_dates >= year_start) & (idx_dates <= year_end)
     planned = drop_invoiced(drop_completed(time_data[mask], projects), invoices or [])
     if planned.empty:
-        return Decimal(0)
+        return []
 
     planned_by_tag = sum_hours_by_tag(planned, tag_to_workday)
 
-    total = Decimal(0)
+    by_project = []
     for tag, hours in planned_by_tag.items():
         project = tag_to_project.get(tag)
         if not project:
@@ -212,9 +225,9 @@ def compute_planned_revenue(
                     left_out.append(planned_work_label(project))
                 continue
             revenue = converted
-        total += revenue
+        by_project.append((project, revenue))
 
-    return total.quantize(Decimal("0.01"))
+    return by_project
 
 
 def compute_vat_reserves(
