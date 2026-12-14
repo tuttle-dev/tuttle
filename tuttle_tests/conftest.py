@@ -78,7 +78,7 @@ def blank_pdfs():
     demo data renders 140 of them. Templates still render to HTML, and the blank
     page is a valid PDF that e-invoice XML can be embedded into.
 
-    Session-scoped so it also covers session fixtures such as ``rpc_env``.
+    Session-scoped so it also covers fixtures set up before a test, such as ``rpc_env``.
     Tests that check the PDFs themselves are marked ``real_pdf_engine``.
     """
     with pytest.MonkeyPatch.context() as mp:
