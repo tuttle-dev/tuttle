@@ -15,7 +15,7 @@ from sqlmodel import select
 
 from tuttle.app.core.dispatch import dispatch
 from tuttle.app.tasks.rules import EVENTS, RECORDS, add_months
-from tuttle.model import Contract, FinancialGoal, Invoice, Project, TaskRule
+from tuttle.model import Contract, FinancialGoal, Invoice, Project, TaskRule, TaskRuleNotice
 
 TODAY = datetime.date.today()
 
@@ -328,6 +328,20 @@ class TestComposer:
         assert ok(dispatch("tasks.pending_count", {})) == sum(t["status"] == "pending" for t in tasks)
         rules = ok(dispatch("tasks.get_rules", {}))
         assert len(rules) >= len(CATALOG)
+
+    @pytest.mark.filterwarnings("error::sqlalchemy.exc.SAWarning")
+    def test_deleting_a_status_rule_takes_its_notices_cleanly(self, db):
+        created = ok(
+            dispatch(
+                "tasks.save_rule",
+                {"rule": ui_rule(title="Chase {project}", event="project=Offer", offset=0, before=False)},
+            )
+        )
+        ok(dispatch("tasks.get_all", {}))
+        notices = select(TaskRuleNotice).where(TaskRuleNotice.rule_id == created["id"])
+        assert db.exec(notices).all()
+        ok(dispatch("tasks.delete_rule", {"id": created["id"]}))
+        assert not db.exec(notices).all()
 
     def test_deleting_a_missing_rule_is_harmless(self, db):
         ok(dispatch("tasks.delete_rule", {"id": 999999}))

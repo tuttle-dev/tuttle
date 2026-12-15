@@ -198,6 +198,9 @@ class TasksIntent(SQLModelDataSourceMixin, Intent):
                 session.delete(task)
             for notice in session.exec(select(TaskRuleNotice).where(TaskRuleNotice.rule_id == id)).all():
                 session.delete(notice)
+            # No relationship ties them to the rule, so one flush could delete the rule first and
+            # its ON DELETE CASCADE would leave their DELETEs matching no rows.
+            session.flush()
             session.delete(rule)
             session.commit()
             return IntentResult(was_intent_successful=True, data=None)
