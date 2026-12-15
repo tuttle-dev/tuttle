@@ -127,7 +127,7 @@ export function CreateInvoiceDialog({ projectId: initialProjectId, onClose, onCr
   const [projectId, setProjectId] = useState<number | null>(null);
   const [invoiceDate, setInvoiceDate] = useState(localDateIso);
   const [fromDate, setFromDate] = useState(() => {
-    const d = new Date(); d.setMonth(d.getMonth() - 1); d.setDate(1);
+    const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1);
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`;
   });
   const [toDate, setToDate] = useState(() => {
