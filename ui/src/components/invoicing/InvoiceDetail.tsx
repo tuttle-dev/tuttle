@@ -324,7 +324,7 @@ export function InvoiceDetail({ invoice, allInvoices, onToggleSent, onTogglePaid
                 <DRow icon={<Banknote size={14} />} label="Converted total" value={str(invoice, "total_primary_formatted")} />
               )}
               {isRem && num(invoice, "reminder_fee") > 0 && (
-                <DRow icon={<Banknote size={14} />} label="Reminder Fee" value={String(num(invoice, "reminder_fee"))} />
+                <DRow icon={<Banknote size={14} />} label="Reminder Fee" value={formatMoney(num(invoice, "reminder_fee"), str(invoice, "currency") || "EUR")} />
               )}
               {/* A deposit bills one milestone of the contract's schedule —
                   say which, and how large a share of the contract it is. */}
