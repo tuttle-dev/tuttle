@@ -61,9 +61,14 @@ DOMAINS = _discover_domains()
 # ---------------------------------------------------------------------------
 
 
-@pytest.fixture(scope="session")
+@pytest.fixture(scope="module")
 def rpc_env(tmp_path_factory):
-    """Set up an isolated ~/.tuttle with full demo data, return the temp dir."""
+    """Set up an isolated ~/.tuttle with full demo data, return the temp dir.
+
+    Module-scoped: every app.db opened meanwhile is this one, so it must end
+    with this file. Otherwise later tests on the same worker share it, and the
+    exchange rates the demo cached in it.
+    """
     tmp = tmp_path_factory.mktemp("tuttle_rpc")
 
     orig_app_init = app_db_mod.AppDatabase.__init__
@@ -71,6 +76,7 @@ def rpc_env(tmp_path_factory):
     def _patched_init(self, app_dir=None):
         orig_app_init(self, app_dir=tmp)
 
+    previous_db = abstractions._active_db_path
     app_db_mod.AppDatabase.__init__ = _patched_init
     abstractions._active_db_path = tmp / "tuttle.db"
 
@@ -82,7 +88,7 @@ def rpc_env(tmp_path_factory):
         yield tmp
     finally:
         app_db_mod.AppDatabase.__init__ = orig_app_init
-        abstractions._active_db_path = Path.home() / ".tuttle" / "tuttle.db"
+        abstractions._active_db_path = previous_db
         reset_all()
         _intents.clear()
 
