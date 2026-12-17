@@ -137,3 +137,30 @@ def test_without_tax_rules_the_expenses_are_unknown(project):
     kpis = compute_kpis([_invoice(project, paid=True)], [], [project], country="Norway", expenses=_expenses())
     assert kpis.received_net > 0  # in kroner
     assert kpis.expenses is kpis.income_tax_reserve is kpis.spendable_income is None
+
+
+@needs_both_sides_of_today
+def test_the_income_splits_by_client_largest_first(project):
+    """Each client's received, invoiced, planned and contracted income, adding up to the year's; a draft counts for none."""
+    contract = Contract(
+        VAT_rate=Decimal("0.19"),
+        title="Ducts",
+        client=Client(name="Shangri-La Towers"),
+        start_date=datetime.date(TODAY.year, 1, 1),
+        rate=Decimal("100.00"),
+        currency="EUR",
+        unit=TimeUnit.hour,
+        units_per_workday=8,
+        term_of_payment=14,
+        billing_cycle=Cycle.monthly,
+    )
+    ducts = Project(title="Ducts", tag="#ducts", description="", start_date=contract.start_date, contract=contract)
+    invoices = [_invoice(project, paid=True), _invoice(project, sent=True), _invoice(ducts)]
+    work = pandas.concat([_work(project.tag, YESTERDAY, TOMORROW), _work(ducts.tag, TOMORROW)])
+
+    kpis = compute_kpis(invoices, [project.contract, contract], [project, ducts], country="Germany", time_data=work)
+
+    assert [row["client"] for row in kpis.revenue_by_client] == ["Central Services", "Shangri-La Towers"]
+    assert kpis.revenue_by_client[1]["amount"] == 800  # tomorrow's work; the draft adds nothing
+    income = kpis.received_net + kpis.invoiced_net + kpis.planned_revenue + kpis.contracted_revenue
+    assert sum(row["amount"] for row in kpis.revenue_by_client) == income

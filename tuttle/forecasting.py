@@ -333,10 +333,33 @@ def contracted_this_year(
     The Contracted part of the income every spendable-income figure is estimated on.
     A contract without an exchange rate is left out, and named in *left_out* if given.
     """
+    return contracted_total(
+        contracted_this_year_by_contract(projects, invoices, time_data, currency=currency, today=today, left_out=left_out)
+    )
+
+
+def contracted_this_year_by_contract(
+    projects: List[Project],
+    invoices: List[Invoice],
+    time_data: Optional[DataFrame],
+    currency: Optional[str] = None,
+    today: Optional[datetime.date] = None,
+    left_out: Optional[List[str]] = None,
+) -> List[tuple[Contract, float]]:
+    """:func:`contracted_this_year` per contract: (contract, net amount) for each contract that adds to it."""
     today = today or datetime.date.today()
     year_end = datetime.date(today.year, 12, 31)
     slices = contracted_revenue(projects, invoices, time_data, year_end, currency=currency, today=today, left_out=left_out)
-    return Decimal(str(round(sum(spread(slices, "Y", today, year_end).values()), 2)))
+    by_contract: dict = {}
+    for s in slices:
+        contract, amount = by_contract.get(id(s.contract), (s.contract, 0.0))
+        by_contract[id(s.contract)] = (contract, amount + sum(spread([s], "Y", today, year_end).values()))
+    return list(by_contract.values())
+
+
+def contracted_total(by_contract: List[tuple[Contract, float]]) -> Decimal:
+    """The total of :func:`contracted_this_year_by_contract`, to the cent."""
+    return Decimal(str(round(sum(amount for _, amount in by_contract), 2)))
 
 
 # Bucket sizes per granularity: pandas period alias, buckets per window, and

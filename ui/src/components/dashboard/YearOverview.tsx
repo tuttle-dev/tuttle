@@ -7,7 +7,10 @@ import { InfoHint } from "../shared/InfoHint";
 import { INCOME_SERIES, OUTFLOW, incomeFill, translucent, type IncomeKey } from "../shared/income";
 import { useNavigation } from "../shared/NavigationContext";
 
-interface Segment { key: string; amount: number; style: React.CSSProperties }
+interface Segment { key: string; amount: number; style: React.CSSProperties; title?: string }
+
+/** One client's share of the year's income, as the core sends it. */
+interface ClientRevenue { client: string; amount: number }
 
 /** Where each kind of income is in the dashboard's KPIs. */
 const INCOME_FIELD: Record<IncomeKey, string> = {
@@ -16,6 +19,10 @@ const INCOME_FIELD: Record<IncomeKey, string> = {
 
 const TAX = translucent(OUTFLOW, 0.85);
 const EXPENSES = translucent(OUTFLOW, 0.45);
+
+/** Clients take shades of one hue, largest first, so none reads as a kind of income. */
+const CLIENT_SHADES = [1, 0.7, 0.5, 0.36, 0.26, 0.19];
+const clientFill = (i: number) => translucent("var(--color-status-purple)", CLIENT_SHADES[Math.min(i, CLIENT_SHADES.length - 1)]);
 
 /** The dashboard's one-panel summary of the year: where the income comes from, where it goes, and what needs doing. */
 export function YearOverview({ kpis }: { kpis: Entity }) {
@@ -27,6 +34,9 @@ export function YearOverview({ kpis }: { kpis: Entity }) {
 
   const income = INCOME_SERIES.map((s) => ({ series: s, amount: num(kpis, INCOME_FIELD[s.key]) }));
   const incomeTotal = income.reduce((sum, i) => sum + i.amount, 0);
+  const clients = (kpis.revenue_by_client ?? []) as ClientRevenue[];
+  const clientTotal = clients.reduce((sum, c) => sum + c.amount, 0);
+  const share = (v: number) => new Intl.NumberFormat(undefined, { style: "percent", maximumFractionDigits: 0 }).format(v / clientTotal);
   const tax = maybeNum(kpis, "income_tax_reserve");
   const expenses = maybeNum(kpis, "expenses");
   const spendable = maybeNum(kpis, "spendable_income");
@@ -74,6 +84,21 @@ export function YearOverview({ kpis }: { kpis: Entity }) {
               <LegendItem key={i.series.key} swatch={incomeFill(i.series)} label={i.series.name} value={money(i.amount)} hint={i.series.hint} />
             ))}
           </Legend>
+
+          {clients.length > 0 && (
+            <>
+              <Bar scale={scale} segments={clients.map((c, i) => ({
+                key: c.client, amount: c.amount, style: { background: clientFill(i) },
+                title: `${c.client}: ${money(c.amount)} · ${share(c.amount)}`,
+              }))} />
+              <span />
+              <Legend>
+                {clients.map((c, i) => (
+                  <LegendItem key={c.client} swatch={{ background: clientFill(i) }} label={c.client} value={share(c.amount)} hint={money(c.amount)} />
+                ))}
+              </Legend>
+            </>
+          )}
 
           {hasTax && (
             <>
@@ -125,7 +150,7 @@ function Bar({ segments, scale }: { segments: Segment[]; scale: number }) {
   if (shown.length === 0) return <div className="h-2.5 rounded-[3px] bg-border" />;
   return (
     <div className="flex h-2.5 gap-0.5 rounded-[3px] overflow-hidden">
-      {shown.map((s) => <span key={s.key} className="h-full" style={{ flexGrow: s.amount, flexBasis: 0, ...s.style }} />)}
+      {shown.map((s) => <span key={s.key} title={s.title} className="h-full" style={{ flexGrow: s.amount, flexBasis: 0, ...s.style }} />)}
       {rest > 0 && <span className="h-full" style={{ flexGrow: rest, flexBasis: 0 }} />}
     </div>
   );

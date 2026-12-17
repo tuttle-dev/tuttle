@@ -6,10 +6,16 @@ from typing import List, NamedTuple, Optional
 
 from pandas import DataFrame, Timestamp
 
-from .forecasting import contracted_this_year
+from .forecasting import contracted_this_year_by_contract, contracted_total
 from .fx import primary_currency
 from .model import Contract, Invoice, Project, RecurringExpense
-from .tax_reserves import compute_planned_revenue, compute_spendable_income, convert_invoice, distinct
+from .tax_reserves import (
+    compute_planned_revenue,
+    compute_spendable_income,
+    convert_invoice,
+    distinct,
+    planned_revenue_by_project,
+)
 from .time import TimeUnit
 from .timetracking import sum_hours_by_tag
 
@@ -36,6 +42,8 @@ class KPISummary(NamedTuple):
     invoiced_net: Decimal = Decimal(0)  # issued, not yet paid
     planned_revenue: Decimal = Decimal(0)  # tracked or scheduled work, not yet invoiced
     contracted_revenue: Decimal = Decimal(0)
+    # The same income per client, largest first: {"client", "amount"} each; never mutated
+    revenue_by_client: list = []
     # Everything taken off that income besides the income tax; None without tax rules
     expenses: Optional[Decimal] = None
     ready_to_invoice: Decimal = Decimal(0)  # the tracked part of planned_revenue
@@ -132,6 +140,7 @@ def compute_kpis(
             utilization_rate = float(total_hours / available_hours)
 
     # The same inputs as the Tax page, so Spendable Income equals its Safe to Spend.
+    contracted = contracted_this_year_by_contract(projects, invoices, time_data, currency=currency, left_out=left_out)
     spending = compute_spendable_income(
         invoices,
         country,
@@ -139,7 +148,7 @@ def compute_kpis(
         currency=currency,
         projects=projects,
         time_data=time_data,
-        contracted=contracted_this_year(projects, invoices, time_data, currency=currency, left_out=left_out),
+        contracted=contracted_total(contracted),
         left_out=left_out,
     )
     # Received, invoiced, planned and contracted, less the income tax and these, leave Spendable Income.
@@ -171,6 +180,7 @@ def compute_kpis(
         invoiced_net=spending.outstanding_net,
         planned_revenue=spending.planned_revenue,
         contracted_revenue=spending.contracted_revenue,
+        revenue_by_client=revenue_by_client(invoices, projects, time_data, contracted, currency),
         expenses=expenses,
         ready_to_invoice=ready_to_invoice,
         tax_currency=currency,
@@ -179,6 +189,45 @@ def compute_kpis(
         tax_unavailable_reason=spending.tax_unavailable_reason,
         unconverted=distinct(left_out),
     )
+
+
+def revenue_by_client(
+    invoices: List[Invoice],
+    projects: List[Project],
+    time_data: Optional[DataFrame],
+    contracted: List[tuple[Contract, float]],
+    currency: str,
+) -> list:
+    """This year's income per client, net of VAT, largest first.
+
+    The income Spendable Income is estimated on: received and invoiced
+    revenue, planned work and *contracted* revenue (from
+    ``forecasting.contracted_this_year_by_contract``). Amounts are in
+    *currency*; those without an exchange rate are left out, as they are
+    from the totals.
+    """
+    today = datetime.date.today()
+    year_start, year_end = datetime.date(today.year, 1, 1), datetime.date(today.year, 12, 31)
+    totals: dict = {}
+
+    def add(contract: Optional[Contract], amount: Decimal):
+        client = contract.client.name if contract and contract.client else "No client"
+        totals[client] = totals.get(client, Decimal(0)) + amount
+
+    for inv in invoices:
+        if not inv.is_counted or not year_start <= inv.revenue_date <= year_end:
+            continue
+        converted = convert_invoice(inv, currency)
+        if converted is not None:
+            add(inv.contract or (inv.project.contract if inv.project else None), converted[0] - converted[1])
+    for project, amount in planned_revenue_by_project(projects, time_data, currency=currency, invoices=invoices):
+        add(project.contract, amount)
+    for contract, amount in contracted:
+        add(contract, Decimal(str(amount)))
+
+    cent = Decimal("0.01")
+    rows = [{"client": client, "amount": amount.quantize(cent)} for client, amount in totals.items() if amount > 0]
+    return sorted(rows, key=lambda row: row["amount"], reverse=True)
 
 
 def project_budget_status(
