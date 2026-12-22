@@ -47,6 +47,11 @@ jobs:
         version: "latest"
     - name: Set up Python
       run: uv python install 3.14
+    # plutoprint has no Linux arm64 wheel, so it is built from source there. That
+    # needs Brotli, which plutobook 0.21 requires for fonts but does not bundle.
+    - name: Install Brotli for building plutoprint (Linux arm64)
+      if: runner.os == 'Linux' && runner.arch == 'ARM64'
+      run: sudo apt-get update && sudo apt-get install -y libbrotli-dev
     # Only runtime + build deps: dev-group packages must never influence what
     # PyInstaller bundles (see logging.config regression in v4.3.0).
     - name: Install Python dependencies
