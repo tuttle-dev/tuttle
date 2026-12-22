@@ -28,7 +28,8 @@
     "files": [
       "dist/**/*",
       "dist-electron/**/*",
-      "electron/preload.cjs"
+      "electron/preload.cjs",
+      "!node_modules/**/*"
     ],
     "extraResources": [
       {
