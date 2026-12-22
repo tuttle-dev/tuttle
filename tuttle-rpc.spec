@@ -133,6 +133,11 @@ a = Analysis(
     cipher=block_cipher,
 )
 
+# pymupdf 2.x depends on pymupdf-layout, and PyInstaller's pymupdf hook collects
+# its ONNX models (51 MB) as data files. Tuttle only extracts text from PDFs,
+# which never uses them, and onnxruntime, which runs them, is not bundled.
+a.datas = [entry for entry in a.datas if Path(entry[0]).parts[:2] != ("pymupdf", "layout")]
+
 pyz = PYZ(a.pure, cipher=block_cipher)
 
 exe = EXE(
