@@ -147,8 +147,9 @@ export function formatAmount(value: number, currency: string, maxDigits = 0): st
 export function dateRange(e: Entity): string {
   const start = str(e, "start_date");
   const end = str(e, "end_date");
-  if (end) return `${formatDate(start)} – ${formatDate(end)}`;
+  if (start && end) return `${formatDate(start)} – ${formatDate(end)}`;
   if (start) return `From ${formatDate(start)}`;
+  if (end) return `Until ${formatDate(end)}`;
   return "";
 }
 

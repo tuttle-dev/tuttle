@@ -49,7 +49,7 @@ class DynamicExpenseLine(NamedTuple):
 
 
 class FixedExpenseLine(NamedTuple):
-    """One fixed recurring expense, as its amount for the year."""
+    """One fixed recurring expense, resolved to an amount for the period."""
 
     title: str
     amount: Decimal
@@ -340,8 +340,8 @@ def compute_spendable_income(
     Income basis = the year's received (paid) + outstanding (sent, unpaid)
     invoices + planned (calendar) + contracted (committed contract work until
     December). Drafts are not invoiced yet: their tracked time counts as
-    planned. The income spans the whole year, so the recurring expenses are
-    counted for all twelve months too.
+    planned. The income spans the whole year, so the recurring expenses do
+    too: each counts for every month of the year between its start and end.
     Fixed expenses marked tax deductible (operating costs, insurance, etc.) are
     deducted before estimating income tax, yielding the taxable profit; the
     others are paid out of taxed income.
@@ -416,16 +416,12 @@ def compute_spendable_income(
     vat_invoiced = received_vat + outstanding_vat
     net_invoiced = received_net + outstanding_net
 
-    # The income spans the whole year, so do the expenses: twelve months of
-    # each recurring one, whichever month this is.
-    fixed_expenses = [e for e in (expenses or []) if e.rate is None]
-    dynamic_expenses = [e for e in (expenses or []) if e.rate is not None]
-    fixed_monthly = [(e, _normalize_to_monthly(e, currency, left_out)) for e in fixed_expenses]
-    fixed_monthly = [(e, m) for e, m in fixed_monthly if m is not None]
-    deductible_monthly = sum((m for e, m in fixed_monthly if e.tax_deductible), Decimal(0))
-    post_tax_monthly = sum((m for e, m in fixed_monthly if not e.tax_deductible), Decimal(0))
-    biz_expenses = (deductible_monthly * 12).quantize(cent)
-    fixed_post_tax = (post_tax_monthly * 12).quantize(cent)
+    # The income spans the whole year, so do the expenses: each for the months
+    # of the year it is charged in, whichever month this is.
+    charged = charged_expenses(expenses or [], year_start, year_end)
+    fixed_lines = _fixed_lines(charged, currency, left_out)
+    biz_expenses = _lines_total([line for line in fixed_lines if line.tax_deductible])
+    fixed_post_tax = _lines_total([line for line in fixed_lines if not line.tax_deductible])
 
     taxable_profit = net_invoiced + planned + contracted - biz_expenses
 
@@ -433,10 +429,10 @@ def compute_spendable_income(
     # contracted revenue stay out of their base even though they are taxed:
     # every month is charged on the average month invoiced so far.
     months_invoiced = 12 if other_year else today.month
-    earned_monthly = net_invoiced / months_invoiced - deductible_monthly
+    earned_monthly = net_invoiced / months_invoiced - biz_expenses / 12
 
-    deductible_lines = _dynamic_lines(dynamic_expenses, earned_monthly, deductible=True)
-    dyn_deductible = (_lines_total(deductible_lines) * 12).quantize(cent)
+    deductible_lines = _dynamic_lines(charged, earned_monthly, deductible=True)
+    dyn_deductible = _lines_total(deductible_lines)
 
     # Deductible provisions (health insurance, Rürup) shrink the income the tax
     # is assessed on; the rest is paid out of money that was already taxed.
@@ -453,7 +449,7 @@ def compute_spendable_income(
         # Spend, and no expense charged on taxed income.
         no_tax = str(e)
         tax_reserve = income_tax = dyn_post_tax = spendable = None
-        post_tax_lines = _dynamic_lines(dynamic_expenses, None, deductible=False)
+        post_tax_lines = _dynamic_lines(charged, None, deductible=False)
     else:
         no_tax = None
         income_tax = tax_reserve.ytd_reserve
@@ -462,17 +458,11 @@ def compute_spendable_income(
         # Post-tax dynamic expenses are charged on earned income too: planned
         # revenue, and its share of the tax, stay out of their base. The earned
         # month bears its part of the year's tax.
-        earned_base = earned_monthly - _lines_total(deductible_lines)
+        earned_base = earned_monthly - dyn_deductible / 12
         earned_tax = income_tax * max(earned_base, Decimal(0)) / tax_base if tax_base > 0 else Decimal(0)
-        post_tax_lines = _dynamic_lines(dynamic_expenses, earned_base - earned_tax - post_tax_monthly, deductible=False)
-        dyn_post_tax = (_lines_total(post_tax_lines) * 12).quantize(cent)
+        post_tax_lines = _dynamic_lines(charged, earned_base - earned_tax - fixed_post_tax / 12, deductible=False)
+        dyn_post_tax = _lines_total(post_tax_lines)
         spendable = post_tax - dyn_post_tax - conversion_fee
-
-    # The per-expense lines are monthly; the aggregates above cover the year.
-    dynamic_lines = [
-        line._replace(amount=None if line.amount is None else (line.amount * 12).quantize(cent))
-        for line in deductible_lines + post_tax_lines
-    ]
 
     return SpendableIncome(
         gross_revenue_ytd=gross_invoiced,
@@ -492,9 +482,9 @@ def compute_spendable_income(
         dynamic_expenses_deductible=dyn_deductible,
         dynamic_expenses_post_tax=dyn_post_tax,
         tax_base=tax_base,
-        dynamic_expenses=dynamic_lines,
+        dynamic_expenses=deductible_lines + post_tax_lines,
         fixed_expenses_post_tax=fixed_post_tax,
-        fixed_expenses=[FixedExpenseLine(e.title, (m * 12).quantize(cent), e.tax_deductible) for e, m in fixed_monthly],
+        fixed_expenses=fixed_lines,
         tax_unavailable_reason=no_tax,
         unconverted=distinct(left_out),
         income_tax_estimate=tax_reserve,
@@ -534,12 +524,25 @@ def dynamic_monthly(expense: RecurringExpense, monthly_income: Decimal) -> Decim
     return max(base * expense.rate / 100, Decimal(0)).quantize(Decimal("0.01"))
 
 
+class ChargedExpense(NamedTuple):
+    """A recurring expense and how many months of it to count."""
+
+    expense: RecurringExpense
+    months: Decimal
+
+
+def charged_expenses(expenses: List[RecurringExpense], start: datetime.date, end: datetime.date) -> List[ChargedExpense]:
+    """The expenses charged between *start* and *end*, each for the months of that time it runs."""
+    charged = (ChargedExpense(e, e.months_active(start, end)) for e in expenses)
+    return [c for c in charged if c.months > 0]
+
+
 def _dynamic_lines(
-    expenses: List[RecurringExpense],
+    charged: List[ChargedExpense],
     monthly_income: Optional[Decimal],
     deductible: bool,
 ) -> List[DynamicExpenseLine]:
-    """Monthly amount of each dynamic expense matching *deductible*.
+    """Amount of each dynamic expense matching *deductible*, over its months.
 
     An unknown *monthly_income* (taxed income without tax rules) leaves the
     amounts unknown too.
@@ -548,15 +551,36 @@ def _dynamic_lines(
         DynamicExpenseLine(
             title=e.title,
             rate=e.rate,
-            amount=None if monthly_income is None else dynamic_monthly(e, monthly_income),
+            amount=None if monthly_income is None else _over(dynamic_monthly(e, monthly_income), months),
             tax_deductible=bool(e.tax_deductible),
         )
-        for e in expenses
-        if bool(e.tax_deductible) is deductible
+        for e, months in charged
+        if e.rate is not None and bool(e.tax_deductible) is deductible
     ]
 
 
-def _lines_total(lines: List[DynamicExpenseLine]) -> Decimal:
+def _fixed_lines(
+    charged: List[ChargedExpense], currency: Optional[str] = None, left_out: Optional[List[str]] = None
+) -> List[FixedExpenseLine]:
+    """Amount of each fixed expense in *currency*, over its months.
+
+    An expense whose exchange rate cannot be resolved is left out, as an
+    invoice is, and named in *left_out* if given.
+    """
+    fixed = ((e, _normalize_to_monthly(e, currency, left_out), months) for e, months in charged if e.rate is None)
+    return [
+        FixedExpenseLine(e.title, _over(monthly, months), bool(e.tax_deductible))
+        for e, monthly, months in fixed
+        if monthly is not None
+    ]
+
+
+def _over(monthly: Decimal, months: Decimal) -> Decimal:
+    """*months* times a *monthly* amount, to the cent."""
+    return (monthly * months).quantize(Decimal("0.01"))
+
+
+def _lines_total(lines: List[DynamicExpenseLine] | List[FixedExpenseLine]) -> Decimal:
     return sum((line.amount for line in lines), Decimal(0))
 
 
@@ -578,18 +602,6 @@ def _normalize_to_monthly(
     return monthly.quantize(Decimal("0.01"))
 
 
-def _monthly_expenses_total(
-    expenses: List[RecurringExpense], currency: Optional[str] = None, left_out: Optional[List[str]] = None
-) -> Decimal:
-    """Sum recurring expenses as monthly amounts in *currency*.
-
-    An expense whose exchange rate cannot be resolved is left out, as an
-    invoice is, and named in *left_out* if given.
-    """
-    amounts = (_normalize_to_monthly(e, currency, left_out) for e in expenses)
-    return sum((a for a in amounts if a is not None), Decimal(0))
-
-
 class EffectiveSalary(NamedTuple):
     """The freelancer's safe-to-spend monthly salary, expressed as a range.
 
@@ -602,7 +614,7 @@ class EffectiveSalary(NamedTuple):
     gross_monthly        — monthly gross revenue (incl. VAT)
     vat_reserve_monthly        — VAT to remit per month
     income_tax_reserve_monthly — income-tax reserve per month
-    monthly_expenses     — normalized total of the fixed recurring expenses
+    monthly_expenses     — normalized total of the fixed recurring expenses charged today
     dynamic_expenses     — income-dependent expenses (health, pension), one line each
     conversion_fee_monthly — bank spread on foreign-currency revenue per month
     currency             — ISO 4217 currency code
@@ -661,7 +673,8 @@ def compute_effective_salary(
     Both average the invoices of the last 12 complete months, or of the months
     since the first invoice, and reduce that by VAT, the income-tax reserve,
     the fixed and dynamic recurring expenses, and the bank spread on
-    foreign-currency revenue.
+    foreign-currency revenue. The expenses are those charged today: what has
+    ended, or starts later, does not lower what can be paid out now.
 
     The month in progress is left out: most of its invoices are not written
     yet, so counting it would lower the average every time a month begins.
@@ -703,10 +716,10 @@ def compute_effective_salary(
         else:
             outstanding += revenue
 
-    fixed_expenses = [e for e in expenses if e.rate is None]
-    dynamic_expenses = [e for e in expenses if e.rate is not None]
-    monthly_exp = _monthly_expenses_total(fixed_expenses, currency, left_out)
-    monthly_exp_deductible = _monthly_expenses_total([e for e in fixed_expenses if e.tax_deductible], currency)
+    charged = [ChargedExpense(e, Decimal(1)) for e in expenses if e.status_on(today) == "Active"]
+    fixed_lines = _fixed_lines(charged, currency, left_out)
+    monthly_exp = _lines_total(fixed_lines)
+    monthly_exp_deductible = _lines_total([line for line in fixed_lines if line.tax_deductible])
     fx_spread = fx_haircut()
 
     def scenario(revenue: _Revenue) -> _SalaryScenario:
@@ -714,7 +727,7 @@ def compute_effective_salary(
         gross = (revenue.gross / months).quantize(cent)
         vat = (revenue.vat / months).quantize(cent)
         profit = gross - vat - monthly_exp_deductible
-        deductible_lines = _dynamic_lines(dynamic_expenses, profit, deductible=True)
+        deductible_lines = _dynamic_lines(charged, profit, deductible=True)
         tax_base = profit - _lines_total(deductible_lines)
         # The bank spread never reduces taxable revenue, only what lands in the account.
         conversion_fee = (revenue.foreign_net / months * fx_spread / 100).quantize(cent)
@@ -724,11 +737,11 @@ def compute_effective_salary(
             yearly_tax = compute_income_tax_reserve(tax_base * 12, country, currency=currency).ytd_reserve
         except TaxUnavailable as e:
             # Without a tax estimate there is no salary, and nothing charged on taxed income.
-            unknown_lines = _dynamic_lines(dynamic_expenses, None, deductible=False)
+            unknown_lines = _dynamic_lines(charged, None, deductible=False)
             return _SalaryScenario(None, gross, vat, None, conversion_fee, deductible_lines + unknown_lines, str(e))
         income_tax = (yearly_tax / 12).quantize(cent)
         post_tax = tax_base - income_tax - (monthly_exp - monthly_exp_deductible)
-        post_tax_lines = _dynamic_lines(dynamic_expenses, post_tax, deductible=False)
+        post_tax_lines = _dynamic_lines(charged, post_tax, deductible=False)
         salary = post_tax - _lines_total(post_tax_lines) - conversion_fee
         return _SalaryScenario(salary, gross, vat, income_tax, conversion_fee, deductible_lines + post_tax_lines)
 

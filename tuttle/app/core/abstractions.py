@@ -16,7 +16,7 @@ from .intent_result import IntentResult
 from .user_db import create_user_db_engine
 
 
-def _coerce_dates(data: dict) -> dict:
+def coerce_dates(data: dict) -> dict:
     """Convert ISO date strings to ``datetime.date`` for ``*_date`` keys."""
     for k in list(data):
         if k.endswith("_date"):
@@ -31,7 +31,7 @@ def _coerce_dates(data: dict) -> dict:
     return data
 
 
-def _validation_error_message(exc: ValidationError) -> str:
+def validation_error_message(exc: ValidationError) -> str:
     parts = []
     for err in exc.errors():
         loc = err.get("loc") or ()
@@ -358,7 +358,7 @@ class CrudIntent(SQLModelDataSourceMixin, Intent):
         nested relationships declared in ``__save_nested__``, and
         create-vs-update branching.  Calls ``_validated_save`` at the end.
         """
-        data = _coerce_dates(dict(data))
+        data = coerce_dates(dict(data))
         entity_id = data.pop("id", None)
 
         # Resolve FK references: {"rel": {"id": N}} → rel_id = N
@@ -400,7 +400,7 @@ class CrudIntent(SQLModelDataSourceMixin, Intent):
             except ValidationError as exc:
                 return IntentResult(
                     was_intent_successful=False,
-                    error_msg=_validation_error_message(exc),
+                    error_msg=validation_error_message(exc),
                     exception=exc,
                 )
 
@@ -409,7 +409,7 @@ class CrudIntent(SQLModelDataSourceMixin, Intent):
         except ValidationError as exc:
             return IntentResult(
                 was_intent_successful=False,
-                error_msg=_validation_error_message(exc),
+                error_msg=validation_error_message(exc),
                 exception=exc,
             )
         if entity_id:

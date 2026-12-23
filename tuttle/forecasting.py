@@ -12,8 +12,9 @@ from .fx import convert, primary_currency, rate
 from .model import Contract, Invoice, Project, RecurringExpense
 from .tax_reserves import (
     _dynamic_lines,
+    _fixed_lines,
     _lines_total,
-    _monthly_expenses_total,
+    charged_expenses,
     compute_spendable_income,
     convert_invoice,
     distinct,
@@ -574,8 +575,9 @@ def cash_flow_series(
     - Inflows from planned calendar work shifted forward by contract payment terms
       (past un-invoiced work maps to the current month).
     - Inflows from contracted work (:func:`contracted_revenue`), shifted the same way.
-    - Outflows from normalized fixed recurring expenses, rate-based contributions,
-      and income tax reserves at the tax view's effective rate for the year.
+    - Outflows from normalized fixed recurring expenses and rate-based contributions,
+      each in the months between its start and end, and from income tax reserves
+      at the tax view's effective rate for the year.
       Without tax rules there is no rate: ``tax_included`` is False, and the
       income tax and the contributions charged on taxed income (named in
       ``left_out_with_tax``) are left out, never reserved at zero.
@@ -682,12 +684,7 @@ def cash_flow_series(
                 target_bucket["inflow_contracted"] += amount
 
     # 4. Outflows from normalized fixed recurring expenses, dynamic expenses, and tax reserves
-    fixed_expenses = [e for e in expenses if e.rate is None and e.amount is not None]
-    dynamic_expenses = [e for e in expenses if e.rate is not None]
-    monthly_fixed = _monthly_expenses_total(fixed_expenses, currency, left_out)
-    monthly_fixed_deductible = _monthly_expenses_total([e for e in fixed_expenses if e.tax_deductible], currency)
-
-    # Precompute inflows and the taxable profit base per bucket.
+    # Precompute inflows, the expenses charged and the taxable profit base per bucket.
     month_data = {}
     for period in periods:
         row = buckets[period]
@@ -696,14 +693,17 @@ def cash_flow_series(
         row["inflow_contracted"] = round(row["inflow_contracted"], 2)
         row["inflow_total"] = round(row["inflow_invoiced"] + row["inflow_planned"] + row["inflow_contracted"], 2)
 
-        month_inflow = Decimal(str(row["inflow_total"]))
-        base_profit = max(Decimal(0), month_inflow - monthly_fixed_deductible)
+        charged = charged_expenses(expenses, period.start_time.date(), period.end_time.date())
+        fixed_lines = _fixed_lines(charged, currency, left_out)
+        fixed = _lines_total(fixed_lines)
+        fixed_deductible = _lines_total([line for line in fixed_lines if line.tax_deductible])
 
-        deductible_lines = _dynamic_lines(dynamic_expenses, base_profit, deductible=True)
-        dyn_deductible = _lines_total(deductible_lines)
+        month_inflow = Decimal(str(row["inflow_total"]))
+        base_profit = max(Decimal(0), month_inflow - fixed_deductible)
+        dyn_deductible = _lines_total(_dynamic_lines(charged, base_profit, deductible=True))
 
         month_tax_base = max(Decimal(0), base_profit - dyn_deductible)
-        month_data[period] = (month_tax_base, dyn_deductible)
+        month_data[period] = (charged, fixed, fixed_deductible, dyn_deductible, month_tax_base)
 
     # Tax is reserved at the rate the tax view estimates for this year's income.
     # Annualising the window instead would tax a month that collects a backlog
@@ -729,18 +729,18 @@ def cash_flow_series(
 
     for period in periods:
         row = buckets[period]
-        month_tax_base, dyn_deductible = month_data[period]
+        charged, fixed, fixed_deductible, dyn_deductible, month_tax_base = month_data[period]
 
         if no_tax is None:
             monthly_tax = (month_tax_base * effective_tax_rate).quantize(Decimal("0.01"))
-            post_tax = max(Decimal(0), month_tax_base - monthly_tax - (monthly_fixed - monthly_fixed_deductible))
-            dyn_nondeductible = _lines_total(_dynamic_lines(dynamic_expenses, post_tax, deductible=False))
+            post_tax = max(Decimal(0), month_tax_base - monthly_tax - (fixed - fixed_deductible))
+            dyn_nondeductible = _lines_total(_dynamic_lines(charged, post_tax, deductible=False))
         else:
             # Without tax rules neither the tax nor what is charged on taxed
             # income is known: both are left out, and the result says so.
             monthly_tax = dyn_nondeductible = Decimal(0)
 
-        total_outflow = monthly_fixed + dyn_deductible + monthly_tax + dyn_nondeductible
+        total_outflow = fixed + dyn_deductible + monthly_tax + dyn_nondeductible
         row["outflow"] = round(float(total_outflow), 2)
 
         net = round(row["inflow_total"] - row["outflow"], 2)
@@ -750,6 +750,8 @@ def cash_flow_series(
         row["is_year_start"] = previous_year is not None and row["year"] != previous_year
         previous_year = row["year"]
         rows.append(row)
+
+    charged_on_taxed_income = _dynamic_lines(charged_expenses(expenses, forecast_start, window_end), None, deductible=False)
 
     total_inflow = round(sum(r["inflow_total"] for r in rows), 2)
     total_outflow = round(sum(r["outflow"] for r in rows), 2)
@@ -766,6 +768,6 @@ def cash_flow_series(
         "tax_included": no_tax is None,
         "tax_unavailable_reason": no_tax,
         # Charged on taxed income, so left out with the tax.
-        "left_out_with_tax": [] if no_tax is None else [e.title for e in dynamic_expenses if not e.tax_deductible],
+        "left_out_with_tax": [] if no_tax is None else [line.title for line in charged_on_taxed_income],
         "unconverted": distinct(left_out),
     }
