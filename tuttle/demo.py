@@ -1232,8 +1232,13 @@ def create_demo_invoices(projects: Dict[str, Project], time_data: DataFrame, tod
     return invoices
 
 
-def create_demo_expenses() -> List[RecurringExpense]:
-    """What Harry's business costs him: fixed and income-dependent, tax-deductible and not."""
+def create_demo_expenses(today: date) -> List[RecurringExpense]:
+    """What Harry's business costs him: fixed and income-dependent, tax-deductible and not.
+
+    One has ended and one starts next month.
+    """
+    this_month = today.replace(day=1)
+    next_month = (this_month + timedelta(days=32)).replace(day=1)
     return [
         # A share of income charged between a floor and a ceiling, like German
         # statutory health insurance for the self-employed.
@@ -1282,6 +1287,23 @@ def create_demo_expenses() -> List[RecurringExpense]:
             currency="USD",
             period=Cycle.monthly,
             tax_deductible=True,
+        ),
+        RecurringExpense(
+            title="Storage unit for spare ducts",
+            category="operating",
+            amount=Decimal("90"),
+            period=Cycle.monthly,
+            tax_deductible=True,
+            start_date=this_month.replace(year=this_month.year - 2),
+            end_date=this_month - timedelta(days=1),
+        ),
+        RecurringExpense(
+            title="Legal insurance against Central Services",
+            category="insurance",
+            amount=Decimal("300"),
+            period=Cycle.yearly,
+            tax_deductible=True,
+            start_date=next_month,
         ),
     ]
 
@@ -1466,7 +1488,7 @@ def install_demo_data(
         session.add_all(projects.values())
         session.add_all(client_contacts)
         session.add_all(invoices)
-        session.add_all(create_demo_expenses())
+        session.add_all(create_demo_expenses(today))
         session.add_all(InvoiceNote(text=text) for text in _DEMO_INVOICE_NOTES)
         session.add_all(create_demo_goals(today))
         session.add_all(create_demo_manual_entries(today))

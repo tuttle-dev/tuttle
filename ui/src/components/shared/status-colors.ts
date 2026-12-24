@@ -6,6 +6,7 @@ const STATUS_COLORS: Record<string, string> = {
   upcoming: "var(--color-status-info)",
   active: "var(--color-status-success)",
   completed: "var(--color-status-neutral)",
+  ended: "var(--color-status-neutral)",
   draft: "var(--color-status-neutral)",
   sent: "var(--color-status-info)",
   overdue: "var(--color-status-danger)",

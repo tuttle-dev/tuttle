@@ -1,9 +1,11 @@
 """Business logic for the Salary feature."""
 
+from pydantic import ValidationError
+
 from ...fx import primary_currency, validate_currency_code
 from ...model import Invoice, RecurringExpense
 from ...tax_reserves import compute_effective_salary
-from ..core.abstractions import Intent, SQLModelDataSourceMixin
+from ..core.abstractions import Intent, SQLModelDataSourceMixin, coerce_dates, validation_error_message
 from ..core.intent_result import IntentResult, fails_with
 from ..core.operating_country import OperatingCountryMixin
 from .data_source import SalaryDataSource
@@ -54,6 +56,7 @@ class SalaryIntent(OperatingCountryMixin, SQLModelDataSourceMixin, Intent):
         """Persist a new or updated recurring expense."""
         try:
             expense.currency = validate_currency_code(expense.currency)
+            expense.validate_dates()
         except ValueError as e:
             return IntentResult(
                 was_intent_successful=False,
@@ -64,18 +67,23 @@ class SalaryIntent(OperatingCountryMixin, SQLModelDataSourceMixin, Intent):
 
     def save_expense_from_dict(self, data: dict) -> IntentResult:
         """Create or update a recurring expense from a plain dict."""
-        expense_id = data.get("id")
-        if expense_id:
+        clean = {k: v for k, v in coerce_dates(dict(data)).items() if k != "id" and k in RecurringExpense.model_fields}
+        expense = None
+        if data.get("id"):
             result = self.get_expenses()
             if result.was_intent_successful and result.data:
-                existing = next((e for e in result.data if e.id == expense_id), None)
-                if existing:
-                    for k, v in data.items():
-                        if k != "id" and not k.startswith("_"):
-                            setattr(existing, k, v)
-                    return self.save_expense(existing)
-        clean = {k: v for k, v in data.items() if k != "id" and not k.startswith("_")}
-        return self.save_expense(RecurringExpense(**clean))
+                expense = next((e for e in result.data if e.id == data["id"]), None)
+        stored = expense.model_dump() if expense else {}
+        try:
+            # Assigning to a table model checks nothing, so a malformed date would reach the database.
+            validated = RecurringExpense.model_validate(stored | clean)
+        except ValidationError as exc:
+            return IntentResult(was_intent_successful=False, error_msg=validation_error_message(exc), exception=exc)
+        if expense is None:
+            return self.save_expense(validated)
+        for k in clean:
+            setattr(expense, k, getattr(validated, k))
+        return self.save_expense(expense)
 
     def delete_expense(self, expense_id: int) -> IntentResult:
         """Remove a recurring expense by id."""

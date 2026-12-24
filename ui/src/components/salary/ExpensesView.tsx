@@ -1,11 +1,12 @@
 import { useEffect, useState, useRef } from "react";
 import { ReceiptText, Plus, Percent } from "lucide-react";
 import { rpc } from "../../api/rpc";
-import { str, num, formatAmount } from "../../api/entity";
+import { str, num, formatAmount, formatDate, dateRange } from "../../api/entity";
 import { Toolbar, ToolbarButtonPrimary, ListDetailLayout, LIST_ROW_PADDING } from "../shared/ToolbarButtons";
 import { EmptyStateIntro } from "../shared/EmptyStateIntro";
 import { DetailHeader, DetailAction, DetailDeleteAction, DetailSubmit, DETAIL_PANE } from "../shared/DetailHeader";
 import { DetailFields, DetailField } from "../shared/DetailFields";
+import { StatusBadge } from "../shared/StatusBadge";
 import { LoadError, LoadingState } from "../shared/LoadStates";
 import { useFieldRequirements } from "../../hooks/useFieldRequirements";
 import { useAutoSelect } from "../../hooks/useAutoSelect";
@@ -34,6 +35,18 @@ const CATEGORY_OPTIONS = [
 /** A dynamic expense is a percentage of income; `rate` is what distinguishes it. */
 function isDynamic(expense: Entity): boolean {
   return expense.rate != null;
+}
+
+/** The core derives the status (`RecurringExpense.status`) from the start and end date. */
+function isActive(expense: Entity): boolean {
+  return str(expense, "status") === "Active";
+}
+
+/** The date that matters next for the list row: when it starts, else when it ends. */
+function nextDate(expense: Entity): string {
+  if (str(expense, "status") === "Upcoming") return `from ${formatDate(str(expense, "start_date"))}`;
+  const end = str(expense, "end_date");
+  return end ? `until ${formatDate(end)}` : "";
 }
 
 function fmtRate(rate: number): string {
@@ -109,6 +122,11 @@ export function ExpensesView() {
     setSaveError(null);
   }
 
+  function cancelEdit() {
+    setMode("view");
+    setSaveError(null);
+  }
+
   async function handleSave(data: ExpenseFormData) {
     setSaveError(null);
     const expense: Record<string, unknown> = {
@@ -121,6 +139,8 @@ export function ExpensesView() {
       tax_deductible: data.taxDeductible,
       min_base: data.minBase,
       max_base: data.maxBase,
+      start_date: data.startDate,
+      end_date: data.endDate,
     };
     if (mode === "edit" && selected) {
       expense.id = selected.id;
@@ -171,15 +191,16 @@ export function ExpensesView() {
 
   useAutoSelect(expenses, Array.from(grouped.values()).flat(), selected, setSelected, { enabled: mode === "view" });
 
-  // Monthly total of the fixed expenses, one per currency. Dynamic ones depend
-  // on income the backend knows about, so they are only counted, not summed, here.
+  // Monthly total of the fixed expenses charged today, one per currency. Dynamic ones
+  // depend on income the backend knows about, so they are only counted, not summed, here.
+  const active = expenses.filter(isActive);
   const monthlyTotals = new Map<string, number>();
-  for (const e of expenses) {
+  for (const e of active) {
     if (isDynamic(e)) continue;
     const cur = str(e, "currency") || "EUR";
     monthlyTotals.set(cur, (monthlyTotals.get(cur) ?? 0) + toMonthly(num(e, "amount"), str(e, "period")));
   }
-  const dynamicCount = expenses.filter(isDynamic).length;
+  const dynamicCount = active.filter(isDynamic).length;
 
   return (
     <div className="flex flex-col h-full">
@@ -203,7 +224,7 @@ export function ExpensesView() {
           footer={
             <>
               {filtered.length} recurring expense{filtered.length !== 1 ? "s" : ""}
-              {expenses.length > 0 && (
+              {active.length > 0 && (
                 <span className="ml-2 text-tertiary">
                   · {[
                     ...Array.from(monthlyTotals, ([cur, total]) => `${formatAmount(total, cur, 2)}/mo`),
@@ -236,9 +257,9 @@ export function ExpensesView() {
           }
           detail={
             mode === "create" ? (
-              <ExpenseForm onSave={handleSave} onCancel={() => setMode("view")} error={saveError} />
+              <ExpenseForm onSave={handleSave} onCancel={cancelEdit} error={saveError} />
             ) : mode === "edit" && selected ? (
-              <ExpenseForm expense={selected} onSave={handleSave} onCancel={() => setMode("view")} error={saveError} />
+              <ExpenseForm expense={selected} onSave={handleSave} onCancel={cancelEdit} error={saveError} />
             ) : selected ? (
               <ExpenseDetail
                 expense={selected}
@@ -269,6 +290,7 @@ function ExpenseRow({ expense, isSelected, onSelect }: {
   const currency = str(expense, "currency");
   const period = str(expense, "period");
   const dynamic = isDynamic(expense);
+  const cost = dynamic ? fmtRate(num(expense, "rate")) : `${formatAmount(amount, currency, 2)} / ${period}`;
 
   return (
     <button onClick={onSelect}
@@ -278,9 +300,12 @@ function ExpenseRow({ expense, isSelected, onSelect }: {
         {dynamic ? <Percent size={16} /> : <ReceiptText size={16} />}
       </div>
       <div className="min-w-0 flex-1">
-        <div className="text-sm font-medium truncate">{title}</div>
+        <div className="flex items-center justify-between gap-2">
+          <div className="text-sm font-medium truncate">{title}</div>
+          {!isActive(expense) && <StatusBadge status={str(expense, "status")} />}
+        </div>
         <div className="text-xs text-tertiary truncate">
-          {dynamic ? fmtRate(num(expense, "rate")) : `${formatAmount(amount, currency, 2)} / ${period}`}
+          {[cost, nextDate(expense)].filter(Boolean).join(" · ")}
         </div>
       </div>
     </button>
@@ -303,14 +328,18 @@ function ExpenseDetail({ expense, onEdit, onDelete, deleteError }: {
   const deductible = expense.tax_deductible === true;
   const minBase = expense.min_base != null ? num(expense, "min_base") : null;
   const maxBase = expense.max_base != null ? num(expense, "max_base") : null;
+  const dates = dateRange(expense);
 
   return (
     <div className={`${DETAIL_PANE} space-y-6`}>
       <DetailHeader title={title}
         badges={
-          <span className="inline-block text-xs font-medium px-2 py-0.5 rounded bg-accent/15 text-accent capitalize">
-            {category}
-          </span>
+          <>
+            <span className="inline-block text-xs font-medium px-2 py-0.5 rounded bg-accent/15 text-accent capitalize">
+              {category}
+            </span>
+            {!isActive(expense) && <StatusBadge status={str(expense, "status")} />}
+          </>
         }
         actions={<>
           <DetailAction label="Edit" onClick={onEdit} />
@@ -330,7 +359,8 @@ function ExpenseDetail({ expense, onEdit, onDelete, deleteError }: {
             <DetailField label="Period">{period.charAt(0).toUpperCase() + period.slice(1)}</DetailField>
           </>
         )}
-        <DetailField label="Tax Treatment">{deductible ? "Deductible" : "Paid from taxed income"}</DetailField>
+        {dates && <DetailField label="Dates">{dates}</DetailField>}
+        <DetailField label="Tax Treatment">{deductible ? "Deductible" : "Not deductible"}</DetailField>
         <DetailField label={dynamic ? "Monthly Amount" : "Monthly Equivalent"}>
           {dynamic
             ? `${rate}% of ${deductible ? "your taxable profit" : "what is left after tax"}`
@@ -366,6 +396,8 @@ interface ExpenseFormData {
   taxDeductible: boolean;
   minBase: number | null;
   maxBase: number | null;
+  startDate: string | null;
+  endDate: string | null;
 }
 
 /** Optional numeric input -> number, or null when left blank. */
@@ -405,6 +437,8 @@ function ExpenseForm({ expense, onSave, onCancel, error }: {
   const [taxDeductible, setTaxDeductible] = useState(expense ? expense.tax_deductible === true : false);
   const [minStr, setMinStr] = useState(expense && expense.min_base != null ? str(expense, "min_base") : "0");
   const [maxStr, setMaxStr] = useState(expense && expense.max_base != null ? str(expense, "max_base") : "0");
+  const [startDate, setStartDate] = useState(expense ? str(expense, "start_date") : "");
+  const [endDate, setEndDate] = useState(expense ? str(expense, "end_date") : "");
   const [saving, setSaving] = useState(false);
   const isNew = !expense;
 
@@ -421,6 +455,8 @@ function ExpenseForm({ expense, onSave, onCancel, error }: {
       taxDeductible,
       minBase: dynamic ? boundOrNull(minStr) : null,
       maxBase: dynamic ? boundOrNull(maxStr) : null,
+      startDate: startDate || null,
+      endDate: endDate || null,
     });
     setSaving(false);
   }
@@ -434,6 +470,10 @@ function ExpenseForm({ expense, onSave, onCancel, error }: {
           <DetailAction label="Cancel" onClick={onCancel} />
           <DetailSubmit label={saving ? "Saving…" : "Save"} disabled={saving || !canSave} />
         </>} />
+
+      {error && (
+        <div className="p-3 rounded-lg bg-status-danger/10 border border-status-danger/30 text-sm text-status-danger">{error}</div>
+      )}
 
       <p className="text-xs text-muted"><span className="text-accent">*</span> Required</p>
 
@@ -605,25 +645,38 @@ function ExpenseForm({ expense, onSave, onCancel, error }: {
           </div>
         </div>
 
-        <label className="flex items-start gap-2.5 cursor-pointer">
+        <div className="grid grid-cols-2 gap-3">
+          {[
+            { label: "Start Date", value: startDate, set: setStartDate },
+            { label: "End Date", value: endDate, set: setEndDate },
+          ].map((field) => (
+            <div key={field.label}>
+              <label className="block text-xs text-tertiary mb-1">
+                {field.label} <span className="text-muted">(optional)</span>
+              </label>
+              <input
+                type="date"
+                aria-label={field.label}
+                max="9999-12-31" // keeps the year to four digits
+                value={field.value}
+                onChange={(e) => field.set(e.target.value)}
+                className="w-full px-3 py-2 rounded-md text-sm bg-bg-card text-primary border border-border-subtle outline-none focus:border-accent transition-colors"
+              />
+            </div>
+          ))}
+        </div>
+
+        <label className="flex items-center gap-2.5 cursor-pointer">
           <input
             type="checkbox"
             checked={taxDeductible}
             onChange={(e) => setTaxDeductible(e.target.checked)}
-            className="mt-0.5 accent-accent"
+            className="accent-accent"
           />
-          <span>
-            <span className="text-sm">Tax deductible</span>
-            <span className="block text-xs text-tertiary">
-              {taxDeductible
-                ? "Reduces your taxable income, and is charged on the taxable profit."
-                : "Paid out of income that has already been taxed."}
-            </span>
-          </span>
+          <span className="text-sm">Tax deductible</span>
         </label>
       </div>
 
-      {error && <p className="text-xs text-status-danger">{error}</p>}
     </form>
   );
 }

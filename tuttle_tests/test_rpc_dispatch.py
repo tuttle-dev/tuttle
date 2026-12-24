@@ -790,6 +790,68 @@ class TestDocumentLanguage:
             assert_ok(dispatch("preferences.save", {"language": previous or "en"}))
 
 
+class TestExpenseDates:
+    """A recurring expense's optional start and end date, as the form sends them."""
+
+    @pytest.fixture(autouse=True)
+    def _demo_db(self, rpc_env):
+        assert_ok(dispatch("users.switch", {"db_file": "harry-tuttle.db"}))
+
+    def _payload(self, **changes) -> dict:
+        return {
+            "title": "Workshop rent",
+            "amount": 500,
+            "currency": "EUR",
+            "period": "monthly",
+            "category": "operating",
+            "rate": None,
+            "tax_deductible": True,
+            "min_base": None,
+            "max_base": None,
+            "start_date": None,
+            "end_date": None,
+        } | changes
+
+    def _stored(self, expense_id: int) -> dict:
+        expenses = assert_ok(dispatch("salary.get_expenses", {}))["data"]
+        return next(e for e in expenses if e["id"] == expense_id)
+
+    def test_dates_are_saved_changed_and_cleared(self):
+        dated = self._payload(start_date="2020-01-01", end_date="2020-12-31")
+        expense_id = assert_ok(dispatch("salary.save_expense", dated))["data"]["id"]
+        stored = self._stored(expense_id)
+        assert (stored["start_date"], stored["end_date"], stored["status"]) == ("2020-01-01", "2020-12-31", "Ended")
+
+        assert_ok(dispatch("salary.save_expense", self._payload(id=expense_id, start_date="2020-01-01")))
+        stored = self._stored(expense_id)
+        assert (stored["start_date"], stored["end_date"], stored["status"]) == ("2020-01-01", None, "Active")
+
+        assert_ok(dispatch("salary.save_expense", self._payload(id=expense_id)))
+        assert self._stored(expense_id)["start_date"] is None
+        assert_ok(dispatch("salary.delete_expense", {"expense_id": expense_id}))
+
+    def test_a_malformed_date_is_refused_in_plain_words(self):
+        for dates in ({"end_date": "20266-01-01"}, {"start_date": "2026-01-01", "end_date": "20266-01-01"}):
+            result = dispatch("salary.save_expense", self._payload(**dates))
+            assert not result["ok"]
+            assert result["error"].startswith("End date: Input should be a valid date")
+
+    def test_an_expense_can_be_saved_as_it_was_loaded(self):
+        expense_id = assert_ok(dispatch("salary.save_expense", self._payload(start_date="2020-01-01")))["data"]["id"]
+        loaded = self._stored(expense_id)
+        assert_ok(dispatch("salary.save_expense", loaded))
+        assert self._stored(expense_id) == loaded
+        assert_ok(dispatch("salary.delete_expense", {"expense_id": expense_id}))
+
+    def test_an_end_before_the_start_is_refused_and_changes_nothing(self):
+        expense_id = assert_ok(dispatch("salary.save_expense", self._payload()))["data"]["id"]
+        result = dispatch("salary.save_expense", self._payload(id=expense_id, start_date="2026-05-01", end_date="2026-04-30"))
+        assert not result["ok"]
+        assert result["error"] == "The end date is before the start date. Choose a later end date, or leave it empty."
+        assert self._stored(expense_id)["start_date"] is None
+        assert_ok(dispatch("salary.delete_expense", {"expense_id": expense_id}))
+
+
 class TestFinancialGoals:
     """CRUD and progress rules for financial goals (issue #499)."""
 

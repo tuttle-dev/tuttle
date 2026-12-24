@@ -20,6 +20,7 @@ See tuttle/migrations/README.md and .cursor/rules/schema-migrations.mdc
 for the full rationale.
 """
 
+import calendar
 import datetime
 import enum
 import re
@@ -1721,11 +1722,13 @@ class FinancialGoal(SQLModel, table=True):
     )
 
 
-class RecurringExpense(SQLModel, table=True):
+class RecurringExpense(RpcMixin, SQLModel, table=True):
     """A regular operating expense that reduces the freelancer's spendable income.
 
     Examples: health insurance, professional liability insurance, accounting software.
     """
+
+    __rpc_computed__ = ("status",)
 
     id: Optional[int] = Field(default=None, primary_key=True)
     title: str = Field(description="Short label, e.g. 'Health Insurance'.")
@@ -1779,6 +1782,51 @@ class RecurringExpense(SQLModel, table=True):
         ),
         sa_column=sqlalchemy.Column(sqlalchemy.Numeric(12, 2), nullable=True),
     )
+    start_date: Optional[datetime.date] = Field(
+        default=None,
+        description="First day the expense is charged. None means it has always been.",
+    )
+    end_date: Optional[datetime.date] = Field(
+        default=None,
+        description="Last day the expense is charged. None means it goes on.",
+    )
+
+    @property
+    def status(self) -> str:
+        """Upcoming, Active or Ended, by today's date."""
+        return self.status_on(datetime.date.today())
+
+    def status_on(self, day: datetime.date) -> str:
+        """Upcoming, Active or Ended, by its dates."""
+        if self.start_date and self.start_date > day:
+            return "Upcoming"
+        if self.end_date and self.end_date < day:
+            return "Ended"
+        return "Active"
+
+    def months_active(self, start: datetime.date, end: datetime.date) -> Decimal:
+        """How many months between *start* and *end*, both included, the expense is charged.
+
+        A month it covers only in part counts pro rata by day, so an expense and
+        the one that replaces it add up to one month.
+        """
+        first = max(start, self.start_date or start)
+        last = min(end, self.end_date or end)
+        if first > last:
+            return Decimal(0)
+        after = last + datetime.timedelta(days=1)
+        months = (after.year - first.year) * 12 + after.month - first.month
+        return months + _share_of_month_before(after) - _share_of_month_before(first)
+
+    def validate_dates(self) -> None:
+        """Reject an expense that ends before it starts. Raises ``ValueError`` with a message for the user."""
+        if self.start_date and self.end_date and self.end_date < self.start_date:
+            raise ValueError("The end date is before the start date. Choose a later end date, or leave it empty.")
+
+
+def _share_of_month_before(day: datetime.date) -> Decimal:
+    """The part of *day*'s month that is over when *day* begins: 0 on the first."""
+    return Decimal(day.day - 1) / calendar.monthrange(day.year, day.month)[1]
 
 
 TASK_RULE_REPEAT_UNITS = ("week", "month")
