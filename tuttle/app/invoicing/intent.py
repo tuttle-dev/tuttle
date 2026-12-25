@@ -510,7 +510,9 @@ class InvoicingIntent(Intent):
 
         When *manual_items* is provided, each entry is a dict with keys
         ``description``, ``quantity``, ``unit``, and ``unit_price``.  The
-        VAT rate is taken from the contract.
+        VAT rate is taken from the contract.  A line that comes from one of
+        the contract's charges also has its ``contract_charge_id``, so that a
+        one-time charge counts as billed.
 
         When *manual_quantity* is provided (legacy shorthand) the invoice
         is built from that single quantity and the contract rate.
@@ -538,6 +540,7 @@ class InvoicingIntent(Intent):
             # so each line multiplies out to the cent it charges.
             if manual_items is not None:
                 unit_fallback = contract.unit.value if contract.unit else "hour"
+                charge_ids = {charge.id for charge in contract.charges}
                 items = [
                     InvoiceItem(
                         start_date=from_date,
@@ -548,6 +551,8 @@ class InvoicingIntent(Intent):
                         description=it.get("description", project.title),
                         VAT_rate=contract.VAT_rate,
                         VAT_category=contract.VAT_category,
+                        # Not linked if the charge has been removed from the contract meanwhile.
+                        contract_charge_id=it["contract_charge_id"] if it.get("contract_charge_id") in charge_ids else None,
                     )
                     for it in manual_items
                 ]

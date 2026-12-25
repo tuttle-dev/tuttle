@@ -23,6 +23,8 @@ interface LineItem {
   quantity: string;
   unit: string;
   unitPrice: string;
+  /** The contract charge the line comes from, so that a one-time charge counts as billed. */
+  chargeId?: number;
 }
 
 const UNIT_OPTIONS = ["hour", "day", "piece", "flat"] as const;
@@ -112,6 +114,7 @@ function makeDefaultItems(project?: Entity | null, charges?: Entity[] | null): L
       quantity: "",
       unit: str(charge, "unit") || (str(charge, "basis") === "per_unit" ? contractUnit : "flat"),
       unitPrice: String(num(charge, "amount")),
+      chargeId: charge.id,
     });
   }
   return items;
@@ -308,6 +311,7 @@ export function CreateInvoiceDialog({ projectId: initialProjectId, onClose, onCr
         quantity: parseFloat(it.quantity),
         unit: it.unit,
         unit_price: parseFloat(it.unitPrice),
+        contract_charge_id: it.chargeId,
       }));
     } else {
       params.with_timesheet = withTimesheet;
