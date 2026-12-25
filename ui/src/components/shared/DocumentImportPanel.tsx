@@ -3,13 +3,18 @@ import { Sparkles, Loader2, X, CheckCheck } from "lucide-react";
 import { DocumentDropzone } from "./DocumentDropzone";
 
 /**
- * Detail-pane panel for importing one entity type from a document with AI.
+ * Detail-pane panel for importing one entity type from a document with AI,
+ * or from a file of one of `extraExtensions`, which the view reads itself.
  * `children` are the approval cards for the `count` parsed items.
  */
-export function DocumentImportPanel({ title, noun, count, parsing, parseError, onFileSelected, onAcceptAll, onClose, children }: {
+export function DocumentImportPanel({ title, icon = <Sparkles size={18} />, noun, hint, extraExtensions, count, parsing, parseError, onFileSelected, onAcceptAll, onClose, children }: {
   title: string;
+  icon?: ReactNode;
   /** Singular, lower-case entity name, e.g. "client". */
   noun: string;
+  /** The accepted files, if there are others than documents. */
+  hint?: string;
+  extraExtensions?: string[];
   count: number;
   parsing: boolean;
   parseError: string | null;
@@ -26,7 +31,7 @@ export function DocumentImportPanel({ title, noun, count, parsing, parseError, o
     <div className="p-5 space-y-5">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <Sparkles size={18} className="text-status-purple" />
+          <span className="text-status-purple">{icon}</span>
           <h2 className="text-lg font-semibold">{title}</h2>
         </div>
         <button onClick={onClose}
@@ -36,7 +41,8 @@ export function DocumentImportPanel({ title, noun, count, parsing, parseError, o
       </div>
 
       {count === 0 && !parsing && (
-        <DocumentDropzone hint={`PDF, TXT, or Markdown — AI will extract ${noun}s`} onFileSelected={onFileSelected} />
+        <DocumentDropzone hint={hint ?? `PDF, TXT, or Markdown — AI will extract ${noun}s`}
+          extraExtensions={extraExtensions} onFileSelected={onFileSelected} />
       )}
 
       {parsing && (

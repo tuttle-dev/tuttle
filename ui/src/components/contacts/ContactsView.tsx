@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef } from "react";
 import {
-  Users, Plus, X, Building2, FileUp, UserPlus, Save,
+  Users, Plus, X, Building2, FileUp, User, UserPlus, Save,
 } from "lucide-react";
 import { rpc } from "../../api/rpc";
 import { str, num, entity as subEntity, fullName, initials, displayName } from "../../api/entity";
@@ -34,6 +34,7 @@ export function ContactsView() {
   const [search, setSearch] = useState("");
   const [mode, setMode] = useState<Mode>("view");
   const [parsedContacts, setParsedContacts] = useState<ParsedContact[]>([]);
+  const [fromVCard, setFromVCard] = useState(false);
   const [parsing, setParsing] = useState(false);
   const [parseError, setParseError] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -131,7 +132,9 @@ export function ContactsView() {
   }
 
   async function handleFileImport(file: File) {
-    setParsing(true);
+    const isVCard = file.name.toLowerCase().endsWith(".vcf");
+    setFromVCard(isVCard);
+    setParsing(!isVCard);
     setParseError(null);
     setParsedContacts([]);
     try {
@@ -139,16 +142,16 @@ export function ContactsView() {
       const base64 = btoa(
         new Uint8Array(buffer).reduce((data, byte) => data + String.fromCharCode(byte), "")
       );
-      const res = await rpc<ParsedContact[]>("llm.parse_document", {
-        file_base64: base64,
-        file_name: file.name,
-        entity_type: "contact",
-      });
+      const res = isVCard
+        ? await rpc<ParsedContact[]>("contacts.parse_vcard", { content: base64, name: file.name })
+        : await rpc<ParsedContact[]>("llm.parse_document", {
+            file_base64: base64,
+            file_name: file.name,
+            entity_type: "contact",
+          });
       if (res.ok && res.data) {
         setParsedContacts(res.data);
-        if (res.data.length === 0) {
-          setParseError("No contacts found in the document.");
-        }
+        setParseError(res.data.length === 0 ? "No contacts found in the document." : res.warning);
       } else {
         setParseError(res.error || "Failed to parse document.");
       }
@@ -215,7 +218,9 @@ export function ContactsView() {
           : filtered.map((c) => <ContactRow key={c.id} contact={c} />)
         }
         detail={mode === "import" ? (
-            <DocumentImportPanel title="Import from Document" noun="contact" count={parsedContacts.length}
+            <DocumentImportPanel title="Import Contacts" icon={<FileUp size={18} />} noun="contact"
+              hint="vCard (.vcf), or a PDF, TXT, or Markdown document read by AI" extraExtensions={[".vcf"]}
+              count={parsedContacts.length}
               parsing={parsing}
               parseError={parseError}
               onFileSelected={handleFileImport}
@@ -223,7 +228,7 @@ export function ContactsView() {
               onClose={() => setMode("view")}
             >
               {parsedContacts.map((c, i) => (
-                <ParsedContactCard key={i} contact={c}
+                <ParsedContactCard key={i} contact={c} fromVCard={fromVCard}
                   onAccept={() => accept(c)}
                   onDiscard={() => discardContact(c)}
                   onUpdate={(updated) => updateParsedContact(i, updated)}
@@ -586,7 +591,7 @@ function ContactForm({ contact, clients, onSave, onCancel, error }: {
   );
 }
 
-/* ---------- AI Document Import ---------- */
+/* ---------- File Import ---------- */
 
 interface ParsedContact {
   first_name: string;
@@ -604,21 +609,13 @@ interface ParsedContact {
 
 /* ---------- Parsed Contact Approval Card ---------- */
 
-function contactIsValid(c: ParsedContact): { valid: boolean; missing: string[] } {
-  const missing: string[] = [];
-  if (!hasNameOrCompany(c)) missing.push("Name or Company");
-  const addr = c.address;
-  const hasAddress = !!(addr.street || addr.number || addr.city || addr.postal_code || addr.country);
-  if (!hasAddress) missing.push("Address (at least one field)");
-  return { valid: missing.length === 0, missing };
-}
-
 function parsedName(c: ParsedContact): string {
   return [c.first_name, c.last_name].filter(Boolean).join(" ") || c.company || "(unnamed)";
 }
 
-function ParsedContactCard({ contact, onAccept, onDiscard, onUpdate }: {
+function ParsedContactCard({ contact, fromVCard, onAccept, onDiscard, onUpdate }: {
   contact: ParsedContact;
+  fromVCard: boolean;
   onAccept: () => void;
   onDiscard: () => void;
   onUpdate: (c: ParsedContact) => void;
@@ -631,14 +628,15 @@ function ParsedContactCard({ contact, onAccept, onDiscard, onUpdate }: {
     onUpdate({ ...contact, address: { ...contact.address, [field]: value } });
   }
 
-  const { valid, missing } = contactIsValid(contact);
+  const valid = hasNameOrCompany(contact);
 
   return (
-    <ParsedCard title={parsedName(contact)} onAccept={onAccept} onDiscard={onDiscard} canAccept={valid}
-      acceptTitle={valid ? "Accept and save" : `Missing: ${missing.join(", ")}`} discardTitle="Discard">
+    <ParsedCard title={parsedName(contact)} icon={fromVCard ? <User size={14} /> : undefined}
+      onAccept={onAccept} onDiscard={onDiscard} canAccept={valid}
+      acceptTitle={valid ? "Accept and save" : "Missing: Name or Company"} discardTitle="Discard">
       {!valid && (
         <p className="text-xs text-status-warning">
-          Required: {missing.join(", ")}
+          Required: Name or Company
         </p>
       )}
 
@@ -650,17 +648,12 @@ function ParsedContactCard({ contact, onAccept, onDiscard, onUpdate }: {
       </div>
 
       <div className="grid grid-cols-2 gap-2">
-        <AiField label="Street" value={contact.address.street} onChange={(v) => updateAddr("street", v)} addressRequired={!contactHasAddress(contact)} />
-        <AiField label="Number" value={contact.address.number} onChange={(v) => updateAddr("number", v)} addressRequired={!contactHasAddress(contact)} />
-        <AiField label="City" value={contact.address.city} onChange={(v) => updateAddr("city", v)} addressRequired={!contactHasAddress(contact)} />
-        <AiField label="Postal Code" value={contact.address.postal_code} onChange={(v) => updateAddr("postal_code", v)} addressRequired={!contactHasAddress(contact)} />
-        <AiField label="Country" value={contact.address.country} onChange={(v) => updateAddr("country", v)} addressRequired={!contactHasAddress(contact)} />
+        <AiField label="Street" value={contact.address.street} onChange={(v) => updateAddr("street", v)} />
+        <AiField label="Number" value={contact.address.number} onChange={(v) => updateAddr("number", v)} />
+        <AiField label="City" value={contact.address.city} onChange={(v) => updateAddr("city", v)} />
+        <AiField label="Postal Code" value={contact.address.postal_code} onChange={(v) => updateAddr("postal_code", v)} />
+        <AiField label="Country" value={contact.address.country} onChange={(v) => updateAddr("country", v)} />
       </div>
     </ParsedCard>
   );
-}
-
-function contactHasAddress(c: ParsedContact): boolean {
-  const a = c.address;
-  return !!(a.street || a.number || a.city || a.postal_code || a.country);
 }
