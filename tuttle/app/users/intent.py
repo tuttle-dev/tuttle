@@ -17,7 +17,7 @@ from ..auth.data_source import UserDataSource
 from ..core.abstractions import get_active_db, set_active_db
 from ..core.intent_result import IntentResult
 from ..core.rpc_utils import reset_all
-from ..core.user_db import user_db_session
+from ..core.user_db import delete_user_db, user_db_session
 from ..timetracking.data_source import (
     TimeTrackingSettingsSource,
     calendar_cache_path,
@@ -465,8 +465,7 @@ class UsersIntent:
                 return IntentResult(was_intent_successful=True, data=existing)
             logger.warning("Demo registration exists but database is empty — reinstalling")
             self._app_db.remove_user("harry-tuttle.db")
-            if db_path.exists():
-                db_path.unlink()
+            delete_user_db(db_path)
 
         reg = self._app_db.add_user(
             name="Harry Tuttle",
@@ -475,8 +474,7 @@ class UsersIntent:
             db_file="harry-tuttle.db",
         )
         db_path = self._app_db.get_user_db_path(reg.db_file)
-        if db_path.exists():
-            db_path.unlink()
+        delete_user_db(db_path)
 
         def _cache_demo_timetracking(df):
             # Another user may be active while the demo is installed; write to
@@ -494,8 +492,7 @@ class UsersIntent:
         except Exception:
             logger.exception("Demo data installation failed — rolling back registration")
             self._app_db.remove_user("harry-tuttle.db")
-            if db_path.exists():
-                db_path.unlink()
+            delete_user_db(db_path)
             raise
 
         logger.info("Demo user Harry Tuttle created with heating-repair data")
