@@ -1048,8 +1048,31 @@ class InvoicingIntent(Intent):
         A cancelled invoice is owed no more, so its reminders are void with it
         and come back when it is restored. A reminder can be cancelled on its
         own, but not restored while its invoice is cancelled.
+
+        Restoring a final invoice is refused while another one settles the
+        project — the same rule that keeps a second ``create_final`` out.
+        Once it is restored, it takes the project's deposits back, so its
+        balance asks again only for what the deposits left.
         """
         new_cancelled = not invoice.cancelled
+        if invoice.is_final_invoice and not new_cancelled:
+            # The stored flag, not the toggle's: the invoice passed in may be stale.
+            other = next(
+                (
+                    inv
+                    for inv in self._invoicing_data_source.query(Invoice)
+                    if inv.project_id == invoice.project_id
+                    and inv.id != invoice.id
+                    and inv.is_final_invoice
+                    and not inv.cancelled
+                ),
+                None,
+            )
+            if other is not None:
+                return IntentResult(
+                    was_intent_successful=False,
+                    error_msg=f"Final invoice {other.number} already settles this project. Cancel it to issue a new final invoice.",
+                )
         if invoice.is_deposit and new_cancelled and invoice.deposit_for_id is not None:
             # The final invoice deducts this deposit. Voided on its own, the deposit
             # would stay deducted there and the client would be asked for too little.
@@ -1080,6 +1103,14 @@ class InvoicingIntent(Intent):
                     self._invoicing_data_source.save_invoice(fresh.data)
             if invoice.is_deposit or invoice.is_final_invoice:
                 self._invoicing_data_source.reconcile_milestones_invoiced(invoice.contract_id)
+                if invoice.is_final_invoice and not new_cancelled:
+                    # The restored final invoice settles the project again, so it
+                    # takes the deposits back from the final invoice it replaces.
+                    deposits = self._invoicing_data_source.get_deposit_invoices(invoice.contract_id, invoice.project_id)
+                    self._invoicing_data_source.link_deposits_to_final(
+                        invoice.id,
+                        [dep.id for dep in deposits.data or [] if dep.id is not None],
+                    )
             result = self._invoicing_data_source.get_invoice_by_id(invoice.id)
             return IntentResult(
                 was_intent_successful=True,
