@@ -2,10 +2,14 @@
 
 On macOS 14+, command-line processes (Python, scripts) cannot trigger the
 calendar permission prompt because they lack ``NSCalendarsFullAccessUsageDescription``
-in an Info.plist.  This module works around that by compiling a small Swift
-helper binary, wrapping it in a proper ``.app`` bundle, and running all
-EventKit operations through it.  The helper appears in
-System Settings → Privacy → Calendars as "Tuttle Calendar".
+in an Info.plist.  This module works around that with a small Swift helper
+binary, wrapped in a proper ``.app`` bundle, and runs all EventKit operations
+through it.  The helper appears in System Settings → Privacy → Calendars as
+"Tuttle Calendar".
+
+The helper is built with the release and shipped inside Tuttle.app, because
+compiling it needs Apple's developer tools, which users don't have.  Only
+when Tuttle runs from source is it compiled on first use.
 
 On non-macOS platforms every public function degrades gracefully:
 ``is_available()`` returns False, listing/fetching return empty results.
@@ -20,6 +24,7 @@ import json
 import platform
 import plistlib
 import subprocess
+import sys
 from pathlib import Path
 from typing import Any, Dict
 
@@ -47,8 +52,12 @@ class CalendarNotFoundError(CalendarError):
     """The calendar is no longer on this Mac."""
 
 
+class DeveloperToolsMissingError(CalendarError):
+    """Tuttle runs from source on a Mac that can't compile the helper."""
+
+
 # ---------------------------------------------------------------------------
-# Swift helper source — compiled on first use
+# Swift helper source
 # ---------------------------------------------------------------------------
 
 _SWIFT_SOURCE = r"""
@@ -179,7 +188,9 @@ default:
 _INFO_PLIST = {
     "CFBundleName": "Tuttle Calendar",
     "CFBundleDisplayName": "Tuttle Calendar",
-    "CFBundleIdentifier": "dev.tuttle.calendar-helper",
+    # Not the id of the helpers that Tuttle up to 5.6 compiled on each Mac: macOS
+    # ties a permission to the signature, and this one is signed differently.
+    "CFBundleIdentifier": "dev.tuttle.app.calendar-helper",
     "CFBundleVersion": "1.0",
     "CFBundleShortVersionString": "1.0",
     "CFBundlePackageType": "APPL",
@@ -194,44 +205,31 @@ _INFO_PLIST = {
 # ---------------------------------------------------------------------------
 
 
-def _helper_app_dir() -> Path:
-    return get_data_dir() / "TuttleCalendar.app"
+HELPER_NAME = "TuttleCalendar.app"
+
+# The oldest macOS that Electron runs on. Without it, swiftc targets the build machine's.
+_MIN_MACOS = "12.0"
 
 
-def _helper_executable() -> Path:
-    return _helper_app_dir() / "Contents" / "MacOS" / "TuttleCalendar"
-
-
-def _ensure_helper() -> Path:
-    """Compile the Swift helper and create the .app bundle if needed."""
-    exe = _helper_executable()
-    if exe.exists():
-        return exe
-
-    app = _helper_app_dir()
+def build_helper(app: Path) -> None:
+    """Compile the Swift helper into the bundle *app*, for the architecture of this Mac."""
     macos_dir = app / "Contents" / "MacOS"
     macos_dir.mkdir(parents=True, exist_ok=True)
-
-    plist_path = app / "Contents" / "Info.plist"
-    with open(plist_path, "wb") as f:
+    with open(app / "Contents" / "Info.plist", "wb") as f:
         plistlib.dump(_INFO_PLIST, f)
 
-    swift_src = app / "Contents" / "MacOS" / "main.swift"
-    swift_src.write_text(_SWIFT_SOURCE)
-
-    logger.info("Compiling TuttleCalendar helper…")
+    logger.info(f"Compiling {HELPER_NAME}…")
     result = subprocess.run(
         [
             "swiftc",
             "-O",
+            "-target",
+            f"{platform.machine()}-apple-macos{_MIN_MACOS}",
             "-o",
-            str(exe),
-            str(swift_src),
-            "-framework",
-            "EventKit",
-            "-framework",
-            "Foundation",
+            str(macos_dir / _INFO_PLIST["CFBundleExecutable"]),
+            "-",
         ],
+        input=_SWIFT_SOURCE,
         capture_output=True,
         text=True,
     )
@@ -239,14 +237,21 @@ def _ensure_helper() -> Path:
         logger.error(f"swiftc failed: {result.stderr}")
         raise RuntimeError(f"Failed to compile calendar helper: {result.stderr}")
 
-    swift_src.unlink()
+    subprocess.run(["codesign", "--force", "--sign", "-", str(app)], capture_output=True, check=True)
 
-    subprocess.run(
-        ["codesign", "--force", "--sign", "-", str(app)],
-        capture_output=True,
-    )
-    logger.info(f"TuttleCalendar helper compiled at {exe}")
-    return exe
+
+def _helper_app() -> Path:
+    """Return the helper app: the one inside Tuttle.app, or from source one compiled on first use."""
+    if getattr(sys, "frozen", False):
+        # Tuttle.app/Contents/Resources holds tuttle-rpc/tuttle-rpc and the helper.
+        return Path(sys.executable).parents[1] / HELPER_NAME
+
+    app = get_data_dir() / HELPER_NAME
+    if not (app / "Contents" / "MacOS" / _INFO_PLIST["CFBundleExecutable"]).exists():
+        if subprocess.run(["xcode-select", "-p"], capture_output=True).returncode != 0:
+            raise DeveloperToolsMissingError("no developer tools to compile the calendar helper")
+        build_helper(app)
+    return app
 
 
 def _run_helper(*args: str) -> dict:
@@ -254,8 +259,7 @@ def _run_helper(*args: str) -> dict:
     (required for TCC to check the helper's bundle, not the parent's)."""
     import tempfile
 
-    _ensure_helper()
-    app_path = _helper_app_dir()
+    app_path = _helper_app()
 
     with tempfile.NamedTemporaryFile(suffix=".json", delete=False) as tmp:
         out_path = tmp.name
@@ -317,6 +321,8 @@ def _query_helper(*args: str) -> dict:
     """Run the helper and return its answer, or raise ``CalendarError``."""
     try:
         data = _run_helper(*args)
+    except DeveloperToolsMissingError:
+        raise
     except Exception as ex:
         logger.exception(f"Calendar helper failed on {args[0]}: {ex}")
         raise CalendarError(str(ex)) from ex
