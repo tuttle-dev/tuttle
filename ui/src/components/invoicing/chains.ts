@@ -73,7 +73,9 @@ export function buildChains(invoices: Entity[]): InvoiceChain[] {
     const deps = (depositMap.get(root.id) || []).sort(
       (a, b) => str(a, "date").localeCompare(str(b, "date")) || a.id - b.id,
     );
-    const followers = [...deps.flatMap((dep) => [dep, ...remindersOf(dep)]), ...rems];
+    const below = deps.flatMap((dep) => [dep, ...remindersOf(dep)]);
+    // A deposit that heads its group is followed by its own reminders first, or they'd seem to be another's.
+    const followers = isDeposit(root) ? [...rems, ...below] : [...below, ...rems];
     return { root, reminders: rems, deposits: deps, followers };
   });
 }

@@ -29,6 +29,6 @@ test("a deposit's reminders are listed below it, before the final invoice's", ()
   );
 });
 
-test("the reminders of deposits without a final invoice are listed too", () => {
-  assert.deepEqual(listed([document(1, "deposit"), document(2, "deposit"), reminder(3, 2, 1), reminder(4, 1, 1)]), [[1, 2, 3, 4]]);
+test("without a final invoice, each deposit is followed by its own reminders", () => {
+  assert.deepEqual(listed([document(1, "deposit"), document(2, "deposit"), reminder(3, 2, 1), reminder(4, 1, 1)]), [[1, 4, 2, 3]]);
 });
