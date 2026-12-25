@@ -31,3 +31,33 @@ export function parsedClientPayload(parsed: ParsedClient): Record<string, unknow
     invoicing_contact: parsed.selectedContactId ? { id: parsed.selectedContactId } : null,
   };
 }
+
+/** The client form's fields. */
+export interface ClientFormData {
+  name: string;
+  contactId: number | null;
+  street: string;
+  number: string;
+  city: string;
+  postalCode: string;
+  country: string;
+  vatNumber: string;
+  language: string;
+}
+
+/**
+ * What `clients.save` takes for the client form, with the id of the client that
+ * is edited. A field left empty is sent as null, which removes the old value;
+ * leaving it out would keep it.
+ */
+export function clientFormPayload(data: ClientFormData, id?: number): Record<string, unknown> {
+  const { street, number, city, postalCode, country } = data;
+  return {
+    ...(id === undefined ? {} : { id }),
+    name: data.name,
+    vat_number: data.vatNumber || null,
+    language: data.language || null,
+    invoicing_contact: data.contactId ? { id: data.contactId } : null,
+    address: addressOrNull({ street, number, city, postal_code: postalCode, country }),
+  };
+}

@@ -140,6 +140,18 @@ def test_every_field_is_stored(harry_tuttle_db, domain):
     assert {field: stored[field] for field in edited} == edited
 
 
+@pytest.mark.parametrize("domain, linked", [("contacts", {}), ("clients", {"invoicing_contact": None})])
+def test_what_is_removed_from_an_entry_is_gone(harry_tuttle_db, domain, linked):
+    """The forms send null for an address or a contact that was taken out."""
+    _, new, _ = ENTRIES[domain]
+    stored = save(domain, new | links(domain, 0))
+
+    stored = save(domain, {"id": stored["id"], "address": None, **linked})
+
+    assert stored["address"] == dict.fromkeys(ADDRESS)
+    assert stored.get("invoicing_contact_id") is None
+
+
 @pytest.mark.parametrize("domain", ENTRIES)
 def test_the_entries_above_cover_the_model(harry_tuttle_db, domain):
     """A field added to a model has to be added to its entries here."""

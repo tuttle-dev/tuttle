@@ -21,7 +21,7 @@ import { useAcceptParsed } from "../../hooks/useAcceptParsed";
 import { useEditFromNavigation } from "../../hooks/useEditFromNavigation";
 import { useNavigation } from "../shared/NavigationContext";
 import type { Entity } from "../../api/types";
-import { parsedClientPayload, type AddressFields, type ParsedClient } from "./clientPayload";
+import { clientFormPayload, parsedClientPayload, type AddressFields, type ClientFormData, type ParsedClient } from "./clientPayload";
 
 type Mode = "view" | "edit" | "create" | "import";
 
@@ -87,24 +87,7 @@ export function ClientsView() {
       (c) => str(c, "name").trim().toLowerCase() === nameTrimmed && c.id !== selected?.id,
     );
     if (duplicate) { setSaveError("A client with this name already exists."); return; }
-    const client: Record<string, unknown> = {
-      name: data.name,
-      vat_number: data.vatNumber || null,
-      language: data.language || null,
-      invoicing_contact: data.contactId
-        ? { id: data.contactId }
-        : undefined,
-      address: (data.street || data.number || data.city || data.postalCode || data.country)
-        ? { street: data.street, number: data.number, city: data.city, postal_code: data.postalCode, country: data.country }
-        : undefined,
-    };
-    if (mode === "edit" && selected) {
-      client.id = selected.id;
-      const ic = subEntity(selected, "invoicing_contact");
-      if (ic && !data.contactId) {
-        client.invoicing_contact = { id: ic.id };
-      }
-    }
+    const client = clientFormPayload(data, mode === "edit" ? selected?.id : undefined);
     const res = await rpc<Entity>("clients.save", { client });
     if (res.ok) { setSaveError(null); setMode("view"); await load(res.data?.id); }
     else setSaveError(res.error || "Failed to save client.");
@@ -415,18 +398,6 @@ function ClientDetail({ client, contacts, languages, onEdit, onDelete, deleteErr
 }
 
 /* ---------- Form ---------- */
-
-interface ClientFormData {
-  name: string;
-  contactId: number | null;
-  street: string;
-  number: string;
-  city: string;
-  postalCode: string;
-  country: string;
-  vatNumber: string;
-  language: string;
-}
 
 /** Languages documents can be written in, and the app-wide default for clients without one. */
 interface DocumentLanguages {
