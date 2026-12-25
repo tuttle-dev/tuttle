@@ -12,6 +12,8 @@ export interface ListSelection {
   keys: RowKey[];
   /** The row the keyboard moves from. */
   lead: RowKey | null;
+  /** Keys of all rows the list shows, in list order. */
+  order: RowKey[];
   /** How many rows the list shows. */
   total: number;
   /** Whether one row always stays selected, because its details are shown. */
@@ -103,7 +105,7 @@ export function useListSelection<T>({ kind, rows, keyOf, detail, enabled = true 
   }
 
   return {
-    kind, keys, lead, enabled,
+    kind, keys, lead, order, enabled,
     total: rows.length,
     hasDetail: detail !== undefined,
     has: (key) => keys.includes(key),

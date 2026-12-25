@@ -51,6 +51,16 @@ function isTyping(target: EventTarget | null): boolean {
   return target instanceof Element && target.closest("input, textarea, select, [contenteditable]") !== null;
 }
 
+/** Up and down do nothing in a search field, so there they move through what it found. */
+function isSearching(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest("[data-list-search]") !== null;
+}
+
+/** Where the arrow keys scroll or choose, once the keyboard has got there. */
+function hasOwnArrowKeys(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest("[data-detail-pane], [role=radiogroup]") !== null;
+}
+
 /** Something covers the list: a dialog, the tour. */
 function isCovered(): boolean {
   return document.querySelector("[data-modal]") !== null;
@@ -58,6 +68,14 @@ function isCovered(): boolean {
 
 function rowId(key: RowKey): string {
   return `row-${key}`;
+}
+
+/** Whether all of a row can be seen: not scrolled away, nor behind a heading that stays in place. */
+function isInView(key: RowKey): boolean {
+  const row = document.getElementById(rowId(key));
+  if (!row) return false;
+  const { left, top, bottom, width } = row.getBoundingClientRect();
+  return [top + 3, bottom - 3].every((y) => row.contains(document.elementFromPoint(left + width / 2, y)));
 }
 
 function hasSelectedText(): boolean {
@@ -76,6 +94,8 @@ export function SelectableList({ selection, className = "", children }: {
   latest.current = { selection, copy };
   // Set by a key press, so that only the keyboard scrolls the list.
   const follow = useRef(false);
+  // A clicked button keeps the focus, but the arrow keys are still meant for the list.
+  const clicked = useRef(false);
 
   useEffect(() => {
     if (!follow.current) return;
@@ -84,9 +104,16 @@ export function SelectableList({ selection, className = "", children }: {
   }, [selection.lead]);
 
   useEffect(() => {
+    function onPointerDown() {
+      clicked.current = true;
+    }
     function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Tab") clicked.current = false;
       const { selection } = latest.current;
-      if (e.defaultPrevented || !selection.enabled || isTyping(e.target) || isCovered()) return;
+      if (e.defaultPrevented || e.isComposing || !selection.enabled || isCovered()) return;
+      const step = e.key === "ArrowUp" ? -1 : e.key === "ArrowDown" ? 1 : null;
+      const leavesSearch = step !== null && !e.shiftKey && isSearching(e.target);
+      if (isTyping(e.target) && !leavesSearch) return;
       if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "a") {
         e.preventDefault();
         window.getSelection()?.removeAllRanges();
@@ -99,12 +126,15 @@ export function SelectableList({ selection, className = "", children }: {
         selection.collapse();
         return;
       }
-      if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
-      const inDetail = e.target instanceof Element && e.target.closest("[data-detail-pane], [role=radiogroup]") !== null;
-      if (inDetail || selection.keys.length === 0) return;
+      if (step === null || selection.total === 0 || (!clicked.current && hasOwnArrowKeys(e.target))) return;
       e.preventDefault();
+      list.current?.focus({ preventScroll: true });
       follow.current = true;
-      selection.move(e.key === "ArrowUp" ? -1 : 1, e.shiftKey);
+      // With nothing selected, start from what is on screen, not from the top of a long list.
+      const visible = selection.keys.length === 0 ? selection.order.filter(isInView) : [];
+      const start = step > 0 ? visible[0] : visible.at(-1);
+      if (start !== undefined) selection.only(start);
+      else selection.move(step, e.shiftKey);
     }
     // Select All in the Edit menu arrives as a text selection that starts at the body.
     function onSelectStart(e: Event) {
@@ -121,10 +151,12 @@ export function SelectableList({ selection, className = "", children }: {
       e.preventDefault();
       copy();
     }
+    window.addEventListener("pointerdown", onPointerDown, true);
     window.addEventListener("keydown", onKeyDown);
     document.addEventListener("selectstart", onSelectStart);
     document.addEventListener("copy", onCopy);
     return () => {
+      window.removeEventListener("pointerdown", onPointerDown, true);
       window.removeEventListener("keydown", onKeyDown);
       document.removeEventListener("selectstart", onSelectStart);
       document.removeEventListener("copy", onCopy);
@@ -133,9 +165,10 @@ export function SelectableList({ selection, className = "", children }: {
 
   return (
     <SelectionContext.Provider value={selection}>
-      <div ref={list} role="listbox" aria-multiselectable tabIndex={selection.hasDetail ? 0 : undefined}
-        aria-activedescendant={selection.hasDetail && selection.lead !== null ? rowId(selection.lead) : undefined}
-        className={`outline-none ${className}`}>
+      <div ref={list} role="listbox" aria-multiselectable tabIndex={selection.hasDetail ? 0 : -1}
+        aria-activedescendant={selection.lead !== null ? rowId(selection.lead) : undefined}
+        // Without a detail pane, the SelectionBar covers the end of what is in view.
+        className={`outline-none ${selection.hasDetail ? "" : "**:[[role=option]]:scroll-mb-20"} ${className}`}>
         {children}
       </div>
     </SelectionContext.Provider>
