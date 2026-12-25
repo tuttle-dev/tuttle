@@ -394,15 +394,17 @@ class CrudIntent(SQLModelDataSourceMixin, Intent):
                 setattr(entity, k, v)
             self._apply_nested(entity, nested_raw)
         else:
-            children = self._build_nested(nested_raw)
             try:
-                entity = self.entity_type.model_validate({**clean, **children})
+                entity = self.entity_type.model_validate(clean)
             except ValidationError as exc:
                 return IntentResult(
                     was_intent_successful=False,
                     error_msg=validation_error_message(exc),
                     exception=exc,
                 )
+            # Set afterwards: model_validate() ignores relationships.
+            for field, child in self._build_nested(nested_raw).items():
+                setattr(entity, field, child)
 
         try:
             validated = self.entity_type.model_validate(entity.model_dump())
