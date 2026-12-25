@@ -42,5 +42,7 @@ jobs:
         uv run ruff format --check .
     - name: TypeScript type-check
       run: cd ui && npx tsc --noEmit
+    - name: Test the UI with node:test
+      run: cd ui && npm test
     - name: Test with pytest
       run: uv run pytest

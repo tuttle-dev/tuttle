@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { Sparkles, Loader2, X, CheckCheck } from "lucide-react";
 import { DocumentDropzone } from "./DocumentDropzone";
 
@@ -18,6 +18,10 @@ export function DocumentImportPanel({ title, noun, count, parsing, parseError, o
   onClose: () => void;
   children: ReactNode;
 }) {
+  const errorRef = useRef<HTMLDivElement>(null);
+  // The card whose Accept failed may be far down the list.
+  useEffect(() => { if (parseError) errorRef.current?.scrollIntoView({ block: "nearest" }); }, [parseError]);
+
   return (
     <div className="p-5 space-y-5">
       <div className="flex items-center justify-between">
@@ -43,7 +47,7 @@ export function DocumentImportPanel({ title, noun, count, parsing, parseError, o
       )}
 
       {parseError && (
-        <div className="p-3 rounded-lg bg-status-danger/10 border border-status-danger/30 text-sm text-status-danger">{parseError}</div>
+        <div ref={errorRef} className="p-3 rounded-lg bg-status-danger/10 border border-status-danger/30 text-sm text-status-danger">{parseError}</div>
       )}
 
       {count > 0 && (
