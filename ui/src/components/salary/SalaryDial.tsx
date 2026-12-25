@@ -1,7 +1,7 @@
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { Wallet, X } from "lucide-react";
 import { formatAmount } from "../../api/entity";
-import { angleOf, arcPath, dialScale, dragTo, pointAt, snap, valueAt } from "./dial";
+import { angleOf, arcPath, dialScale, dragTo, pointAt, reachFor, snap, valueAt } from "./dial";
 
 const WIDTH = 300;
 const CENTER = WIDTH / 2;
@@ -14,37 +14,55 @@ const TRACK_SHARE = 24; // percent of a zone's colour where the ring is not fill
 const COVERED = "var(--color-status-success)";
 const OPEN = "var(--color-status-warning)";
 const ABOVE = "var(--color-status-danger)";
+const PLAIN = "var(--color-accent)";
+
+/** A salary the user set. Its amount is null if it was set in another currency and there is no exchange rate. */
+export interface SetSalary { amount: number | null; setAmount: number; setCurrency: string }
 
 interface SalaryDialProps {
-  conservative: number;
-  optimistic: number;
+  /** The estimates, or null without a tax model. The ring then has no zones, and noTax says why. */
+  conservative: number | null;
+  optimistic: number | null;
+  noTax: string;
+  /** Average monthly revenue, net of VAT. */
+  revenue: number;
+  /** How far to go without an income to go by, in the same currency. */
+  typical: number;
   currency: string;
-  /** The salary the user set, or null: the dial then shows the conservative estimate. */
-  target: number | null;
+  /** Null until the user sets a salary: the dial then shows the conservative estimate. */
+  target: SetSalary | null;
   /** Saves a salary, or clears it (null). */
   onChange: (amount: number | null) => Promise<void>;
 }
 
 /** What the user pays themselves each month, set by turning a dial. Its ring shows what the income covers. */
-export function SalaryDial({ conservative, optimistic, currency, target, onChange }: SalaryDialProps) {
+export function SalaryDial(props: SalaryDialProps) {
+  const { conservative, optimistic, noTax, revenue, typical, currency, target, onChange } = props;
   const [draft, setDraft] = useState<number | null>(null);
+  // Kept while the page is open, so that the knob stays where it is let go.
+  const [scale, setScale] = useState(() => dialScale(reachFor(optimistic ?? revenue, target?.amount ?? null, typical)));
+  const edits = useRef(0);
   const dragging = useRef(false);
   const svg = useRef<SVGSVGElement>(null);
 
-  const scale = dialScale(Math.max(optimistic * 1.25, target ?? 0));
   const { max, step } = scale;
-  const value = draft ?? target ?? Math.max(0, conservative);
   const isSet = draft !== null || target !== null;
+  const value = draft ?? (target ? target.amount ?? 0 : Math.max(0, conservative ?? 0));
+  const shown =
+    draft === null && target?.amount === null ? formatAmount(target.setAmount, target.setCurrency)
+    : !isSet && conservative === null ? "—"
+    : formatAmount(value, currency);
 
-  const covered = Math.min(max, Math.max(0, conservative));
-  const open = Math.min(max, Math.max(covered, optimistic));
-  const zones = [
+  const judged = conservative !== null && optimistic !== null && revenue > 0;
+  const covered = Math.min(max, Math.max(0, conservative ?? 0));
+  const open = Math.min(max, Math.max(covered, optimistic ?? 0));
+  const zones = !judged ? [{ from: 0, to: max, color: PLAIN }] : [
     { from: 0, to: covered, color: COVERED },
     { from: covered, to: open, color: OPEN },
     { from: open, to: max, color: ABOVE },
   ].filter((z) => z.to > z.from);
   const status =
-    value <= 0 ? null
+    !judged || value <= 0 ? null
     : value <= conservative ? { color: COVERED, text: "Covered by received payments" }
     : value <= optimistic ? { color: OPEN, text: "Covered once open invoices are paid" }
     : { color: ABOVE, text: "More than your income covers" };
@@ -54,21 +72,36 @@ export function SalaryDial({ conservative, optimistic, currency, target, onChang
     return valueAt(e.clientX - box.left - box.width / 2, e.clientY - box.top - (box.height * CENTER) / HEIGHT, max);
   }
 
+  function edit(amount: number) {
+    edits.current += 1;
+    setDraft(amount);
+  }
+
   async function save(amount: number | null) {
-    // The draft stays up until the saved salary has replaced it, so the dial does not jump back.
+    // At its end the dial goes on: there is room for more the next time.
+    if (amount === max) setScale(dialScale(max * 2));
+    // The draft stays up until the saved salary has replaced it, unless it was edited again meanwhile.
+    const saved = edits.current;
     await onChange(amount);
-    if (!dragging.current) setDraft(null);
+    if (edits.current === saved) setDraft(null);
+  }
+
+  function clear() {
+    edits.current += 1;
+    save(null);
   }
 
   function onPointerDown(e: PointerEvent<SVGElement>) {
     if (e.button !== 0) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     dragging.current = true;
-    setDraft(snap(pointed(e), scale));
+    edit(snap(pointed(e), scale));
   }
 
   function onPointerMove(e: PointerEvent) {
-    if (dragging.current) setDraft(snap(dragTo(value, pointed(e), max), scale));
+    if (!dragging.current) return;
+    if (e.buttons & 1) edit(snap(dragTo(value, pointed(e), max), scale));
+    else onPointerEnd(); // let go where the page did not see it
   }
 
   function onPointerEnd() {
@@ -89,7 +122,7 @@ export function SalaryDial({ conservative, optimistic, currency, target, onChang
     };
     if (!(e.key in moved)) return;
     e.preventDefault();
-    setDraft(snap(moved[e.key], scale));
+    edit(snap(moved[e.key], scale));
   }
 
   const knob = pointAt(angleOf(value, max), CENTER, RADIUS);
@@ -103,7 +136,7 @@ export function SalaryDial({ conservative, optimistic, currency, target, onChang
       <div className="flex items-center gap-2 mb-2 h-5">
         <Wallet size={16} className="text-secondary" />
         <h2 className="text-sm font-semibold">Monthly Salary</h2>
-        {target !== null && <ClearSalary onClear={() => save(null)} />}
+        {target !== null && <ClearSalary onClear={clear} />}
       </div>
       <div className="bg-surface-overlay rounded-lg px-6 pt-6 pb-5">
         <div className="relative mx-auto" style={{ maxWidth: WIDTH }}>
@@ -114,10 +147,13 @@ export function SalaryDial({ conservative, optimistic, currency, target, onChang
             role="slider"
             tabIndex={0}
             aria-label="Monthly salary"
-            aria-valuemin={step}
+            aria-valuemin={0}
             aria-valuemax={max}
             aria-valuenow={Math.round(value)}
-            aria-valuetext={`${formatAmount(value, currency)} per month${isSet ? "" : ", estimated"}${status ? `. ${status.text}` : ""}`}
+            aria-valuetext={
+              !isSet && conservative === null ? "Not set"
+              : `${shown} per month${isSet ? "" : ", estimated"}${status ? `. ${status.text}` : ""}`
+            }
             onKeyDown={onKeyDown}
             onKeyUp={onKeysDone}
             onBlur={onKeysDone}
@@ -146,7 +182,7 @@ export function SalaryDial({ conservative, optimistic, currency, target, onChang
             <g style={{ filter: "drop-shadow(0 1px 3px rgba(0, 0, 0, 0.35))" }}>
               <circle cx={knob.x} cy={knob.y} r={15} fill="#ffffff" />
             </g>
-            <circle cx={knob.x} cy={knob.y} r={5} fill={status?.color ?? "var(--color-status-neutral)"} opacity={isSet ? 1 : 0.35} />
+            <circle cx={knob.x} cy={knob.y} r={5} fill={status?.color ?? (judged ? "var(--color-status-neutral)" : PLAIN)} opacity={isSet ? 1 : 0.35} />
             <circle
               cx={knob.x} cy={knob.y} r={19} fill="none" stroke="var(--color-accent)" strokeWidth={2.5}
               className="opacity-0 group-focus-visible:opacity-100"
@@ -161,31 +197,36 @@ export function SalaryDial({ conservative, optimistic, currency, target, onChang
               onPointerMove={onPointerMove}
               onPointerUp={onPointerEnd}
               onPointerCancel={onPointerEnd}
+              onLostPointerCapture={onPointerEnd}
             />
           </svg>
 
           <div className="absolute inset-x-0 -translate-y-1/2 text-center pointer-events-none" style={{ top: `${(100 * CENTER) / HEIGHT}%` }}>
-            <div className={`text-4xl font-semibold tracking-tight ${isSet ? "text-primary" : "text-muted"}`}>
-              {formatAmount(value, currency)}
+            {/* Long amounts, such as "NOK 48,000", shrink to stay clear of the ticks. */}
+            <div className={`font-semibold tracking-tight leading-tight ${isSet ? "text-primary" : "text-muted"}`}
+              style={{ fontSize: Math.min(36, 290 / shown.length) }}>
+              {shown}
             </div>
-            <div className="text-sm text-muted mt-0.5">{isSet ? "per month" : "estimated per month"}</div>
+            <div className="text-sm text-muted mt-0.5">{isSet || conservative === null ? "per month" : "estimated per month"}</div>
           </div>
         </div>
 
-        <div className="flex items-center justify-center gap-1.5 h-5 mt-1 text-xs text-secondary">
-          {status && <><Dot color={status.color} />{status.text}</>}
+        <div className="flex items-center justify-center gap-1.5 min-h-5 mt-1 text-xs text-center text-secondary">
+          {status ? <><Dot color={status.color} />{status.text}</> : noTax}
         </div>
 
-        <div className="mt-5 pt-4 border-t border-border-subtle grid grid-cols-2 text-center">
-          <Estimate label="Conservative" amount={formatAmount(conservative, currency)} color={COVERED} />
-          <Estimate label="Optimistic" amount={formatAmount(optimistic, currency)} color={OPEN} />
-        </div>
+        {conservative !== null && optimistic !== null && (
+          <div className="mt-5 pt-4 border-t border-border-subtle grid grid-cols-2 text-center">
+            <Estimate label="Conservative" amount={formatAmount(conservative, currency)} color={COVERED} />
+            <Estimate label="Optimistic" amount={formatAmount(optimistic, currency)} color={OPEN} />
+          </div>
+        )}
       </div>
     </div>
   );
 }
 
-export function ClearSalary({ onClear }: { onClear: () => void }) {
+function ClearSalary({ onClear }: { onClear: () => void }) {
   return (
     <button
       onClick={onClear}

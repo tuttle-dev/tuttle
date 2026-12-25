@@ -9,9 +9,16 @@ const SWEEP = 270;
 /** A dial's range and the step it snaps to, both round numbers. */
 export interface DialScale { max: number; step: number }
 
-/** A scale that reaches at least *highest*, in about a hundred steps of 1, 2 or 5 times a power of ten. */
-export function dialScale(highest: number): DialScale {
-  const reach = highest > 0 ? highest : 5000;
+/**
+ * How far the dial goes: a quarter beyond the *income* or the salary already set, whichever is higher.
+ * Without an income to go by, beyond a *typical* salary instead.
+ */
+export function reachFor(income: number, set: number | null, typical: number): number {
+  return Math.max(income > 0 ? income : typical, set ?? 0) * 1.25;
+}
+
+/** A scale up to at least *reach*, in about a hundred steps of 1, 2 or 5 times a power of ten. */
+export function dialScale(reach: number): DialScale {
   const rough = reach / 100;
   const power = 10 ** Math.floor(Math.log10(rough));
   const step = Math.max(1, [1, 2, 5, 10].map((m) => m * power).find((s) => s >= rough * 0.999) ?? 10 * power);

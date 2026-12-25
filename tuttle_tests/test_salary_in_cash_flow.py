@@ -32,10 +32,12 @@ def _forecast(salary=None, country="Germany", months=6) -> dict:
 
 
 def test_without_a_salary_the_forecast_has_none():
+    """An estimate is no decision, so it does not count."""
     assert all(b["outflow_salary"] == 0 for b in _forecast()["buckets"])
 
 
 def test_a_salary_counts_from_next_month_on():
+    """The invoices this month's salary is paid from are not in the forecast."""
     this_month, *later = _forecast(_salary())["buckets"]
     assert this_month["outflow_salary"] == 0
     assert [b["outflow_salary"] for b in later] == [2500] * 5
@@ -62,6 +64,7 @@ def test_a_salary_counts_without_a_tax_model(monkeypatch):
 
 
 def test_a_salary_in_another_currency_is_converted(monkeypatch):
+    """It was set before the app's currency changed."""
     monkeypatch.setattr(fx, "rate", lambda base, quote, on: Decimal("0.5"))
     forecast = _forecast(_salary(currency="USD"))
     assert forecast["currency"] == "EUR"
@@ -69,6 +72,7 @@ def test_a_salary_in_another_currency_is_converted(monkeypatch):
 
 
 def test_a_salary_without_an_exchange_rate_is_left_out_and_named(monkeypatch):
+    """Never counted as if it were in the app's currency."""
     monkeypatch.setattr(fx, "rate", lambda base, quote, on: None)
     forecast = _forecast(_salary(currency="USD"))
     assert all(b["outflow_salary"] == 0 for b in forecast["buckets"])

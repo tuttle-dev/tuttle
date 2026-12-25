@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { angleOf, dialScale, dragTo, pointAt, snap, valueAt } from "./dial";
+import { angleOf, dialScale, dragTo, pointAt, reachFor, snap, valueAt } from "./dial";
 
 test("a scale reaches the highest value in round steps, whatever the currency", () => {
   assert.deepEqual(dialScale(4375), { max: 4500, step: 50 });
@@ -11,9 +11,17 @@ test("a scale reaches the highest value in round steps, whatever the currency", 
   }
 });
 
-test("a scale without an income to go by is still usable", () => {
-  assert.deepEqual(dialScale(0), dialScale(5000));
-  assert.deepEqual(dialScale(-800), dialScale(5000));
+test("the dial goes beyond the income and beyond a salary already set", () => {
+  assert.equal(reachFor(3200, null, 4000), 4000);
+  assert.equal(reachFor(3200, 2000, 4000), 4000);
+  assert.equal(reachFor(3200, 6000, 4000), 7500);
+});
+
+test("without an income, a small salary does not become the end of the dial", () => {
+  for (const income of [0, -800]) {
+    assert.equal(reachFor(income, null, 4000), 5000);
+    assert.equal(reachFor(income, 50, 4000), 5000);
+  }
 });
 
 test("a value snaps to a step and never to 0", () => {

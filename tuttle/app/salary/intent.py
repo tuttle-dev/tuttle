@@ -1,16 +1,20 @@
 """Business logic for the Salary feature."""
 
 import datetime
+from decimal import Decimal
 
 from pydantic import ValidationError
 
-from ...fx import primary_currency, validate_currency_code
+from ...fx import convert, primary_currency, validate_currency_code
 from ...model import Invoice, RecurringExpense, SalaryTarget
-from ...tax_reserves import compute_effective_salary, distinct, salary_in_currency
+from ...tax_reserves import compute_effective_salary, salary_in_currency
 from ..core.abstractions import Intent, SQLModelDataSourceMixin, coerce_dates, validation_error_message
 from ..core.intent_result import IntentResult, fails_with
 from ..core.operating_country import OperatingCountryMixin
 from .data_source import SalaryDataSource
+
+# In euros. Only sets how far the dial goes when there is no income to go by.
+_TYPICAL_SALARY = Decimal(4000)
 
 
 class SalaryIntent(OperatingCountryMixin, SQLModelDataSourceMixin, Intent):
@@ -29,7 +33,7 @@ class SalaryIntent(OperatingCountryMixin, SQLModelDataSourceMixin, Intent):
         """Compute the effective salary range, and give the salary the user set.
 
         ``salary_target`` is None until the user sets one. Its amount is None
-        when it is in another currency and there is no exchange rate.
+        when it was set in another currency and there is no exchange rate.
         """
         invoices = self.query(Invoice)
         expenses_result = self._data_source.get_all_expenses()
@@ -45,13 +49,18 @@ class SalaryIntent(OperatingCountryMixin, SQLModelDataSourceMixin, Intent):
             currency=currency,
         )
         target = self._data_source.get_salary_target()
-        left_out = list(salary.unconverted)
-        target_amount = salary_in_currency(target, currency, datetime.date.today(), left_out)
+        today = datetime.date.today()
         return IntentResult(
             was_intent_successful=True,
             data={
-                "salary": salary._replace(unconverted=distinct(left_out)),
-                "salary_target": {"amount": target_amount} if target else None,
+                "salary": salary,
+                "salary_target": target
+                and {
+                    "amount": salary_in_currency(target, currency, today),
+                    "set_amount": target.amount,
+                    "set_currency": target.currency,
+                },
+                "typical_salary": convert(_TYPICAL_SALARY, "EUR", currency, today) or _TYPICAL_SALARY,
                 "currency": currency,
                 "country": country,
                 "country_supported": salary.tax_unavailable_reason is None,

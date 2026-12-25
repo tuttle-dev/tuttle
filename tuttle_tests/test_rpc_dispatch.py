@@ -21,7 +21,7 @@ import sqlmodel
 import tuttle.app
 import tuttle.app.core.abstractions as abstractions
 import tuttle.app_db as app_db_mod
-from tuttle import rendering, timetracking
+from tuttle import fx, rendering, timetracking
 from tuttle.app.core.dispatch import _intents, dispatch
 from tuttle.app.core.rpc_utils import reset_all
 from tuttle.app.invoicing.intent import _document_language
@@ -981,6 +981,11 @@ class TestTaxPrepayments:
 class TestSalaryTarget:
     """Setting a salary on the Salary page, and clearing it."""
 
+    @pytest.fixture(autouse=True)
+    def _demo_db(self, rpc_env):
+        """Work against the demo user's database regardless of test ordering."""
+        assert_ok(dispatch("users.switch", {"db_file": "harry-tuttle.db"}))
+
     def _target(self):
         """The salary as the Salary page loads it."""
         return assert_ok(dispatch("salary.get_effective_salary", {}))["data"]["salary_target"]
@@ -991,6 +996,7 @@ class TestSalaryTarget:
         return {b["outflow_salary"] for b in buckets[1:]}
 
     def test_a_salary_is_saved_replaced_and_cleared(self):
+        """The forecast follows each change."""
         assert_ok(dispatch("salary.clear_salary", {}))
         assert self._target() is None
         assert self._in_forecast() == {0}
@@ -1004,7 +1010,19 @@ class TestSalaryTarget:
         assert self._target() is None
         assert self._in_forecast() == {0}
 
+    def test_a_salary_without_an_exchange_rate_is_still_given_as_set(self, monkeypatch):
+        """After the app's currency changed: the page can then show it, and clear it."""
+        assert_ok(dispatch("salary.set_salary", {"amount": 2500}))
+        monkeypatch.setattr("tuttle.app.salary.intent.primary_currency", lambda country: "CHF")
+        monkeypatch.setattr(fx, "rate", lambda base, quote, on: None)
+        target = self._target()
+        assert target["amount"] is None
+        assert (float(target["set_amount"]), target["set_currency"]) == (2500, "EUR")
+        assert_ok(dispatch("salary.clear_salary", {}))
+        assert self._target() is None
+
     def test_an_amount_that_is_no_salary_is_refused_and_changes_nothing(self):
+        """A salary set before stays as it is."""
         assert_ok(dispatch("salary.set_salary", {"amount": 2500}))
         for amount in (0, -100, 10**10, None, "much"):
             result = dispatch("salary.set_salary", {"amount": amount})

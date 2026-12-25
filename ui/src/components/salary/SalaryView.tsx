@@ -5,7 +5,7 @@ import { EmptyStateIntro } from "../shared/EmptyStateIntro";
 import { LoadError, LoadingState } from "../shared/LoadStates";
 import { PageLayout } from "../shared/ToolbarButtons";
 import { UnconvertedNote } from "../shared/UnconvertedNote";
-import { ClearSalary, SalaryDial } from "./SalaryDial";
+import { SalaryDial, type SetSalary } from "./SalaryDial";
 import type { Entity } from "../../api/types";
 import { num, maybeNum, str, formatAmount, type DynamicLine } from "../../api/entity";
 
@@ -28,12 +28,13 @@ type SalaryData = {
   periodEnd: string;
   currency: string;
   noTax: string;
+  typicalSalary: number;
   unconverted: string[];
 };
 
 export function SalaryView() {
   const [salary, setSalary] = useState<SalaryData | null>(null);
-  const [target, setTarget] = useState<number | null>(null); // null until the user sets a salary
+  const [target, setTarget] = useState<SetSalary | null>(null); // null until the user sets a salary
   const [saveError, setSaveError] = useState("");
   const [loading, setLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -65,10 +66,11 @@ export function SalaryView() {
           periodEnd: str(sal, "period_end"),
           currency: cur,
           noTax: str(sal, "tax_unavailable_reason"),
+          typicalSalary: num(d, "typical_salary"),
           unconverted: (sal.unconverted as string[]) || [],
         });
         const set = d.salary_target as Entity | null;
-        setTarget(set && maybeNum(set, "amount"));
+        setTarget(set && { amount: maybeNum(set, "amount"), setAmount: num(set, "set_amount"), setCurrency: str(set, "set_currency") });
       }
     }
     setLoading(false);
@@ -78,7 +80,7 @@ export function SalaryView() {
   async function changeTarget(amount: number | null): Promise<void> {
     const res = amount === null ? await rpc("salary.clear_salary") : await rpc("salary.set_salary", { amount });
     setSaveError(res.ok ? "" : res.error || "Your salary could not be saved. Try again.");
-    if (res.ok) setTarget(amount);
+    if (res.ok) setTarget(amount === null ? null : { amount, setAmount: amount, setCurrency: salary!.currency });
   }
 
   if (loadFailed) return <PageLayout title="Salary" fallback={<LoadError what="your salary" onRetry={load} />} />;
@@ -93,35 +95,13 @@ export function SalaryView() {
 
   return (
     <PageLayout title="Salary" className="grid gap-6 items-start @4xl:grid-cols-2">
-      {salary.conservative === null || salary.optimistic === null ? (
-        <NoSalary reason={salary.noTax} target={target} currency={salary.currency} onClear={() => changeTarget(null)} />
-      ) : (
-        <SalaryDial conservative={salary.conservative} optimistic={salary.optimistic} currency={salary.currency}
-          target={target} onChange={changeTarget} />
-      )}
+      <SalaryDial conservative={salary.conservative} optimistic={salary.optimistic} noTax={salary.noTax}
+        revenue={salary.grossMonthly - salary.vatReserve} typical={salary.typicalSalary} currency={salary.currency}
+        target={target} onChange={changeTarget} />
       <MonthlyBreakdown salary={salary} />
       {saveError && <p role="alert" className="text-xs text-status-danger @4xl:col-span-2">{saveError}</p>}
-      <UnconvertedNote items={salary.unconverted} className="@4xl:col-span-2" />
+      <UnconvertedNote items={target?.amount === null ? [...salary.unconverted, `Salary (${target.setCurrency})`] : salary.unconverted} className="@4xl:col-span-2" />
     </PageLayout>
-  );
-}
-
-/** Without a tax model there is no estimate to set a salary by. One set before still counts, and can be cleared. */
-function NoSalary({ reason, target, currency, onClear }: {
-  reason: string; target: number | null; currency: string; onClear: () => void;
-}) {
-  return (
-    <div>
-      <div className="flex items-center gap-2 mb-2 h-5">
-        <Wallet size={16} className="text-secondary" />
-        <h2 className="text-sm font-semibold">Monthly Salary</h2>
-        {target !== null && <ClearSalary onClear={onClear} />}
-      </div>
-      <div className="bg-surface-overlay rounded-lg px-6 py-8 text-center">
-        <div className="text-4xl font-bold mb-1 text-muted">{target === null ? "—" : formatAmount(target, currency)}</div>
-        <div className="text-sm text-muted">{reason}</div>
-      </div>
-    </div>
   );
 }
 
