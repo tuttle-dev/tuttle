@@ -63,6 +63,11 @@ jobs:
     - name: Smoke-test core (every domain bundled)
       run: uv run python scripts/smoke_core.py
 
+    # Compiled here because users don't have the developer tools for it.
+    - name: Build calendar helper
+      if: runner.os == 'macOS'
+      run: uv run python scripts/build_calendar_helper.py
+
     # Electron app
     - name: Set up Node.js
       uses: actions/setup-node@v6
@@ -92,6 +97,11 @@ jobs:
       env:
         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         CSC_IDENTITY_AUTO_DISCOVERY: "false"
+    # electron-builder only warns when a file to bundle is missing.
+    - name: Check that the calendar helper is in the app and runs
+      if: runner.os == 'macOS'
+      run: release/mac-arm64/Tuttle.app/Contents/Resources/TuttleCalendar.app/Contents/MacOS/TuttleCalendar status
+      working-directory: ui
 
     - uses: actions/upload-artifact@v7
       if: github.event_name != 'merge_group'
