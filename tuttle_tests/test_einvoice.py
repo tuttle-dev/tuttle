@@ -414,6 +414,32 @@ class TestPeriod:
         assert self._periods(serialize_zugferd_xml(invoice, _make_user())) == []
 
 
+# -- Seller identifier: BT-29 -------------------------------------------------
+
+
+class TestSellerIdentifier:
+    """EN16931 BR-CO-26: the tax number under scheme FC does not identify the seller."""
+
+    @pytest.mark.parametrize("profile", ["EN16931", "EXTENDED", "BASIC", "MINIMUM"])
+    @pytest.mark.parametrize("outside_scope", [False, True])
+    def test_the_tax_number_identifies_a_seller_without_a_vat_number(self, outside_scope, profile):
+        """Without a VAT number, or outside the scope of VAT, BT-29 is the tax number. MINIMUM has no BT-29."""
+        user = _make_user()
+        user.tax_number = "21/815/08150"
+        if not outside_scope:
+            user.VAT_number = None
+        invoice = _make_outside_scope_invoice() if outside_scope else _make_invoice()
+        seller = _xml_group(serialize_zugferd_xml(invoice, user, profile=profile), "SellerTradeParty")
+        assert ("<ram:ID>21/815/08150</ram:ID>" in seller) == (profile != "MINIMUM")
+        assert '<ram:ID schemeID="FC">21/815/08150</ram:ID>' in seller
+
+    def test_a_vat_number_needs_no_other_identifier(self):
+        """The VAT number already identifies the seller."""
+        user = _make_user()
+        user.tax_number = "21/815/08150"
+        assert "21/815/08150" not in _xml_group(serialize_zugferd_xml(_make_invoice(), user), "SellerTradeParty")
+
+
 # -- Tax category "O" (outside the scope of tax) ------------------------------
 
 
