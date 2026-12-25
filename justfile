@@ -98,9 +98,9 @@ calendar-setup:
 
 # ── Test ─────────────────────────────────────────────────────────────────────
 
-# Run the full test suite (Python unit tests + TypeScript type-check)
+# Run the full test suite (Python unit tests + TypeScript type-check and unit tests)
 test *args="":
-    cd "{{electron}}" && npx tsc --noEmit
+    cd "{{electron}}" && npx tsc --noEmit && npm test
     uv run --no-sync python -m pytest {{args}}
 
 

@@ -17,6 +17,7 @@ import { FormField } from "../shared/FormField";
 import { ParsedCard, AiField } from "../shared/ParsedCard";
 import { useFieldRequirements } from "../../hooks/useFieldRequirements";
 import { useAutoSelect } from "../../hooks/useAutoSelect";
+import { useAcceptParsed } from "../../hooks/useAcceptParsed";
 import type { Entity } from "../../api/types";
 
 type Mode = "view" | "edit" | "create" | "import";
@@ -154,24 +155,10 @@ export function ContactsView() {
     setParsing(false);
   }
 
-  async function acceptContact(parsed: ParsedContact) {
-    const res = await rpc("contacts.save", { contact: parsed });
-    if (res.ok) {
-      setParsedContacts((prev) => prev.filter((c) => c !== parsed));
-      await load();
-    } else {
-      setParseError(res.error || "Failed to save contact.");
-    }
-  }
-
-  async function acceptAll() {
-    for (const c of parsedContacts) {
-      await rpc("contacts.save", { contact: c });
-    }
-    setParsedContacts([]);
-    await load();
-    setMode("view");
-  }
+  const { accept, acceptAll } = useAcceptParsed({
+    entries: parsedContacts, setEntries: setParsedContacts, save: (contact) => rpc("contacts.save", { contact }),
+    nameOf: parsedName, setError: setParseError, reload: load, close: () => setMode("view"),
+  });
 
   function discardContact(parsed: ParsedContact) {
     setParsedContacts((prev) => prev.filter((c) => c !== parsed));
@@ -235,7 +222,7 @@ export function ContactsView() {
             >
               {parsedContacts.map((c, i) => (
                 <ParsedContactCard key={i} contact={c}
-                  onAccept={() => acceptContact(c)}
+                  onAccept={() => accept(c)}
                   onDiscard={() => discardContact(c)}
                   onUpdate={(updated) => updateParsedContact(i, updated)}
                 />
@@ -627,6 +614,10 @@ function contactIsValid(c: ParsedContact): { valid: boolean; missing: string[] }
   return { valid: missing.length === 0, missing };
 }
 
+function parsedName(c: ParsedContact): string {
+  return [c.first_name, c.last_name].filter(Boolean).join(" ") || c.company || "(unnamed)";
+}
+
 function ParsedContactCard({ contact, onAccept, onDiscard, onUpdate }: {
   contact: ParsedContact;
   onAccept: () => void;
@@ -642,10 +633,9 @@ function ParsedContactCard({ contact, onAccept, onDiscard, onUpdate }: {
   }
 
   const { valid, missing } = contactIsValid(contact);
-  const name = [contact.first_name, contact.last_name].filter(Boolean).join(" ") || contact.company || "(unnamed)";
 
   return (
-    <ParsedCard title={name} onAccept={onAccept} onDiscard={onDiscard} canAccept={valid}
+    <ParsedCard title={parsedName(contact)} onAccept={onAccept} onDiscard={onDiscard} canAccept={valid}
       acceptTitle={valid ? "Accept and save" : `Missing: ${missing.join(", ")}`} discardTitle="Discard">
       {!valid && (
         <p className="text-xs text-status-warning">
