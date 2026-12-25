@@ -68,8 +68,10 @@ If something fails, find out whether it also fails on the pull request alone.
 
 ## 5. Hand over
 
-Only if the main checkout is clean (`git status --porcelain`) and on `main` or `integration`.
-Otherwise leave it alone and say so.
+Switch the main checkout only if it is clean (`git status --porcelain`), on `main` or `integration`,
+and the app is not running from it (`lsof -nP -iTCP:5173 -sTCP:LISTEN`). A running app restarts itself
+when its files change, and would run the new migrations on `~/.tuttle-dev`. Never stop the app yourself:
+set the branch with `git branch -f integration <commit>` and give the user the commands to switch.
 
 ```bash
 git rev-parse HEAD                                 # in <dir>
@@ -79,8 +81,7 @@ git worktree remove --force <dir>
 ```
 
 `just dev` works on `~/.tuttle-integration` there, a fresh copy of `~/.tuttle-dev` for each state of the
-branch: `main` can't open a database that has seen migrations of open pull requests. If the app was
-running during the switch, it has to be restarted.
+branch: `main` can't open a database that has seen migrations of open pull requests.
 
 Report which pull requests are in, how each conflict was resolved, what `integration:` fixes there are,
 what fails, and how to go back (`git switch main && uv sync --python 3.14`).
