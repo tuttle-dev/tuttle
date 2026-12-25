@@ -735,6 +735,10 @@ class InvoicingIntent(Intent):
     ) -> IntentResult[Invoice]:
         """Create a payment reminder for an overdue invoice or previous reminder.
 
+        It follows the invoice's last reminder, whichever of them it is created
+        from: two with the same number would also share one PDF file. A
+        cancelled reminder is withdrawn and not counted.
+
         The reminder is written in *language*, by default the client's.
         """
         result = self._invoicing_data_source.get_invoice_by_id(invoice_id)
@@ -770,7 +774,14 @@ class InvoicingIntent(Intent):
 
         try:
             user = self._user_data_source.get_user()
-            new_level = predecessor.reminder_level + 1
+            chain = self._invoicing_data_source.get_reminder_chain(invoice_id)
+            if not chain.was_intent_successful:
+                chain.log_message_if_any()
+                return IntentResult(
+                    was_intent_successful=False,
+                    error_msg="The reminder could not be created. Details are in the application log.",
+                )
+            last = max((inv for inv in chain.data if not inv.cancelled), key=lambda inv: inv.reminder_level)
 
             items = [
                 InvoiceItem(
@@ -792,8 +803,8 @@ class InvoicingIntent(Intent):
                 number=predecessor.number,
                 contract_id=predecessor.contract_id,
                 project_id=predecessor.project_id,
-                reminder_for_id=predecessor.id,
-                reminder_level=new_level,
+                reminder_for_id=last.id,
+                reminder_level=last.reminder_level + 1,
                 reminder_fee=reminder_fee,
                 reminder_due_date=new_due_date,
                 items=items,
