@@ -12,8 +12,9 @@ import pytest
 from tuttle.app.core.dispatch import dispatch
 from tuttle.app.export.intent import ExportIntent
 from tuttle.app.export.listings import LISTINGS, Column, Kind, Listing, Table
-from tuttle.app.export.writers import as_text, write_csv, write_xlsx
+from tuttle.app.export.writers import WRITERS, as_text, write_csv, write_xlsx
 from tuttle.app.timetracking.aggregation import df_to_records
+from tuttle.model import Address, Client, Contact, Contract, Invoice, Project
 
 #: Where the UI gets each list from, and the field that names a row.
 SOURCES = {
@@ -141,6 +142,55 @@ class TestSelection:
         assert not result["ok"]
         assert result["error"].startswith("contacts.xlsx could not be written.")
 
+    def test_a_failed_export_keeps_the_file_it_was_to_replace(self, harry_tuttle_db, tmp_path, monkeypatch):
+        """The old file is worth more than half a new one."""
+
+        def fail_halfway(table, path):
+            """Write something, then break."""
+            path.write_text("half")
+            raise ValueError("broken")
+
+        monkeypatch.setitem(WRITERS, "csv", fail_halfway)
+        path = tmp_path / "contacts.csv"
+        path.write_text("last year")
+        params = {"kind": "contacts", "keys": _keys("contacts"), "file_format": "csv", "path": str(path)}
+        assert not dispatch("export.save", params)["ok"]
+        assert path.read_text() == "last year"
+
+
+class TestMissingLinks:
+    """A contract may have no client yet. Its row has a blank there, like the list."""
+
+    @staticmethod
+    def _cells(kind: str, record) -> dict:
+        """The cells of a record by column title, once written in both forms."""
+        table = Table(LISTINGS[kind], [record])
+        table.page_rows(date_format=datetime.date.isoformat)
+        return dict(zip((column.label for column in table.sheet_columns), table.sheet_rows()[0]))
+
+    def test_no_client(self):
+        """Neither the contract nor what hangs on it stops the export."""
+        today = datetime.date(2026, 3, 2)
+        contract = Contract(title="Ducts", start_date=today, currency="EUR", VAT_rate=Decimal("0.19"), rate=80)
+        project = Project(title="Ducts", tag="#ducts", description="", start_date=today, contract=contract)
+        invoice = Invoice(number="1", date=today, contract=contract, project=project)
+        assert self._cells("contracts", contract)["Client"] is None
+        assert self._cells("projects", project)["Client"] is None
+        assert self._cells("invoices", invoice)["Client"] is None
+
+    def test_no_contract(self):
+        """The model allows an invoice without one."""
+        cells = self._cells("invoices", Invoice(number="1", date=datetime.date(2026, 3, 2)))
+        assert (cells["Client"], cells["Contract"], cells["Project"]) == (None, None, None)
+
+    def test_a_client_has_its_own_address(self):
+        """The invoicing contact's only stands in for a missing one."""
+        contact = Contact(first_name="Jill", address=Address(city="Contact Town"))
+        assert self._cells("clients", Client(name="A", invoicing_contact=contact))["City"] == "Contact Town"
+        client = Client(name="B", invoicing_contact=contact, address=Address(city="Client Town"))
+        assert self._cells("clients", client)["City"] == "Client Town"
+        assert self._cells("clients", Client(name="C"))["City"] is None
+
 
 class TestText:
     """What lands on the clipboard."""
@@ -153,6 +203,10 @@ class TestText:
     def test_line_breaks_and_tabs_stay_out_of_the_cells(self):
         """They would shift the cells when pasted into a spreadsheet."""
         assert as_text(_table("a\tb\nc")) == "a b c"
+
+    def test_hours_read_naturally(self):
+        """No trailing zeros, and no exponents either."""
+        assert as_text(_table(4.0, 1.5, 100, kind=Kind.number)) == "Thing\n4\n1.5\n100"
 
 
 class TestSheets:
@@ -173,6 +227,14 @@ class TestSheets:
         write_xlsx(_table('=HYPERLINK("https://example.com")', "bell\x07"), path)
         sheet = openpyxl.load_workbook(path).active
         assert (sheet["A2"].data_type, sheet["A3"].value) == ("s", "bell")
+
+    def test_a_title_is_no_formula_in_csv_either(self, tmp_path):
+        """A spreadsheet that opens the file would run it. Numbers keep their sign."""
+        path = tmp_path / "sheet.csv"
+        write_csv(_table("=1+1", "@SUM(A1)", " +1", "a = b"), path)
+        assert [row["Thing"] for row in _read_csv(path)] == ["'=1+1", "'@SUM(A1)", "' +1", "a = b"]
+        write_csv(_table(Decimal("-5"), kind=Kind.money), path)
+        assert _read_csv(path) == [{"Thing": "-5.00"}]
 
     def test_csv_keeps_umlauts_and_line_breaks(self, tmp_path):
         """The byte order mark is what makes Excel read the file as UTF-8."""

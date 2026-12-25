@@ -19,6 +19,8 @@ from .listings import Column, Kind, Table
 _NUMBER_FORMATS = {Kind.money: "#,##0.00", Kind.date: "yyyy-mm-dd", Kind.time: "hh:mm"}
 _RIGHT_ALIGNED = (Kind.money, Kind.number)
 _MAX_COLUMN_WIDTH = 60
+#: What a spreadsheet takes for the start of a formula when it opens a CSV file.
+_FORMULA_STARTS = ("=", "+", "-", "@")
 
 
 def as_text(table: Table) -> str:
@@ -46,11 +48,16 @@ def write_csv(table: Table, path: Path) -> None:
 
 
 def _csv_cell(value) -> str:
-    """A cell as CSV text: times without seconds, blanks for None."""
+    """A cell as CSV text: times without seconds, blanks for None.
+
+    An apostrophe keeps text that starts like a formula from running as one.
+    """
     if value is None:
         return ""
     if isinstance(value, datetime.time):
         return f"{value:%H:%M}"
+    if isinstance(value, str) and value.lstrip().startswith(_FORMULA_STARTS):
+        return f"'{value}"
     return str(value)
 
 

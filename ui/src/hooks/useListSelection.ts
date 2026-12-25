@@ -1,6 +1,8 @@
 import { useRef, useState } from "react";
 import type { ListKind, RowKey } from "../api/export";
 
+const NOTHING: ReadonlySet<RowKey> = new Set();
+
 /** The modifier keys of a click, as on any mouse event. */
 type Modifiers = { shiftKey: boolean; metaKey: boolean; ctrlKey: boolean };
 
@@ -34,7 +36,8 @@ export interface ListSelection {
  * `rows` are the visible rows in the order they are shown. In a list with a
  * detail pane, pass the shown record and its setter as `detail`: it is always
  * part of the selection, so choosing another record elsewhere (a new one, or
- * one that navigation opened) leaves only that one selected.
+ * one that navigation opened) leaves only that one selected. Opening a form
+ * (`enabled: false`) ends the selection too.
  */
 export function useListSelection<T>({ kind, rows, keyOf, detail, enabled = true }: {
   kind: ListKind;
@@ -43,20 +46,30 @@ export function useListSelection<T>({ kind, rows, keyOf, detail, enabled = true 
   detail?: { shown: T | null; show: (row: T) => void };
   enabled?: boolean;
 }): ListSelection {
-  const [picked, setPicked] = useState<ReadonlySet<RowKey>>(new Set());
-  const [ownLead, setOwnLead] = useState<RowKey | null>(null);
+  const [picked, setPicked] = useState<ReadonlySet<RowKey>>(NOTHING);
+  /** The lead when `picked` was chosen. */
+  const [pickedLead, setPickedLead] = useState<RowKey | null>(null);
   /** Where a Shift selection starts. */
   const anchor = useRef<RowKey | null>(null);
 
   const order = rows.map(keyOf);
-  const lead = !detail ? ownLead : detail.shown ? keyOf(detail.shown) : null;
+  const lead = !detail ? pickedLead : detail.shown ? keyOf(detail.shown) : null;
+  // Forget a selection that is over. Merely ignored, it would come back later,
+  // when its lead is shown again, and cover what is open by then.
+  if (picked.size > 0 && (!enabled || lead !== pickedLead)) clear();
   const single = detail && (lead === null || !picked.has(lead));
   const keys = single ? (lead === null ? [] : [lead]) : order.filter((key) => picked.has(key));
 
-  function select(next: Iterable<RowKey>, nextLead: RowKey | null) {
+  function clear() {
+    setPicked(NOTHING);
+    setPickedLead(null);
+  }
+
+  function select(next: Iterable<RowKey>, nextLead: RowKey) {
     setPicked(new Set(next));
-    if (!detail) setOwnLead(nextLead);
-    else if (nextLead !== null) detail.show(rows[order.indexOf(nextLead)]);
+    setPickedLead(nextLead);
+    const at = order.indexOf(nextLead);
+    if (detail && at >= 0) detail.show(rows[at]);
   }
 
   function only(key: RowKey) {
@@ -72,12 +85,12 @@ export function useListSelection<T>({ kind, rows, keyOf, detail, enabled = true 
       return;
     }
     if (next.size === 0) {
-      if (!detail) select([], null);
+      if (!detail) clear();
       return;
     }
     const left = order.filter((k) => next.has(k));
     const above = left.filter((k) => order.indexOf(k) < order.indexOf(key));
-    select(next, key === lead ? above.at(-1) ?? left[0] : lead);
+    select(next, key === lead || lead === null ? above.at(-1) ?? left[0] : lead);
   }
 
   function extendTo(key: RowKey, add: boolean) {
@@ -109,12 +122,8 @@ export function useListSelection<T>({ kind, rows, keyOf, detail, enabled = true 
     },
     selectAll() {
       if (order.length === 0) return;
-      setPicked(new Set(order));
-      if (!detail) setOwnLead(lead ?? order[0]);
+      select(order, lead !== null && order.includes(lead) ? lead : order[0]);
     },
-    collapse() {
-      setPicked(new Set());
-      if (!detail) setOwnLead(null);
-    },
+    collapse: clear,
   };
 }

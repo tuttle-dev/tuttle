@@ -402,9 +402,9 @@ export function TimeTrackingView() {
 
           {(selectedDay || listedEvents.length > 0) && (
             <EntryList
-              key={selectedDay ?? `${year}-${month}`}
+              key={selectedDay ?? `${calData.year}-${calData.month}`}
               day={selectedDay}
-              heading={selectedDay ? formatLongDate(selectedDay) : `${MONTH_NAMES[month - 1]} ${year}`}
+              heading={selectedDay ? formatLongDate(selectedDay) : `${MONTH_NAMES[calData.month - 1]} ${calData.year}`}
               events={listedEvents}
               allTags={allTags}
               projectTags={projectTags}

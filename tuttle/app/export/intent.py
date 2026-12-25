@@ -1,5 +1,7 @@
 """Copies and exports items the user selected in one of the app's lists."""
 
+import shutil
+import tempfile
 from pathlib import Path
 from typing import Callable
 
@@ -63,14 +65,20 @@ class ExportIntent(Intent):
             )
 
     def save(self, kind: str, keys: list, file_format: str, path: str) -> IntentResult:
-        """Write the selected items to a CSV, Excel ("xlsx") or PDF file at *path*."""
+        """Write the selected items to a CSV, Excel ("xlsx") or PDF file at *path*.
+
+        A file that is already there is only replaced once the new one is complete.
+        """
         target = Path(path)
         try:
             table = self._table(kind, keys)
-            if file_format == "pdf":
-                write_pdf(table, target, owner=self._owner())
-            else:
-                WRITERS[file_format](table, target)
+            with tempfile.TemporaryDirectory() as tmp:
+                draft = Path(tmp) / f"list.{file_format}"
+                if file_format == "pdf":
+                    write_pdf(table, draft, owner=self._owner())
+                else:
+                    WRITERS[file_format](table, draft)
+                shutil.copyfile(draft, target)
         except (_ExportError, PdfEngineUnavailable) as ex:
             return IntentResult(was_intent_successful=False, error_msg=str(ex))
         except OSError as ex:

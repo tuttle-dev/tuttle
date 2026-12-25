@@ -9,6 +9,7 @@ import datetime
 import enum
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from decimal import Decimal
 from operator import attrgetter, itemgetter
 from typing import Any, Optional
 
@@ -110,12 +111,28 @@ def _written(column: Column, record: Any, currency: str, date_format: Callable[[
         return date_format(value)
     if column.kind is Kind.time:
         return f"{value:%H:%M}"
+    if column.kind is Kind.number:
+        return f"{Decimal(str(value)).normalize():f}"
     return str(value)
 
 
 # ---------------------------------------------------------------------------
 # Values that take more than an attribute
 # ---------------------------------------------------------------------------
+
+
+def _linked(path: str) -> Callable[[Any], Any]:
+    """Reads an attribute of a linked record, such as "contract.client.name", or None where a link is missing."""
+
+    def read(record: Any) -> Any:
+        """Follow the path as far as it goes."""
+        for name in path.split("."):
+            if record is None:
+                return None
+            record = getattr(record, name)
+        return record
+
+    return read
 
 
 def _yes_no(flag: Any) -> str:
@@ -148,9 +165,11 @@ def _address_columns(address_of: Callable[[Any], Optional[Address]]) -> tuple[Co
     )
 
 
-def _client_email(client: Client) -> Optional[str]:
-    """Where the client gets its invoices."""
-    return client.invoicing_contact.email if client.invoicing_contact else None
+def _client_address(client: Client) -> Optional[Address]:
+    """The client's own address, or its invoicing contact's if it has none."""
+    if client.address and not client.address.is_empty:
+        return client.address
+    return client.invoicing_contact.address if client.invoicing_contact else None
 
 
 def _contract_price(contract: Contract) -> str:
@@ -220,10 +239,10 @@ LISTINGS: dict[str, Listing] = {
         noun="clients",
         columns=(
             Column("Name", attrgetter("name")),
-            Column("Contact", lambda c: c.invoicing_contact.name if c.invoicing_contact else None),
-            Column("Email", _client_email),
+            Column("Contact", _linked("invoicing_contact.name")),
+            Column("Email", _linked("invoicing_contact.email")),
             Column("VAT number", attrgetter("vat_number")),
-            *_address_columns(attrgetter("invoice_recipient_address")),
+            *_address_columns(_client_address),
         ),
     ),
     "contracts": Listing(
@@ -232,7 +251,7 @@ LISTINGS: dict[str, Listing] = {
         currency=attrgetter("currency"),
         columns=(
             Column("Title", attrgetter("title")),
-            Column("Client", attrgetter("client.name")),
+            Column("Client", _linked("client.name")),
             page_only("Price", _contract_price),
             sheet_only("Type", lambda c: "Fixed price" if c.is_fixed_price else "Time-based"),
             sheet_only("Rate", lambda c: None if c.is_fixed_price else c.rate, Kind.money),
@@ -255,8 +274,8 @@ LISTINGS: dict[str, Listing] = {
         columns=(
             Column("Title", attrgetter("title")),
             Column("Tag", attrgetter("tag")),
-            Column("Client", attrgetter("contract.client.name")),
-            Column("Contract", attrgetter("contract.title")),
+            Column("Client", _linked("contract.client.name")),
+            Column("Contract", _linked("contract.title")),
             Column("Start", attrgetter("start_date"), Kind.date),
             Column("End", attrgetter("end_date"), Kind.date),
             Column("Status", lambda p: p.board_stage()),
@@ -272,9 +291,9 @@ LISTINGS: dict[str, Listing] = {
             Column("Type", _invoice_type),
             Column("Date", attrgetter("date"), Kind.date),
             Column("Due", attrgetter("effective_due_date"), Kind.date),
-            Column("Client", attrgetter("contract.client.name")),
-            Column("Project", lambda i: i.project.title if i.project else None),
-            sheet_only("Contract", attrgetter("contract.title")),
+            Column("Client", _linked("contract.client.name")),
+            Column("Project", _linked("project.title")),
+            sheet_only("Contract", _linked("contract.title")),
             sheet_only("Period start", _period_start, Kind.date),
             sheet_only("Period end", _period_end, Kind.date),
             Column("Net", attrgetter("sum"), Kind.money),

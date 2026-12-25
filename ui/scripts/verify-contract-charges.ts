@@ -71,10 +71,13 @@ async function main() {
     console.log(`✓ ${file}`);
   };
 
+  // A new installation offers a tour, a moment after it has opened.
+  await window.locator("button", { hasText: "Not now" }).click({ timeout: 5000 }).catch(() => {});
+
   // ── 1. Contract detail shows the charges ────────────────────────────────
   await window.locator("nav button", { hasText: "Contracts" }).click();
   await window.waitForTimeout(1500);
-  await window.locator("button", { hasText: CONTRACT_TITLE }).first().click();
+  await window.locator("[role=option]", { hasText: CONTRACT_TITLE }).first().click();
   await window.waitForTimeout(1200);
   await shot("1-contract-detail-charges");
 
@@ -87,7 +90,7 @@ async function main() {
   const cancel = () => window.locator("button", { hasText: "Cancel" }).first().click();
   await cancel();
   await window.waitForTimeout(800);
-  const plainContract = window.locator("button", { hasText: "Heating Repair – Sam Lowry" }).first();
+  const plainContract = window.locator("[role=option]", { hasText: "Heating Repair – Sam Lowry" }).first();
   if (await plainContract.isVisible().catch(() => false)) {
     await plainContract.click();
     await window.waitForTimeout(1000);
@@ -111,7 +114,7 @@ async function main() {
   // ── 5. Invoice creation shows what the charges will add ─────────────────
   await window.locator("nav button", { hasText: "Invoicing" }).click();
   await window.waitForTimeout(1500);
-  await window.locator("button", { hasText: "Create Invoice" }).first().click();
+  await window.locator('[data-tour="toolbar-primary"]').click();
   await window.waitForTimeout(2000);
 
   await window.locator("select").first().selectOption({ label: "Boiler Retrofit" });
