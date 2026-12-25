@@ -1,10 +1,11 @@
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState } from "react";
 import { Wallet, BarChart3 } from "lucide-react";
 import { rpc } from "../../api/rpc";
 import { EmptyStateIntro } from "../shared/EmptyStateIntro";
 import { LoadError, LoadingState } from "../shared/LoadStates";
 import { PageLayout } from "../shared/ToolbarButtons";
 import { UnconvertedNote } from "../shared/UnconvertedNote";
+import { ClearSalary, SalaryDial } from "./SalaryDial";
 import type { Entity } from "../../api/types";
 import { num, maybeNum, str, formatAmount, type DynamicLine } from "../../api/entity";
 
@@ -32,7 +33,8 @@ type SalaryData = {
 
 export function SalaryView() {
   const [salary, setSalary] = useState<SalaryData | null>(null);
-  const [target, setTarget] = useState<number | null>(null);
+  const [target, setTarget] = useState<number | null>(null); // null until the user sets a salary
+  const [saveError, setSaveError] = useState("");
   const [loading, setLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
 
@@ -65,10 +67,18 @@ export function SalaryView() {
           noTax: str(sal, "tax_unavailable_reason"),
           unconverted: (sal.unconverted as string[]) || [],
         });
-        if (target === null) setTarget(con);
+        const set = d.salary_target as Entity | null;
+        setTarget(set && maybeNum(set, "amount"));
       }
     }
     setLoading(false);
+  }
+
+  /** Saves the salary, or clears it (null). */
+  async function changeTarget(amount: number | null): Promise<void> {
+    const res = amount === null ? await rpc("salary.clear_salary") : await rpc("salary.set_salary", { amount });
+    setSaveError(res.ok ? "" : res.error || "Your salary could not be saved. Try again.");
+    if (res.ok) setTarget(amount);
   }
 
   if (loadFailed) return <PageLayout title="Salary" fallback={<LoadError what="your salary" onRetry={load} />} />;
@@ -84,93 +94,32 @@ export function SalaryView() {
   return (
     <PageLayout title="Salary" className="grid gap-6 items-start @4xl:grid-cols-2">
       {salary.conservative === null || salary.optimistic === null ? (
-        <NoSalary reason={salary.noTax} />
+        <NoSalary reason={salary.noTax} target={target} currency={salary.currency} onClear={() => changeTarget(null)} />
       ) : (
         <SalaryDial conservative={salary.conservative} optimistic={salary.optimistic} currency={salary.currency}
-          target={target ?? salary.conservative} onTargetChange={setTarget} />
+          target={target} onChange={changeTarget} />
       )}
       <MonthlyBreakdown salary={salary} />
+      {saveError && <p role="alert" className="text-xs text-status-danger @4xl:col-span-2">{saveError}</p>}
       <UnconvertedNote items={salary.unconverted} className="@4xl:col-span-2" />
     </PageLayout>
   );
 }
 
-function NoSalary({ reason }: { reason: string }) {
-  return (
-    <div>
-      <div className="flex items-center gap-2 mb-2">
-        <Wallet size={16} className="text-secondary" />
-        <h2 className="text-sm font-semibold">Monthly Salary</h2>
-      </div>
-      <div className="bg-surface-overlay rounded-lg px-6 py-8 text-center">
-        <div className="text-4xl font-bold mb-1 text-muted">—</div>
-        <div className="text-sm text-muted">{reason}</div>
-      </div>
-    </div>
-  );
-}
-
-function SalaryDial({ conservative, optimistic, currency, target, onTargetChange }: {
-  conservative: number; optimistic: number; currency: string; target: number; onTargetChange: (v: number) => void;
+/** Without a tax model there is no estimate to set a salary by. One set before still counts, and can be cleared. */
+function NoSalary({ reason, target, currency, onClear }: {
+  reason: string; target: number | null; currency: string; onClear: () => void;
 }) {
-  const sliderMin = Math.min(conservative, 0);
-  const sliderMax = Math.max(optimistic * 1.1, 1);
-
-  const zone = useCallback((t: number) => {
-    if (t <= 0) return { color: "var(--color-muted)", label: "" };
-    if (t <= conservative) return { color: "var(--color-status-success)", label: "Safe zone — covered by received payments." };
-    if (t <= optimistic) return { color: "var(--color-status-warning)", label: "Optimistic zone — includes invoiced amounts not yet received." };
-    return { color: "var(--color-status-danger)", label: "Above the optimistic estimate — consider reducing the target." };
-  }, [conservative, optimistic]);
-
-  const z = zone(target);
-
-  const range = sliderMax - sliderMin;
-  const conPct = range > 0 ? ((conservative - sliderMin) / range) * 100 : 33;
-  const optPct = range > 0 ? ((optimistic - sliderMin) / range) * 100 : 66;
-
   return (
     <div>
-      <div className="flex items-center gap-2 mb-2">
+      <div className="flex items-center gap-2 mb-2 h-5">
         <Wallet size={16} className="text-secondary" />
         <h2 className="text-sm font-semibold">Monthly Salary</h2>
+        {target !== null && <ClearSalary onClear={onClear} />}
       </div>
       <div className="bg-surface-overlay rounded-lg px-6 py-8 text-center">
-        <div className="text-4xl font-bold mb-1" style={{ color: z.color }}>
-          {formatAmount(target, currency)}
-        </div>
-        <div className="text-sm text-muted mb-6">per month</div>
-
-        {/* Slider */}
-        <input
-          type="range"
-          min={sliderMin}
-          max={sliderMax}
-          step={50}
-          value={target}
-          onChange={(e) => onTargetChange(Number(e.target.value))}
-          className="w-full h-1.5 appearance-none rounded-full cursor-pointer"
-          style={{
-            background: `linear-gradient(to right, var(--color-status-success) ${conPct}%, var(--color-status-warning) ${conPct}% ${optPct}%, var(--color-status-danger) ${optPct}%)`,
-            accentColor: z.color,
-          }}
-        />
-
-        {/* Zone color bar (redundant with slider bg but adds clarity) */}
-        <div className="flex mt-3 justify-between text-xs text-muted">
-          <div>
-            <div className="font-medium text-secondary">{formatAmount(conservative, currency)}</div>
-            <div>conservative</div>
-          </div>
-          <div className="text-right">
-            <div className="font-medium text-secondary">{formatAmount(optimistic, currency)}</div>
-            <div>optimistic</div>
-          </div>
-        </div>
-
-        {z.label && (
-          <p className="text-xs mt-4" style={{ color: z.color }}>{z.label}</p>
-        )}
+        <div className="text-4xl font-bold mb-1 text-muted">{target === null ? "—" : formatAmount(target, currency)}</div>
+        <div className="text-sm text-muted">{reason}</div>
       </div>
     </div>
   );
@@ -204,7 +153,7 @@ function MonthlyBreakdown({ salary }: { salary: SalaryData }) {
 
   return (
     <div>
-      <div className="flex items-center gap-2 mb-2">
+      <div className="flex items-center gap-2 mb-2 h-5">
         <BarChart3 size={16} className="text-secondary" />
         <h2 className="text-sm font-semibold">Monthly Breakdown</h2>
         {period && <span className="text-xs text-muted ml-auto">Average, {period}</span>}

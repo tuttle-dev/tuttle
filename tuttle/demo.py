@@ -36,6 +36,7 @@ from tuttle.model import (
     PaymentMilestone,
     Project,
     RecurringExpense,
+    SalaryTarget,
     TaskRule,
     TaskRuleNotice,
     TaxCategory,
@@ -1321,6 +1322,11 @@ def create_demo_prepayments(today: date) -> List[TaxPrepayment]:
     ]
 
 
+def create_demo_salary() -> SalaryTarget:
+    """What Harry pays himself each month, somewhat less than his income covers."""
+    return SalaryTarget(amount=Decimal("2800"), currency="EUR")
+
+
 def create_demo_goals(today: date) -> List[FinancialGoal]:
     """Revenue targets for this year: one on its way, one already reached."""
     return [
@@ -1503,6 +1509,7 @@ def install_demo_data(
         session.add_all(invoices)
         session.add_all(create_demo_expenses(today))
         session.add_all(create_demo_prepayments(today))
+        session.add(create_demo_salary())
         session.add_all(InvoiceNote(text=text) for text in _DEMO_INVOICE_NOTES)
         session.add_all(create_demo_goals(today))
         session.add_all(create_demo_manual_entries(today))

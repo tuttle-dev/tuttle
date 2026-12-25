@@ -22,11 +22,13 @@ export interface CashFlowBucket {
   inflow_planned: number;
   inflow_contracted: number;
   inflow_total: number;
-  /** Everything going out, prepayments included. */
+  /** Everything going out, prepayments and salary included. */
   outflow: number;
   outflow_prepayments: number;
   /** Whether the prepayments repeat an earlier year's amounts. */
   prepayments_assumed: boolean;
+  /** What the user pays themselves, once they have set a salary. */
+  outflow_salary: number;
   net: number;
   balance: number;
   is_current: boolean;
@@ -48,7 +50,7 @@ export interface CashFlowSeries {
   unconverted: string[];
 }
 
-/** A bucket with its outflows besides the prepayments, which have a series of their own. */
+/** A bucket with its outflows besides the prepayments and the salary, which have a series of their own. */
 type Row = CashFlowBucket & { outflow_other: number };
 
 /** "Income tax and Pension not included: no tax model for Norway." — or "" when tax is included. */
@@ -62,7 +64,7 @@ function taxNote(data: CashFlowSeries | null): string {
 }
 
 type InflowKey = "inflow_invoiced" | "inflow_planned" | "inflow_contracted";
-type SeriesKey = InflowKey | "outflow_other" | "outflow_prepayments" | "balance";
+type SeriesKey = InflowKey | "outflow_other" | "outflow_prepayments" | "outflow_salary" | "balance";
 
 /** Inflows look like the same kinds of income on the revenue chart. */
 const INFLOWS: { key: InflowKey; income: IncomeSeries; hint: string }[] = [
@@ -73,12 +75,14 @@ const INFLOWS: { key: InflowKey; income: IncomeSeries; hint: string }[] = [
 
 const OUTFLOW_FILL = translucent(OUTFLOW, 0.85);
 const PREPAYMENT_FILL = `color-mix(in srgb, ${OUTFLOW} 55%, var(--color-primary))`;
+const SALARY_FILL = translucent("var(--color-status-purple)", 0.92);
 const BALANCE_COLOR = "var(--color-accent)";
 
 const SERIES: { key: SeriesKey; name: string; swatch: React.CSSProperties; hint: string }[] = [
   ...INFLOWS.map((f) => ({ key: f.key, name: f.income.name, swatch: incomeFill(f.income), hint: f.hint })),
   { key: "outflow_other", name: "Outflows", swatch: { background: OUTFLOW_FILL }, hint: "Recurring expenses, contributions and tax reserves" },
   { key: "outflow_prepayments", name: "Tax Prepayments", swatch: { background: PREPAYMENT_FILL }, hint: "Income tax prepayments, in the month they are due" },
+  { key: "outflow_salary", name: "Salary", swatch: { background: SALARY_FILL }, hint: "The salary you set, from next month on" },
   { key: "balance", name: "Running Balance", swatch: { background: BALANCE_COLOR, height: 2 }, hint: "What the months so far add up to" },
 ];
 
@@ -100,6 +104,7 @@ export function CashFlowChart() {
     "inflow_contracted",
     "outflow_other",
     "outflow_prepayments",
+    "outflow_salary",
     "balance",
   ]);
   const [data, setData] = useState<CashFlowSeries | null>(null);
@@ -151,15 +156,20 @@ export function CashFlowChart() {
   );
 
   const buckets = useMemo<Row[]>(
-    () => (data?.buckets ?? []).map((b) => ({ ...b, outflow_other: b.outflow - b.outflow_prepayments })),
+    () => (data?.buckets ?? []).map((b) => ({ ...b, outflow_other: b.outflow - b.outflow_prepayments - b.outflow_salary })),
     [data],
   );
   // One column a month: inflows stack up from zero, outflows hang below it.
   const rows = useMemo(
-    () => buckets.map((b) => ({ ...b, outflow_down: -b.outflow_other, prepayments_down: -b.outflow_prepayments })),
+    () => buckets.map((b) => ({
+      ...b, outflow_down: -b.outflow_other, prepayments_down: -b.outflow_prepayments, salary_down: -b.outflow_salary,
+    })),
     [buckets],
   );
   const hasPrepayments = buckets.some((b) => b.outflow_prepayments > 0);
+  const hasSalary = buckets.some((b) => b.outflow_salary > 0);
+  // Series that only some users have are left out of the chart and its legend for the others.
+  const unused: SeriesKey[] = [...(hasPrepayments ? [] : ["outflow_prepayments" as const]), ...(hasSalary ? [] : ["outflow_salary" as const])];
   const shownInflows = INFLOWS.filter((f) => visible.includes(f.key));
   // The highest visible inflow carries the rounded top of the column.
   const inflowTop = shownInflows[shownInflows.length - 1]?.key;
@@ -322,6 +332,17 @@ export function CashFlowChart() {
                   isAnimationActive={false}
                 />
               )}
+              {hasSalary && visible.includes("outflow_salary") && (
+                <Bar
+                  dataKey="salary_down"
+                  name="Salary"
+                  stackId="flow"
+                  fill={SALARY_FILL}
+                  radius={[0, 0, 3, 3]}
+                  maxBarSize={48}
+                  isAnimationActive={false}
+                />
+              )}
               {visible.includes("balance") && (
                 <Line
                   type="linear"
@@ -356,7 +377,7 @@ export function CashFlowChart() {
       )}
 
       <div className="flex items-center justify-center gap-2 mt-3 flex-wrap">
-        {SERIES.filter((s) => s.key !== "outflow_prepayments" || hasPrepayments).map((s) => {
+        {SERIES.filter((s) => !unused.includes(s.key)).map((s) => {
           const on = visible.includes(s.key);
           const subtotal =
             s.key === "balance"
@@ -439,6 +460,9 @@ function CashFlowTooltip({ active, payload, fmt }: TooltipProps) {
       {row.outflow_prepayments > 0 && (
         <TooltipRow swatch={{ background: PREPAYMENT_FILL }} value={signed(-row.outflow_prepayments)}
           label={row.prepayments_assumed ? "Tax Prepayments (assumed)" : "Tax Prepayments"} />
+      )}
+      {row.outflow_salary > 0 && (
+        <TooltipRow swatch={{ background: SALARY_FILL }} label="Salary" value={signed(-row.outflow_salary)} />
       )}
       <div className="mt-1 pt-1 border-t border-border-subtle font-medium">
         <TooltipRow label="Net" value={signed(row.net)}

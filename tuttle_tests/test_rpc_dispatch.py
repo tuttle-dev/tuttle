@@ -978,6 +978,42 @@ class TestTaxPrepayments:
         assert self._year(self.YEAR) == before
 
 
+class TestSalaryTarget:
+    """Setting a salary on the Salary page, and clearing it."""
+
+    def _target(self):
+        """The salary as the Salary page loads it."""
+        return assert_ok(dispatch("salary.get_effective_salary", {}))["data"]["salary_target"]
+
+    def _in_forecast(self) -> set:
+        """The salaries of the forecast's months after the current one."""
+        buckets = assert_ok(dispatch("dashboard.get_cash_flow", {"forecast_months": 6}))["data"]["buckets"]
+        return {b["outflow_salary"] for b in buckets[1:]}
+
+    def test_a_salary_is_saved_replaced_and_cleared(self):
+        assert_ok(dispatch("salary.clear_salary", {}))
+        assert self._target() is None
+        assert self._in_forecast() == {0}
+
+        for amount in (2500, 1850):
+            assert_ok(dispatch("salary.set_salary", {"amount": amount}))
+            assert float(self._target()["amount"]) == amount
+            assert self._in_forecast() == {amount}
+
+        assert_ok(dispatch("salary.clear_salary", {}))
+        assert self._target() is None
+        assert self._in_forecast() == {0}
+
+    def test_an_amount_that_is_no_salary_is_refused_and_changes_nothing(self):
+        assert_ok(dispatch("salary.set_salary", {"amount": 2500}))
+        for amount in (0, -100, 10**10, None, "much"):
+            result = dispatch("salary.set_salary", {"amount": amount})
+            assert not result["ok"]
+            assert result["error"]
+        assert float(self._target()["amount"]) == 2500
+        assert_ok(dispatch("salary.clear_salary", {}))
+
+
 class TestFinancialGoals:
     """CRUD and progress rules for financial goals (issue #499)."""
 
