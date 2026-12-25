@@ -19,6 +19,7 @@ import { useFieldRequirements } from "../../hooks/useFieldRequirements";
 import { useAutoSelect } from "../../hooks/useAutoSelect";
 import { useAcceptParsed } from "../../hooks/useAcceptParsed";
 import type { Entity } from "../../api/types";
+import { hasNameOrCompany } from "./contactRules";
 
 type Mode = "view" | "edit" | "create" | "import";
 
@@ -489,7 +490,10 @@ function ContactForm({ contact, clients, onSave, onCancel, error }: {
     setSaving(false);
   }
 
-  const hasName = form.firstName.trim() && form.lastName.trim();
+  // The form has no field for the company, but an imported contact may have nothing else.
+  const canSave = hasNameOrCompany({
+    first_name: form.firstName, last_name: form.lastName, company: contact ? str(contact, "company") : "",
+  });
   const clientList = Object.values(clients);
   const linkedClientIds = new Set(assocs.map((a) => num(a, "client_id")));
 
@@ -498,7 +502,7 @@ function ContactForm({ contact, clients, onSave, onCancel, error }: {
       <DetailHeader title={isNew ? "New Contact" : "Edit Contact"}
         actions={<>
           <DetailAction label="Cancel" onClick={onCancel} />
-          <DetailSubmit label={saving ? "Saving…" : "Save"} disabled={saving || !hasName} />
+          <DetailSubmit label={saving ? "Saving…" : "Save"} disabled={saving || !canSave} />
         </>} />
 
       <p className="text-xs text-muted"><span className="text-accent">*</span> Required</p>
@@ -606,8 +610,7 @@ interface ParsedContact {
 
 function contactIsValid(c: ParsedContact): { valid: boolean; missing: string[] } {
   const missing: string[] = [];
-  const hasName = c.first_name.trim() || c.last_name.trim() || c.company.trim();
-  if (!hasName) missing.push("Name or Company");
+  if (!hasNameOrCompany(c)) missing.push("Name or Company");
   const addr = c.address;
   const hasAddress = !!(addr.street || addr.number || addr.city || addr.postal_code || addr.country);
   if (!hasAddress) missing.push("Address (at least one field)");
