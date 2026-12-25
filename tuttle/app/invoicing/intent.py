@@ -735,9 +735,9 @@ class InvoicingIntent(Intent):
     ) -> IntentResult[Invoice]:
         """Create a payment reminder for an overdue invoice or previous reminder.
 
-        It follows the invoice's last reminder, whichever of them it is created
-        from: two with the same number would also share one PDF file. A
-        cancelled reminder is withdrawn and not counted.
+        Its number follows the highest one among the invoice's reminders,
+        whichever document it is created from: two with the same number would
+        share one PDF file. A cancelled reminder keeps its number and its file.
 
         The reminder is written in *language*, by default the client's.
         """
@@ -781,7 +781,7 @@ class InvoicingIntent(Intent):
                     was_intent_successful=False,
                     error_msg="The reminder could not be created. Details are in the application log.",
                 )
-            last = max((inv for inv in chain.data if not inv.cancelled), key=lambda inv: inv.reminder_level)
+            new_level = max(inv.reminder_level for inv in chain.data) + 1
 
             items = [
                 InvoiceItem(
@@ -803,8 +803,8 @@ class InvoicingIntent(Intent):
                 number=predecessor.number,
                 contract_id=predecessor.contract_id,
                 project_id=predecessor.project_id,
-                reminder_for_id=last.id,
-                reminder_level=last.reminder_level + 1,
+                reminder_for_id=predecessor.id,
+                reminder_level=new_level,
                 reminder_fee=reminder_fee,
                 reminder_due_date=new_due_date,
                 items=items,
