@@ -1,21 +1,30 @@
-import { useCallback, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { FileUp } from "lucide-react";
 
-const ACCEPT_EXTENSIONS = [".pdf", ".txt", ".md", ".text"];
+const DOCUMENT_EXTENSIONS = [".pdf", ".txt", ".md", ".text"];
 
-/** Click-or-drop target for a document to be parsed with AI. */
-export function DocumentDropzone({ hint, onFileSelected }: {
+/** Click-or-drop target for a file to import: a document to be parsed with AI, or one of `extraExtensions`. */
+export function DocumentDropzone({ hint, extraExtensions = [], onFileSelected }: {
   hint: string;
+  /** Further file types the view reads itself, e.g. [".vcf"]. */
+  extraExtensions?: string[];
   onFileSelected: (file: File) => void;
 }) {
   const [dragOver, setDragOver] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const extensions = [...extraExtensions, ...DOCUMENT_EXTENSIONS];
 
-  const handleDrop = useCallback((e: React.DragEvent) => {
+  function handleDrop(e: React.DragEvent) {
     e.preventDefault(); setDragOver(false);
     const file = e.dataTransfer.files[0];
-    if (file && ACCEPT_EXTENSIONS.some((ext) => file.name.toLowerCase().endsWith(ext))) onFileSelected(file);
-  }, [onFileSelected]);
+    if (file && extensions.some((ext) => file.name.toLowerCase().endsWith(ext))) onFileSelected(file);
+  }
+
+  function handleChoice(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = ""; // else choosing the same file again, once corrected, would do nothing
+    if (file) onFileSelected(file);
+  }
 
   return (
     <div
@@ -31,7 +40,7 @@ export function DocumentDropzone({ hint, onFileSelected }: {
         <p className="text-sm font-medium">Drop a document here</p>
         <p className="text-xs text-tertiary mt-1">{hint}</p>
       </div>
-      <input ref={fileInputRef} type="file" className="hidden" accept=".pdf,.txt,.md,.text" onChange={(e) => { const f = e.target.files?.[0]; if (f) onFileSelected(f); }} />
+      <input ref={fileInputRef} type="file" className="hidden" accept={extensions.join(",")} onChange={handleChoice} />
     </div>
   );
 }
