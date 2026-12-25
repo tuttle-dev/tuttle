@@ -22,7 +22,11 @@ export interface CashFlowBucket {
   inflow_planned: number;
   inflow_contracted: number;
   inflow_total: number;
+  /** Everything going out, prepayments included. */
   outflow: number;
+  outflow_prepayments: number;
+  /** Whether the prepayments repeat an earlier year's amounts. */
+  prepayments_assumed: boolean;
   net: number;
   balance: number;
   is_current: boolean;
@@ -44,17 +48,21 @@ export interface CashFlowSeries {
   unconverted: string[];
 }
 
+/** A bucket with its outflows besides the prepayments, which have a series of their own. */
+type Row = CashFlowBucket & { outflow_other: number };
+
 /** "Income tax and Pension not included: no tax model for Norway." — or "" when tax is included. */
 function taxNote(data: CashFlowSeries | null): string {
   if (!data || data.tax_included !== false) return "";
-  const items = ["Income tax", ...(data.left_out_with_tax ?? [])];
+  const prepaid = data.buckets.some((b) => b.outflow_prepayments > 0);
+  const items = [prepaid ? "Income tax beyond the prepayments" : "Income tax", ...(data.left_out_with_tax ?? [])];
   const list = items.length > 1 ? `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}` : items[0];
   const reason = data.tax_unavailable_reason ?? "";
   return `${list} not included: ${reason.charAt(0).toLowerCase()}${reason.slice(1)}`;
 }
 
 type InflowKey = "inflow_invoiced" | "inflow_planned" | "inflow_contracted";
-type SeriesKey = InflowKey | "outflow" | "balance";
+type SeriesKey = InflowKey | "outflow_other" | "outflow_prepayments" | "balance";
 
 /** Inflows look like the same kinds of income on the revenue chart. */
 const INFLOWS: { key: InflowKey; income: IncomeSeries; hint: string }[] = [
@@ -64,11 +72,13 @@ const INFLOWS: { key: InflowKey; income: IncomeSeries; hint: string }[] = [
 ];
 
 const OUTFLOW_FILL = translucent(OUTFLOW, 0.85);
+const PREPAYMENT_FILL = `color-mix(in srgb, ${OUTFLOW} 55%, var(--color-primary))`;
 const BALANCE_COLOR = "var(--color-accent)";
 
 const SERIES: { key: SeriesKey; name: string; swatch: React.CSSProperties; hint: string }[] = [
   ...INFLOWS.map((f) => ({ key: f.key, name: f.income.name, swatch: incomeFill(f.income), hint: f.hint })),
-  { key: "outflow", name: "Outflows", swatch: { background: OUTFLOW_FILL }, hint: "Recurring expenses, contributions and tax reserves" },
+  { key: "outflow_other", name: "Outflows", swatch: { background: OUTFLOW_FILL }, hint: "Recurring expenses, contributions and tax reserves" },
+  { key: "outflow_prepayments", name: "Tax Prepayments", swatch: { background: PREPAYMENT_FILL }, hint: "Income tax prepayments, in the month they are due" },
   { key: "balance", name: "Running Balance", swatch: { background: BALANCE_COLOR, height: 2 }, hint: "What the months so far add up to" },
 ];
 
@@ -88,7 +98,8 @@ export function CashFlowChart() {
     "inflow_invoiced",
     "inflow_planned",
     "inflow_contracted",
-    "outflow",
+    "outflow_other",
+    "outflow_prepayments",
     "balance",
   ]);
   const [data, setData] = useState<CashFlowSeries | null>(null);
@@ -139,9 +150,16 @@ export function CashFlowChart() {
     [currency],
   );
 
-  const buckets = data?.buckets ?? [];
+  const buckets = useMemo<Row[]>(
+    () => (data?.buckets ?? []).map((b) => ({ ...b, outflow_other: b.outflow - b.outflow_prepayments })),
+    [data],
+  );
   // One column a month: inflows stack up from zero, outflows hang below it.
-  const rows = useMemo(() => buckets.map((b) => ({ ...b, outflow_down: -b.outflow })), [buckets]);
+  const rows = useMemo(
+    () => buckets.map((b) => ({ ...b, outflow_down: -b.outflow_other, prepayments_down: -b.outflow_prepayments })),
+    [buckets],
+  );
+  const hasPrepayments = buckets.some((b) => b.outflow_prepayments > 0);
   const shownInflows = INFLOWS.filter((f) => visible.includes(f.key));
   // The highest visible inflow carries the rounded top of the column.
   const inflowTop = shownInflows[shownInflows.length - 1]?.key;
@@ -282,12 +300,23 @@ export function CashFlowChart() {
                   isAnimationActive={false}
                 />
               ))}
-              {visible.includes("outflow") && (
+              {visible.includes("outflow_other") && (
                 <Bar
                   dataKey="outflow_down"
                   name="Outflows"
                   stackId="flow"
                   fill={OUTFLOW_FILL}
+                  radius={[0, 0, 3, 3]}
+                  maxBarSize={48}
+                  isAnimationActive={false}
+                />
+              )}
+              {hasPrepayments && visible.includes("outflow_prepayments") && (
+                <Bar
+                  dataKey="prepayments_down"
+                  name="Tax Prepayments"
+                  stackId="flow"
+                  fill={PREPAYMENT_FILL}
                   radius={[0, 0, 3, 3]}
                   maxBarSize={48}
                   isAnimationActive={false}
@@ -327,7 +356,7 @@ export function CashFlowChart() {
       )}
 
       <div className="flex items-center justify-center gap-2 mt-3 flex-wrap">
-        {SERIES.map((s) => {
+        {SERIES.filter((s) => s.key !== "outflow_prepayments" || hasPrepayments).map((s) => {
           const on = visible.includes(s.key);
           const subtotal =
             s.key === "balance"
@@ -394,7 +423,7 @@ interface TooltipProps {
 }
 
 function CashFlowTooltip({ active, payload, fmt }: TooltipProps) {
-  const row = payload?.[0]?.payload as CashFlowBucket | undefined;
+  const row = payload?.[0]?.payload as Row | undefined;
   if (!active || !row) return null;
   const signed = (v: number) => `${v < 0 ? "−" : "+"}${fmt(Math.abs(v))}`;
 
@@ -406,7 +435,11 @@ function CashFlowTooltip({ active, payload, fmt }: TooltipProps) {
       {INFLOWS.map((f) => (
         <TooltipRow key={f.key} swatch={incomeFill(f.income)} label={f.income.name} value={`+${fmt(row[f.key])}`} />
       ))}
-      <TooltipRow swatch={{ background: OUTFLOW_FILL }} label="Outflows" value={signed(-row.outflow)} />
+      <TooltipRow swatch={{ background: OUTFLOW_FILL }} label="Outflows" value={signed(-row.outflow_other)} />
+      {row.outflow_prepayments > 0 && (
+        <TooltipRow swatch={{ background: PREPAYMENT_FILL }} value={signed(-row.outflow_prepayments)}
+          label={row.prepayments_assumed ? "Tax Prepayments (assumed)" : "Tax Prepayments"} />
+      )}
       <div className="mt-1 pt-1 border-t border-border-subtle font-medium">
         <TooltipRow label="Net" value={signed(row.net)}
           color={row.net >= 0 ? "var(--color-status-success)" : "var(--color-status-danger)"} />

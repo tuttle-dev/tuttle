@@ -39,6 +39,7 @@ from tuttle.model import (
     TaskRule,
     TaskRuleNotice,
     TaxCategory,
+    TaxPrepayment,
     Timesheet,
     TimeTrackingItem,
     TimeUnit,
@@ -1308,6 +1309,18 @@ def create_demo_expenses(today: date) -> List[RecurringExpense]:
     ]
 
 
+def create_demo_prepayments(today: date) -> List[TaxPrepayment]:
+    """Harry's income tax prepayments for this year, raised by a new notice in summer.
+
+    There is no notice for next year yet, so Tuttle carries the last amount on.
+    """
+    amounts = {3: "2400", 6: "2400", 9: "3000", 12: "3000"}
+    return [
+        TaxPrepayment(tax_year=today.year, due_date=date(today.year, month, 10), amount=Decimal(amount), currency="EUR")
+        for month, amount in amounts.items()
+    ]
+
+
 def create_demo_goals(today: date) -> List[FinancialGoal]:
     """Revenue targets for this year: one on its way, one already reached."""
     return [
@@ -1489,6 +1502,7 @@ def install_demo_data(
         session.add_all(client_contacts)
         session.add_all(invoices)
         session.add_all(create_demo_expenses(today))
+        session.add_all(create_demo_prepayments(today))
         session.add_all(InvoiceNote(text=text) for text in _DEMO_INVOICE_NOTES)
         session.add_all(create_demo_goals(today))
         session.add_all(create_demo_manual_entries(today))
