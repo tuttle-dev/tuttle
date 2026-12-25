@@ -56,6 +56,12 @@
         "zip",
         "dmg"
       ],
+      "extraResources": [
+        {
+          "from": "../dist/TuttleCalendar.app",
+          "to": "TuttleCalendar.app"
+        }
+      ],
       "extendInfo": {
         "NSCalendarsFullAccessUsageDescription": "Tuttle needs access to your calendars to import events for time tracking."
       }
