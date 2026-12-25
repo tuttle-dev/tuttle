@@ -1024,8 +1024,9 @@ class InvoicingIntent(Intent):
                         continue
                     dep_fresh = self._invoicing_data_source.get_invoice_by_id(dep.id)
                     if dep_fresh.was_intent_successful and dep_fresh.data and not dep_fresh.data.paid:
-                        dep_fresh.data.paid, dep_fresh.data.paid_date = True, paid_date
-                        self._invoicing_data_source.save_invoice(dep_fresh.data)
+                        settled = self._set_paid(dep_fresh.data, True, paid_date)  # with its reminders
+                        if not settled.was_intent_successful:
+                            return settled
 
             result = self._invoicing_data_source.get_invoice_by_id(invoice.id)
             return IntentResult(
