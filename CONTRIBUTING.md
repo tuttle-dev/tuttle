@@ -82,6 +82,10 @@ When you open a pull request, your PR body will be pre-filled from the [PR templ
 
 Outside contributors are required to keep the checklist in their PR body. Org members may omit it.
 
+### Screenshots
+
+If your PR changes `.tsx` or `.css` files under `ui/src/`, put at least one screenshot or video of the change in the PR description, taken with the demo data. This applies to everyone. If nothing visible changes, say so in the description, and a maintainer can set the label `no visual change`.
+
 ## CI Checks
 
 Your PR must pass the following automated checks before it can be merged:
@@ -91,6 +95,7 @@ Your PR must pass the following automated checks before it can be merged:
 | `build (3.x)` | The test suite passes on each supported Python version |
 | `check-template` | PR body includes the Checklist section (outside contributors only) |
 | `conflict-check` | The branch has no merge conflicts with `main` |
+| `check-screenshots` | PR body shows a screenshot or video if the PR changes user interface files |
 
 In addition, the following rules are enforced on the `main` branch:
 
