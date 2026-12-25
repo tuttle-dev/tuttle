@@ -20,6 +20,7 @@ import { ParsedCard, AiField } from "../shared/ParsedCard";
 import { useFieldRequirements } from "../../hooks/useFieldRequirements";
 import { useAutoSelect } from "../../hooks/useAutoSelect";
 import { useListSelection } from "../../hooks/useListSelection";
+import { useAcceptParsed } from "../../hooks/useAcceptParsed";
 import { useEditFromNavigation } from "../../hooks/useEditFromNavigation";
 import type { Entity } from "../../api/types";
 
@@ -183,35 +184,17 @@ export function ContractsView() {
     setParsing(false);
   }
 
-  function saveParsed(parsed: ParsedContract) {
+  function saveParsedContract(parsed: ParsedContract) {
     const contract: Record<string, unknown> = { ...parsed };
     delete contract.client_name_hint;
     if (parsed.selectedClientId) contract.client_id = parsed.selectedClientId;
     return rpc("contracts.save", { contract });
   }
 
-  async function acceptContract(parsed: ParsedContract) {
-    setParseError(null);
-    const res = await saveParsed(parsed);
-    if (!res.ok) { setParseError(res.error || "Failed to save contract."); return; }
-    setParsedContracts((p) => p.filter((c) => c !== parsed));
-    await load();
-  }
-
-  // Contracts that fail to save stay in the list with the first error shown.
-  async function acceptAll() {
-    setParseError(null);
-    const failed: ParsedContract[] = [];
-    let error: string | null = null;
-    for (const p of parsedContracts) {
-      const res = await saveParsed(p);
-      if (!res.ok) { failed.push(p); error ??= res.error || "Failed to save contract."; }
-    }
-    setParsedContracts(failed);
-    await load();
-    if (error) setParseError(error);
-    else setMode("view");
-  }
+  const { accept, acceptAll } = useAcceptParsed({
+    entries: parsedContracts, setEntries: setParsedContracts, save: saveParsedContract,
+    nameOf: (c) => c.title || "Untitled", setError: setParseError, reload: load, close: () => setMode("view"),
+  });
 
   function discardContract(parsed: ParsedContract) {
     setParsedContracts((p) => p.filter((c) => c !== parsed));
@@ -278,7 +261,7 @@ export function ContractsView() {
             >
               {parsedContracts.map((c, i) => (
                 <ParsedContractCard key={i} contract={c} clients={Object.values(clients)}
-                  onAccept={() => acceptContract(c)}
+                  onAccept={() => accept(c)}
                   onDiscard={() => discardContract(c)}
                   onUpdate={(updated) => updateParsedContract(i, updated)} />
               ))}
