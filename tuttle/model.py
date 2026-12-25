@@ -29,7 +29,7 @@ from typing import List, Literal, NamedTuple, Optional, Type
 
 import pandas
 import sqlalchemy
-from pydantic import BaseModel, NaiveDatetime, condecimal, validator
+from pydantic import BaseModel, NaiveDatetime, condecimal, model_validator, validator
 from sqlalchemy.orm.attributes import set_committed_value
 from sqlmodel import Field, Relationship, SQLModel
 
@@ -258,6 +258,13 @@ class Contact(RpcMixin, SQLModel, table=True):
         if not re.match(r"[^@]+@[^@]+\.[^@]+", v):
             raise ValueError("Not a valid email address")
         return v
+
+    @model_validator(mode="after")
+    def has_name(self):
+        """Require something that tells the contact apart from others."""
+        if not (self.name or "").strip():
+            raise ValueError("Enter a first name, a last name or a company.")
+        return self
 
     @property
     def name(self):
