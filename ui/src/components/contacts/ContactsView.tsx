@@ -5,6 +5,7 @@ import {
 import { rpc } from "../../api/rpc";
 import { str, num, entity as subEntity, fullName, initials, displayName } from "../../api/entity";
 import { Toolbar, ToolbarButtonPrimary, ToolbarButtonSecondary, ListDetailLayout, LIST_ROW_PADDING } from "../shared/ToolbarButtons";
+import { ListRow } from "../shared/SelectableList";
 import { EditableClientContactRole } from "../shared/EditableClientContactRole";
 import { EmptyStateIntro } from "../shared/EmptyStateIntro";
 import { DetailHeader, DetailAction, DetailDeleteAction, DetailSubmit, DETAIL_PANE } from "../shared/DetailHeader";
@@ -17,6 +18,7 @@ import { FormField } from "../shared/FormField";
 import { ParsedCard, AiField } from "../shared/ParsedCard";
 import { useFieldRequirements } from "../../hooks/useFieldRequirements";
 import { useAutoSelect } from "../../hooks/useAutoSelect";
+import { useListSelection } from "../../hooks/useListSelection";
 import type { Entity } from "../../api/types";
 
 type Mode = "view" | "edit" | "create" | "import";
@@ -197,6 +199,9 @@ export function ContactsView() {
   });
 
   useAutoSelect(contacts, filtered, selected, setSelected, { enabled: mode === "view" });
+  const selection = useListSelection({
+    kind: "contacts", rows: filtered, keyOf: (c) => c.id, detail: { shown: selected, show: selectContact }, enabled: mode === "view",
+  });
 
   return (
     <div className="flex flex-col h-full">
@@ -215,15 +220,11 @@ export function ContactsView() {
       ) : contacts.length === 0 && mode === "view" ? (
         <EmptyStateIntro icon={Users} description="Contacts are people in your professional network — colleagues at client companies, or other collaborators." />
       ) : (
-      <ListDetailLayout
+      <ListDetailLayout selection={selection}
         footer={<>{filtered.length} contact{filtered.length !== 1 ? "s" : ""}</>}
         list={filtered.length === 0
           ? <div className="p-4 text-sm text-center text-tertiary">No matches.</div>
-          : filtered.map((c) => (
-            <ContactRow key={c.id} contact={c}
-              isSelected={selected?.id === c.id && mode !== "create" && mode !== "import"}
-              onSelect={() => selectContact(c)} />
-          ))
+          : filtered.map((c) => <ContactRow key={c.id} contact={c} />)
         }
         detail={mode === "import" ? (
             <DocumentImportPanel title="Import from Document" noun="contact" count={parsedContacts.length}
@@ -265,19 +266,14 @@ export function ContactsView() {
 
 /* ---------- List row ---------- */
 
-function ContactRow({ contact, isSelected, onSelect }: {
-  contact: Entity; isSelected: boolean; onSelect: () => void;
-}) {
+function ContactRow({ contact }: { contact: Entity }) {
   const name = displayName(contact);
   const email = str(contact, "email");
   const company = str(contact, "company");
   const ini = initials(contact);
 
   return (
-    <div role="button" tabIndex={0} onClick={onSelect}
-      onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); onSelect(); } }}
-      className={`w-full text-left ${LIST_ROW_PADDING} border-b border-border-subtle transition-colors flex items-center gap-3 cursor-pointer
-        ${isSelected ? "bg-bg-selected" : "hover:bg-bg-hover"}`}>
+    <ListRow rowKey={contact.id} className={`${LIST_ROW_PADDING} flex items-center gap-3`}>
       <div className="w-9 h-9 rounded-full bg-bg-card flex items-center justify-center text-sm font-semibold text-secondary shrink-0">
         {ini}
       </div>
@@ -289,7 +285,7 @@ function ContactRow({ contact, isSelected, onSelect }: {
           <div className="flex text-xs text-tertiary"><EmailAddress address={email} compact /></div>
         )}
       </div>
-    </div>
+    </ListRow>
   );
 }
 

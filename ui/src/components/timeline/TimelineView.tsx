@@ -7,6 +7,8 @@ import { rpc } from "../../api/rpc";
 import { PageLayout, ToolbarFilterGroup } from "../shared/ToolbarButtons";
 import { EmptyStateIntro } from "../shared/EmptyStateIntro";
 import { tint, onTint } from "../shared/status-colors";
+import { SelectableList, SelectionBar, useRow } from "../shared/SelectableList";
+import { useListSelection } from "../../hooks/useListSelection";
 import { LoadError, LoadingState } from "../shared/LoadStates";
 import type { Entity } from "../../api/types";
 import { str, bool, localDateIso, parseLocalDate } from "../../api/entity";
@@ -100,6 +102,8 @@ export function TimelineView() {
     return result;
   }, [events, activeFilter, searchQuery]);
 
+  const selection = useListSelection({ kind: "timeline", rows: filtered, keyOf: (e) => str(e, "key") });
+
   const groups = useMemo<EventGroup[]>(() => {
     const result: EventGroup[] = [];
     let currentKey = "";
@@ -157,7 +161,7 @@ export function TimelineView() {
       )}
 
       {/* Timeline */}
-      <div className="relative">
+      <SelectableList selection={selection} className="relative">
         {groups.map((group, gi) => (
             <div key={group.key}>
               {/* Month header */}
@@ -175,7 +179,7 @@ export function TimelineView() {
                 const showToday = todayPosition?.group === gi && todayPosition?.event === ei;
 
                 return (
-                  <div key={`${str(ev, "category")}-${ei}-${str(ev, "date")}`}>
+                  <div key={str(ev, "key")}>
                     {showToday && <TodayMarker ref={todayRef} />}
                     <EventCard event={ev} isLast={isLast} />
                   </div>
@@ -185,7 +189,8 @@ export function TimelineView() {
               {gi === groups.length - 1 && !todayPosition && <TodayMarker ref={todayRef} />}
             </div>
           ))}
-      </div>
+      </SelectableList>
+      <SelectionBar selection={selection} />
     </PageLayout>
   );
 }
@@ -211,6 +216,7 @@ function EventCard({ event, isLast }: { event: Entity; isLast: boolean }) {
   const catColor = CATEGORY_COLORS[cat] || "var(--color-status-info)";
   const isFuture = bool(event, "is_future");
   const CatIcon = CATEGORIES.find((c) => c.id === cat)?.icon || FileText;
+  const { isSelected, props } = useRow(str(event, "key"));
   const catLabel = CATEGORIES.find((c) => c.id === cat)?.label || cat;
 
   return (
@@ -228,7 +234,8 @@ function EventCard({ event, isLast }: { event: Entity; isLast: boolean }) {
 
       {/* Card */}
       <div className="flex-1 ml-2 mb-1">
-        <div className="rounded-lg bg-surface-overlay p-3">
+        <div {...props} className={`rounded-lg p-3 transition-colors scroll-my-20
+          ${isSelected ? "bg-bg-selected" : "bg-surface-overlay hover:bg-surface-overlay-hover"}`}>
           <div className="flex items-start justify-between gap-2">
             <div className="flex items-center gap-1.5">
               <CatIcon size={14} style={{ color }} />

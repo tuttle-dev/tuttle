@@ -8,6 +8,8 @@ import { rpc } from "../../api/rpc";
 import { localDateIso, parseLocalDate } from "../../api/entity";
 import { Toolbar, ToolbarButtonSecondary } from "../shared/ToolbarButtons";
 import { LoadError, LoadingState } from "../shared/LoadStates";
+import { SelectableList, SelectionBar, useRow } from "../shared/SelectableList";
+import { useListSelection } from "../../hooks/useListSelection";
 import { useStatusBar } from "../shared/status-bar-context";
 import { useNavigation } from "../shared/NavigationContext";
 import { Dialog, DialogHeader, DialogBody } from "../shared/Dialog";
@@ -19,6 +21,7 @@ import { formatElapsed, formatHours, parseDuration } from "./format";
 // ---------------------------------------------------------------------------
 
 type TimeEvent = {
+  key: string;
   begin: string;
   end: string | null;
   duration_hours: number;
@@ -312,9 +315,12 @@ export function TimeTrackingView() {
 
   const allTags = useMemo(() => panelProjects.map((p) => p.tag), [panelProjects]);
 
-  const dayEvents = useMemo(() => {
-    if (!selectedDay || !calData) return [];
-    return calData.events.filter((ev) => ev.date === selectedDay);
+  // The selected day's entries, or the whole month's while no day is selected.
+  const listedEvents = useMemo(() => {
+    if (!calData) return [];
+    return calData.events
+      .filter((ev) => !selectedDay || ev.date === selectedDay)
+      .sort((a, b) => a.begin.localeCompare(b.begin));
   }, [selectedDay, calData]);
 
   const showPanel = panelProjects.length > 0 || (!!calData && calData.summary.total_events > 0);
@@ -394,11 +400,12 @@ export function TimeTrackingView() {
             />
           </div>
 
-          {selectedDay && (
-            <DayDetail
-              key={selectedDay}
+          {(selectedDay || listedEvents.length > 0) && (
+            <EntryList
+              key={selectedDay ?? `${year}-${month}`}
               day={selectedDay}
-              events={dayEvents}
+              heading={selectedDay ? formatLongDate(selectedDay) : `${MONTH_NAMES[month - 1]} ${year}`}
+              events={listedEvents}
               allTags={allTags}
               projectTags={projectTags}
               defaultTag={defaultTag}
@@ -994,10 +1001,11 @@ function EntryForm({
 // Day Detail
 // ---------------------------------------------------------------------------
 
-function DayDetail({
-  day, events, allTags, projectTags, defaultTag, onClose, onDataChanged,
+/** The entries of a day, or of the whole month if `day` is null. */
+function EntryList({
+  day, heading, events, allTags, projectTags, defaultTag, onClose, onDataChanged,
 }: {
-  day: string; events: TimeEvent[]; allTags: string[];
+  day: string | null; heading: string; events: TimeEvent[]; allTags: string[];
   projectTags: ProjectTag[]; defaultTag: string;
   onClose: () => void; onDataChanged: () => void;
 }) {
@@ -1006,13 +1014,9 @@ function DayDetail({
   const [editing, setEditing] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
 
-  const dateLabel = (() => {
-    try {
-      return new Date(day + "T00:00:00").toLocaleDateString("en-US", {
-        weekday: "long", month: "long", day: "numeric", year: "numeric",
-      });
-    } catch { return day; }
-  })();
+  const selection = useListSelection({
+    kind: "time_entries", rows: events, keyOf: (ev) => ev.key, enabled: !adding && editing === null,
+  });
 
   const timedEvents = events.filter((e) => !e.all_day);
   const allDayEvents = events.filter((e) => e.all_day);
@@ -1039,7 +1043,7 @@ function DayDetail({
       ? { duration_minutes: parseDuration(v.duration) }
       : { start_time: v.start, end_time: v.end };
     const res = await rpc("timetracking.update_manual_entry", {
-      entry_id: ev.entry_id, tag: v.tag, title: v.title || null, date: day, ...when,
+      entry_id: ev.entry_id, tag: v.tag, title: v.title || null, date: ev.date, ...when,
     });
     if (res.ok) {
       setEditing(null);
@@ -1059,26 +1063,28 @@ function DayDetail({
     }
   }
 
-  return (
+  return (<>
     <div className="mx-5 mb-4 rounded-xl border border-border-subtle bg-bg-card shadow-sm">
       <div className="flex items-center justify-between px-3 py-2 border-b border-border-subtle">
         <div className="flex items-center gap-2">
           <Calendar size={14} className="text-secondary" />
-          <span className="text-sm font-bold text-primary">{dateLabel}</span>
+          <span className="text-sm font-bold text-primary">{heading}</span>
           <span className="text-xs text-secondary font-medium tabular-nums">{totalLabel} total</span>
         </div>
-        <button onClick={onClose} className="p-1 rounded text-muted hover:text-primary hover:bg-bg-hover transition-colors" title="Close">
-          <X size={14} />
-        </button>
+        {day && (
+          <button onClick={onClose} className="p-1 rounded text-muted hover:text-primary hover:bg-bg-hover transition-colors" title="Close">
+            <X size={14} />
+          </button>
+        )}
       </div>
 
       {events.length === 0 ? (
         <div className="px-3 py-4 text-sm text-muted text-center">Nothing tracked on this day.</div>
       ) : (
-        <div className="divide-y divide-border-subtle">
+        <SelectableList selection={selection} className="divide-y divide-border-subtle">
           {events.map((ev) => {
             const isManual = ev.entry_id != null;
-            const key = isManual ? `m${ev.entry_id}` : `c${ev.begin}`;
+            const key = ev.key;
             if (editing === key) {
               return (
                 <div key={key} className="px-3 py-2.5 bg-bg-hover/40">
@@ -1097,7 +1103,7 @@ function DayDetail({
               );
             }
             return (
-              <div key={key} data-tag={ev.tag ?? undefined} className={`px-3 py-2 flex items-start gap-2.5 group ${ev.is_future ? "opacity-70" : ""}`}>
+              <EntryRow key={key} event={ev}>
                 <div className="w-2.5 h-2.5 rounded-full mt-1 shrink-0"
                   style={dotStyle(tagColor(ev.tag, allTags), !isManual, ev.is_future)} />
                 <div className="flex-1 min-w-0">
@@ -1115,6 +1121,7 @@ function DayDetail({
                     {!isManual && <span className="text-[10px] text-muted shrink-0">imported</span>}
                   </div>
                   <div className="flex items-center gap-3 mt-0.5 text-xs text-secondary">
+                    {!day && <span>{formatWeekday(ev.date)}</span>}
                     {ev.all_day
                       ? <span>all day</span>
                       : <>{!ev.duration_only && <span>{formatTime(ev.begin)} – {ev.end ? formatTime(ev.end) : "?"}</span>}
@@ -1127,30 +1134,30 @@ function DayDetail({
                   {deleting === key && (
                     <div className="mt-1.5 flex items-center gap-2 text-xs">
                       <span className="text-status-danger">Delete this entry?</span>
-                      <button onClick={() => deleteEntry(ev)} className="font-medium text-status-danger hover:underline">Delete</button>
-                      <button onClick={() => setDeleting(null)} className="text-muted hover:text-secondary">Cancel</button>
+                      <button onClick={(e) => { e.stopPropagation(); deleteEntry(ev); }} className="font-medium text-status-danger hover:underline">Delete</button>
+                      <button onClick={(e) => { e.stopPropagation(); setDeleting(null); }} className="text-muted hover:text-secondary">Cancel</button>
                     </div>
                   )}
                 </div>
                 {isManual && deleting !== key && (
                   <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
-                    <button onClick={() => { setEditing(key); setAdding(false); }}
+                    <button onClick={(e) => { e.stopPropagation(); setEditing(key); setAdding(false); }}
                       className="p-1 rounded text-muted hover:text-primary hover:bg-bg-hover transition-colors" title="Edit">
                       <Pencil size={12} />
                     </button>
-                    <button onClick={() => setDeleting(key)}
+                    <button onClick={(e) => { e.stopPropagation(); setDeleting(key); }}
                       className="p-1 rounded text-muted hover:text-status-danger hover:bg-bg-hover transition-colors" title="Delete">
                       <Trash2 size={12} />
                     </button>
                   </div>
                 )}
-              </div>
+              </EntryRow>
             );
           })}
-        </div>
+        </SelectableList>
       )}
 
-      <div className="px-3 py-2 border-t border-border-subtle">
+      {day && <div className="px-3 py-2 border-t border-border-subtle">
         {adding ? (
           <EntryForm
             initial={{ tag: defaultTag, title: "", start: "09:00", end: "17:00", duration: "" }}
@@ -1167,7 +1174,19 @@ function DayDetail({
             Add entry
           </button>
         )}
-      </div>
+      </div>}
+    </div>
+    {/* Outside the card, so that it shows while the calendar still fills the page. */}
+    <SelectionBar selection={selection} />
+  </>);
+}
+
+function EntryRow({ event, children }: { event: TimeEvent; children: React.ReactNode }) {
+  const { isSelected, props } = useRow(event.key);
+  return (
+    <div {...props} data-tag={event.tag ?? undefined}
+      className={`px-3 py-2 flex items-start gap-2.5 group transition-colors ${isSelected ? "bg-bg-selected" : ""} ${event.is_future ? "opacity-70" : ""}`}>
+      {children}
     </div>
   );
 }
@@ -1175,6 +1194,16 @@ function DayDetail({
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
+
+/** "Friday, October 2, 2026" */
+function formatLongDate(day: string): string {
+  return parseLocalDate(day).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
+}
+
+/** "Fri, Oct 2" */
+function formatWeekday(day: string): string {
+  return parseLocalDate(day).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+}
 
 function formatShortDateTime(iso: string, allDay: boolean): string {
   try {

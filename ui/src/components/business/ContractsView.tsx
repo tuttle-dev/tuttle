@@ -6,6 +6,7 @@ import { rpc } from "../../api/rpc";
 import { str, num, bool, entity as subEntity, list as entityList, displayName, formatDate, formatMoney } from "../../api/entity";
 import { TAX_CATEGORY_LABELS, taxCategory, taxTreatment, type TaxCategory } from "../../api/tax";
 import { Toolbar, ToolbarButtonPrimary, ToolbarButtonSecondary, ToolbarFilterGroup, ListDetailLayout, LIST_ROW_PADDING } from "../shared/ToolbarButtons";
+import { ListRow } from "../shared/SelectableList";
 import { StatusBadge } from "../shared/StatusBadge";
 import { useNavigation } from "../shared/NavigationContext";
 import { EmptyStateIntro } from "../shared/EmptyStateIntro";
@@ -18,6 +19,7 @@ import { DocumentImportPanel } from "../shared/DocumentImportPanel";
 import { ParsedCard, AiField } from "../shared/ParsedCard";
 import { useFieldRequirements } from "../../hooks/useFieldRequirements";
 import { useAutoSelect } from "../../hooks/useAutoSelect";
+import { useListSelection } from "../../hooks/useListSelection";
 import { useEditFromNavigation } from "../../hooks/useEditFromNavigation";
 import type { Entity } from "../../api/types";
 
@@ -240,6 +242,9 @@ export function ContractsView() {
     enabled: mode === "view",
     preferred: navFilter.contractId != null ? (c) => c.id === navFilter.contractId : undefined,
   });
+  const selection = useListSelection({
+    kind: "contracts", rows: filtered, keyOf: (c) => c.id, detail: { shown: selected, show: selectContract }, enabled: mode === "view",
+  });
   useEditFromNavigation(navFilter, navFilter.contractId, selected?.id, () => setMode("edit"));
 
   return (
@@ -260,15 +265,11 @@ export function ContractsView() {
       ) : contracts.length === 0 && mode === "view" ? (
         <EmptyStateIntro icon={FileText} description="A contract defines the business terms for working with a client — rate, billing cycle, and duration of the agreement." />
       ) : (
-      <ListDetailLayout
+      <ListDetailLayout selection={selection}
         footer={<>{filtered.length} contract{filtered.length !== 1 ? "s" : ""}</>}
         list={filtered.length === 0
           ? <div className="p-4 text-sm text-center text-tertiary">No matches.</div>
-          : filtered.map((c) => (
-            <ContractRow key={c.id} contract={c}
-              isSelected={selected?.id === c.id && mode !== "create" && mode !== "import"}
-              onSelect={() => selectContract(c)} />
-          ))
+          : filtered.map((c) => <ContractRow key={c.id} contract={c} />)
         }
         detail={mode === "import" ? (
             <DocumentImportPanel title="Import Contracts from Document" noun="contract" count={parsedContracts.length}
@@ -308,9 +309,7 @@ export function ContractsView() {
 
 /* ---------- List row ---------- */
 
-function ContractRow({ contract, isSelected, onSelect }: {
-  contract: Entity; isSelected: boolean; onSelect: () => void;
-}) {
+function ContractRow({ contract }: { contract: Entity }) {
   const title = str(contract, "title");
   const cl = subEntity(contract, "client");
   const clientName = cl ? str(cl, "name") : "";
@@ -324,9 +323,7 @@ function ContractRow({ contract, isSelected, onSelect }: {
     : rate > 0 ? `${formatMoney(rate, currency)}/${unit === "hour" ? "h" : unit}` : "";
 
   return (
-    <button onClick={onSelect}
-      className={`w-full text-left ${LIST_ROW_PADDING} border-b border-border-subtle transition-colors flex items-center gap-3
-        ${isSelected ? "bg-bg-selected" : "hover:bg-bg-hover"}`}>
+    <ListRow rowKey={contract.id} className={`${LIST_ROW_PADDING} flex items-center gap-3`}>
       <div className="min-w-0 flex-1">
         <div className="flex items-center justify-between gap-2">
           <div className="text-sm font-medium truncate">{title}</div>
@@ -338,7 +335,7 @@ function ContractRow({ contract, isSelected, onSelect }: {
           {priceLabel && <span>{priceLabel}</span>}
         </div>
       </div>
-    </button>
+    </ListRow>
   );
 }
 

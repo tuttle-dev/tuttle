@@ -3,6 +3,7 @@ import { ReceiptText, Plus, Percent } from "lucide-react";
 import { rpc } from "../../api/rpc";
 import { str, num, formatAmount, formatDate, dateRange } from "../../api/entity";
 import { Toolbar, ToolbarButtonPrimary, ListDetailLayout, LIST_ROW_PADDING } from "../shared/ToolbarButtons";
+import { ListRow } from "../shared/SelectableList";
 import { EmptyStateIntro } from "../shared/EmptyStateIntro";
 import { DetailHeader, DetailAction, DetailDeleteAction, DetailSubmit, DETAIL_PANE } from "../shared/DetailHeader";
 import { DetailFields, DetailField } from "../shared/DetailFields";
@@ -10,6 +11,7 @@ import { StatusBadge } from "../shared/StatusBadge";
 import { LoadError, LoadingState } from "../shared/LoadStates";
 import { useFieldRequirements } from "../../hooks/useFieldRequirements";
 import { useAutoSelect } from "../../hooks/useAutoSelect";
+import { useListSelection } from "../../hooks/useListSelection";
 import type { Entity } from "../../api/types";
 
 type Mode = "view" | "edit" | "create";
@@ -189,7 +191,11 @@ export function ExpensesView() {
     grouped.get(label)!.push(e);
   }
 
-  useAutoSelect(expenses, Array.from(grouped.values()).flat(), selected, setSelected, { enabled: mode === "view" });
+  const shown = Array.from(grouped.values()).flat();
+  useAutoSelect(expenses, shown, selected, setSelected, { enabled: mode === "view" });
+  const selection = useListSelection({
+    kind: "expenses", rows: shown, keyOf: (e) => e.id, detail: { shown: selected, show: selectExpense }, enabled: mode === "view",
+  });
 
   // Monthly total of the fixed expenses charged today, one per currency. Dynamic ones
   // depend on income the backend knows about, so they are only counted, not summed, here.
@@ -220,7 +226,7 @@ export function ExpensesView() {
           description="Track your recurring business and personal expenses (e.g. health insurance, software) to accurately calculate your effective freelancer take-home salary."
         />
       ) : (
-        <ListDetailLayout
+        <ListDetailLayout selection={selection}
           footer={
             <>
               {filtered.length} recurring expense{filtered.length !== 1 ? "s" : ""}
@@ -243,14 +249,7 @@ export function ExpensesView() {
                   <div className="px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-tertiary bg-bg-sidebar sticky top-0 z-[1]">
                     {category}
                   </div>
-                  {items.map((e) => (
-                    <ExpenseRow
-                      key={e.id}
-                      expense={e}
-                      isSelected={selected?.id === e.id && mode !== "create"}
-                      onSelect={() => selectExpense(e)}
-                    />
-                  ))}
+                  {items.map((e) => <ExpenseRow key={e.id} expense={e} />)}
                 </div>
               ))
             )
@@ -282,9 +281,7 @@ export function ExpensesView() {
 
 /* ---------- List row ---------- */
 
-function ExpenseRow({ expense, isSelected, onSelect }: {
-  expense: Entity; isSelected: boolean; onSelect: () => void;
-}) {
+function ExpenseRow({ expense }: { expense: Entity }) {
   const title = str(expense, "title");
   const amount = num(expense, "amount");
   const currency = str(expense, "currency");
@@ -293,9 +290,7 @@ function ExpenseRow({ expense, isSelected, onSelect }: {
   const cost = dynamic ? fmtRate(num(expense, "rate")) : `${formatAmount(amount, currency, 2)} / ${period}`;
 
   return (
-    <button onClick={onSelect}
-      className={`w-full text-left ${LIST_ROW_PADDING} border-b border-border-subtle transition-colors flex items-center gap-3
-        ${isSelected ? "bg-bg-selected" : "hover:bg-bg-hover"}`}>
+    <ListRow rowKey={expense.id} className={`${LIST_ROW_PADDING} flex items-center gap-3 scroll-mt-7`}>
       <div className="w-9 h-9 rounded-full bg-bg-card flex items-center justify-center text-sm font-semibold text-secondary shrink-0">
         {dynamic ? <Percent size={16} /> : <ReceiptText size={16} />}
       </div>
@@ -308,7 +303,7 @@ function ExpenseRow({ expense, isSelected, onSelect }: {
           {[cost, nextDate(expense)].filter(Boolean).join(" · ")}
         </div>
       </div>
-    </button>
+    </ListRow>
   );
 }
 

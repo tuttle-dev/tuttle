@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, nativeTheme, screen, shell, type BrowserWindowConstructorOptions } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, screen, shell, type BrowserWindowConstructorOptions } from "electron";
 import path from "node:path";
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -113,6 +113,27 @@ app.whenReady().then(async () => {
       return { ok: false, data: null };
     }
   });
+
+  // The system's save dialog. Answers with the chosen path, or null if cancelled.
+  ipcMain.handle("choose-save-path", async (_event, options: { fileName: string; typeName: string; extension: string }) => {
+    if (!mainWindow) return null;
+    const { canceled, filePath } = await dialog.showSaveDialog(mainWindow, {
+      defaultPath: options.fileName,
+      filters: [{ name: options.typeName, extensions: [options.extension] }],
+      properties: ["createDirectory", "showOverwriteConfirmation"],
+    });
+    return canceled || !filePath ? null : filePath;
+  });
+
+  // A native context menu at the cursor. Answers with the chosen item's id, or null if dismissed.
+  ipcMain.handle("show-context-menu", (_event, items: ({ id: string; label: string; accelerator?: string } | null)[]) =>
+    new Promise<string | null>((resolve) => {
+      const menu = Menu.buildFromTemplate(items.map((item) => item === null
+        ? { type: "separator" }
+        : { label: item.label, accelerator: item.accelerator, registerAccelerator: false, click: () => resolve(item.id) }));
+      // The menu may close just before it reports the click, which must win.
+      menu.popup({ window: mainWindow ?? undefined, callback: () => setTimeout(() => resolve(null), 200) });
+    }));
 
   // Ensure DB exists before showing UI
   try {

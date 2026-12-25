@@ -284,7 +284,7 @@ function TourOverlay({ index, records, onIndex, onEnd, finish }: {
   const shown = phase === "show" && cardPos !== null;
 
   return createPortal(
-    <div className="fixed inset-0 z-[70] select-none" onMouseDown={(e) => e.preventDefault()}>
+    <div data-modal className="fixed inset-0 z-[70] select-none" onMouseDown={(e) => e.preventDefault()}>
       <svg className="absolute inset-0 w-full h-full pointer-events-none" aria-hidden="true">
         <defs>
           <mask id={maskId}>
