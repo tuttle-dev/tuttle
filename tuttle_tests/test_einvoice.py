@@ -376,6 +376,44 @@ class TestBuyer:
             assert "<ram:CountryID>AT</ram:CountryID>" in buyer
 
 
+# -- Period of the work: BG-14 and BG-26 --------------------------------------
+
+
+class TestPeriod:
+    """The XML says when the work was done, as the Date column of the PDF does."""
+
+    @staticmethod
+    def _periods(xml: bytes) -> list[tuple[str, str]]:
+        """Start and end of every billing period in document order: the lines, then the invoice."""
+        groups = re.findall(r"<ram:BillingSpecifiedPeriod>.*?</ram:BillingSpecifiedPeriod>", xml.decode("utf-8"), re.S)
+        return [tuple(re.findall(r'format="102">(\d{8})<', group)) for group in groups]
+
+    @pytest.mark.parametrize("profile", ["EN16931", "EXTENDED", "BASIC"])
+    def test_each_line_and_the_invoice_have_their_period(self, profile):
+        """The invoice's period runs from the first line's start to the last line's end."""
+        assert self._periods(serialize_zugferd_xml(_make_invoice(), _make_user(), profile=profile)) == [
+            ("20240101", "20240131"),
+            ("20240201", "20240229"),
+            ("20240101", "20240229"),
+        ]
+
+    def test_a_line_without_dates_has_no_period(self):
+        """A lump sum has no dates; the invoice's period then covers the other lines."""
+        invoice = _make_invoice()
+        invoice.items[1].start_date = invoice.items[1].end_date = None
+        assert self._periods(serialize_zugferd_xml(invoice, _make_user())) == [
+            ("20240101", "20240131"),
+            ("20240101", "20240131"),
+        ]
+
+    def test_no_period_when_no_line_has_dates(self):
+        """Nothing is guessed when the invoice states no dates."""
+        invoice = _make_invoice()
+        for item in invoice.items:
+            item.start_date = item.end_date = None
+        assert self._periods(serialize_zugferd_xml(invoice, _make_user())) == []
+
+
 # -- Tax category "O" (outside the scope of tax) ------------------------------
 
 
