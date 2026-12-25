@@ -17,6 +17,7 @@ import { FormField } from "../shared/FormField";
 import { ParsedCard, AiField } from "../shared/ParsedCard";
 import { useFieldRequirements } from "../../hooks/useFieldRequirements";
 import { useAutoSelect } from "../../hooks/useAutoSelect";
+import { useAcceptParsed } from "../../hooks/useAcceptParsed";
 import { useEditFromNavigation } from "../../hooks/useEditFromNavigation";
 import { useNavigation } from "../shared/NavigationContext";
 import type { Entity } from "../../api/types";
@@ -131,23 +132,18 @@ export function ClientsView() {
     setParsing(false);
   }
 
-  async function acceptClient(parsed: ParsedClient) {
+  function saveParsedClient(parsed: ParsedClient) {
     const client: Record<string, unknown> = { name: parsed.name };
     if (parsed.selectedContactId) {
       client.invoicing_contact = { id: parsed.selectedContactId };
     }
-    const res = await rpc("clients.save", { client });
-    if (res.ok) { setParsedClients((p) => p.filter((c) => c !== parsed)); await load(); }
+    return rpc("clients.save", { client });
   }
 
-  async function acceptAll() {
-    for (const p of parsedClients) {
-      const client: Record<string, unknown> = { name: p.name };
-      if (p.selectedContactId) client.invoicing_contact = { id: p.selectedContactId };
-      await rpc("clients.save", { client });
-    }
-    setParsedClients([]); await load(); setMode("view");
-  }
+  const { accept, acceptAll } = useAcceptParsed({
+    entries: parsedClients, setEntries: setParsedClients, save: saveParsedClient,
+    nameOf: (c) => c.name || "Unnamed", setError: setParseError, reload: load, close: () => setMode("view"),
+  });
 
   function discardClient(parsed: ParsedClient) {
     setParsedClients((p) => p.filter((c) => c !== parsed));
@@ -212,7 +208,7 @@ export function ClientsView() {
             >
               {parsedClients.map((c, i) => (
                 <ParsedClientCard key={i} client={c} contacts={Object.values(contacts)}
-                  onAccept={() => acceptClient(c)}
+                  onAccept={() => accept(c)}
                   onDiscard={() => discardClient(c)}
                   onUpdate={(updated) => updateParsedClient(i, updated)}
                 />
