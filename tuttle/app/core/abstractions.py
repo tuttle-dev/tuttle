@@ -193,20 +193,30 @@ class SQLModelDataSourceMixin:
             session.commit()
 
 
+def _describe_arguments(arguments: Mapping[str, Any]) -> str:
+    """Name the arguments of a call for the log, which users copy into bug reports.
+
+    Only ids keep their value. The others may be business data, a password or
+    a whole file.
+    """
+    return ", ".join(
+        f"{name}={value}" if isinstance(value, int) and name.split("_")[-1] == "id" else name
+        for name, value in arguments.items()
+    )
+
+
 class Intent(ABC):
     """Abstract base class for intent classes."""
 
     def __getattribute__(self, name):
-        """Logs all calls to methods of this class""" ""
+        """Logs all calls to methods of this class, without the values of their arguments."""
         attr = object.__getattribute__(self, name)
         if callable(attr) and not isinstance(attr, type):
 
             @functools.wraps(attr)
             def wrapped(*args, **kwargs):
                 class_name = self.__class__.__name__
-                # Mask password argument if exists
-                kwargs = {k: "******" if k == "password" else v for k, v in kwargs.items()}
-                logger.debug(f"Intent: {class_name}:{name} called with: {kwargs}")
+                logger.debug(f"Intent: {class_name}:{name} called with: {_describe_arguments(kwargs)}")
                 return attr(*args, **kwargs)
 
             return wrapped
