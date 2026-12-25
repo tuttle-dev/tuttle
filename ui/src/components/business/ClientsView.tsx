@@ -21,6 +21,7 @@ import { useAcceptParsed } from "../../hooks/useAcceptParsed";
 import { useEditFromNavigation } from "../../hooks/useEditFromNavigation";
 import { useNavigation } from "../shared/NavigationContext";
 import type { Entity } from "../../api/types";
+import { parsedClientPayload, type AddressFields, type ParsedClient } from "./clientPayload";
 
 type Mode = "view" | "edit" | "create" | "import";
 
@@ -132,16 +133,8 @@ export function ClientsView() {
     setParsing(false);
   }
 
-  function saveParsedClient(parsed: ParsedClient) {
-    const client: Record<string, unknown> = { name: parsed.name };
-    if (parsed.selectedContactId) {
-      client.invoicing_contact = { id: parsed.selectedContactId };
-    }
-    return rpc("clients.save", { client });
-  }
-
   const { accept, acceptAll } = useAcceptParsed({
-    entries: parsedClients, setEntries: setParsedClients, save: saveParsedClient,
+    entries: parsedClients, setEntries: setParsedClients, save: (c) => rpc("clients.save", { client: parsedClientPayload(c) }),
     nameOf: (c) => c.name || "Unnamed", setError: setParseError, reload: load, close: () => setMode("view"),
   });
 
@@ -530,12 +523,6 @@ function ClientForm({ client, contacts, languages, onSave, onCancel, error }: {
 
 /* ---------- AI Import ---------- */
 
-interface ParsedClient {
-  name: string;
-  contact_name_hint: string;
-  selectedContactId?: number;
-}
-
 function ParsedClientCard({ client, contacts, onAccept, onDiscard, onUpdate }: {
   client: ParsedClient;
   contacts: Entity[];
@@ -543,11 +530,16 @@ function ParsedClientCard({ client, contacts, onAccept, onDiscard, onUpdate }: {
   onDiscard: () => void;
   onUpdate: (c: ParsedClient) => void;
 }) {
+  function updateAddress(field: keyof AddressFields, value: string) {
+    onUpdate({ ...client, address: { ...client.address, [field]: value } });
+  }
+
   return (
     <ParsedCard title={client.name || "Unnamed"} onAccept={onAccept} onDiscard={onDiscard}>
       <div className="grid grid-cols-2 gap-2">
         <AiField label="Client Name" value={client.name} onChange={(v) => onUpdate({ ...client, name: v })} />
-        <div>
+        <AiField label="VAT Number" value={client.vat_number} onChange={(v) => onUpdate({ ...client, vat_number: v })} />
+        <div className="col-span-2">
           <label className="block text-xs text-status-purple/70 mb-0.5">
             Invoicing Contact {client.contact_name_hint && <span className="text-status-purple/60">(hint: {client.contact_name_hint})</span>}
           </label>
@@ -557,6 +549,14 @@ function ParsedClientCard({ client, contacts, onAccept, onDiscard, onUpdate }: {
             {contacts.map((c) => <option key={c.id} value={c.id}>{displayName(c)}</option>)}
           </select>
         </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-2">
+        <AiField label="Street" value={client.address.street ?? ""} onChange={(v) => updateAddress("street", v)} />
+        <AiField label="Number" value={client.address.number ?? ""} onChange={(v) => updateAddress("number", v)} />
+        <AiField label="City" value={client.address.city ?? ""} onChange={(v) => updateAddress("city", v)} />
+        <AiField label="Postal Code" value={client.address.postal_code ?? ""} onChange={(v) => updateAddress("postal_code", v)} />
+        <AiField label="Country" value={client.address.country ?? ""} onChange={(v) => updateAddress("country", v)} />
       </div>
     </ParsedCard>
   );
