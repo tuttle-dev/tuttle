@@ -21,6 +21,7 @@ import { FormField } from "../shared/FormField";
 import { ParsedCard, AiField } from "../shared/ParsedCard";
 import { useFieldRequirements } from "../../hooks/useFieldRequirements";
 import { useAutoSelect } from "../../hooks/useAutoSelect";
+import { useAcceptParsed } from "../../hooks/useAcceptParsed";
 import { useEditFromNavigation } from "../../hooks/useEditFromNavigation";
 import type { Entity } from "../../api/types";
 import { formatHours } from "../timetracking/format";
@@ -158,27 +159,19 @@ export function ProjectsView() {
     setParsing(false);
   }
 
-  async function acceptProject(parsed: ParsedProject) {
+  function saveParsedProject(parsed: ParsedProject) {
     const project: Record<string, unknown> = {
       title: parsed.title, tag: parsed.tag, description: parsed.description,
       start_date: parsed.start_date, end_date: parsed.end_date,
     };
     if (parsed.selectedContractId) project.contract_id = parsed.selectedContractId;
-    const res = await rpc("projects.save", { project });
-    if (res.ok) { setParsedProjects((p) => p.filter((c) => c !== parsed)); await load(); }
+    return rpc("projects.save", { project });
   }
 
-  async function acceptAll() {
-    for (const p of parsedProjects) {
-      const project: Record<string, unknown> = {
-        title: p.title, tag: p.tag, description: p.description,
-        start_date: p.start_date, end_date: p.end_date,
-      };
-      if (p.selectedContractId) project.contract_id = p.selectedContractId;
-      await rpc("projects.save", { project });
-    }
-    setParsedProjects([]); await load(); setMode("view");
-  }
+  const { accept, acceptAll } = useAcceptParsed({
+    entries: parsedProjects, setEntries: setParsedProjects, save: saveParsedProject,
+    nameOf: (p) => p.title || "Untitled", setError: setParseError, reload: load, close: () => setMode("view"),
+  });
 
   function discardProject(parsed: ParsedProject) {
     setParsedProjects((p) => p.filter((c) => c !== parsed));
@@ -271,7 +264,7 @@ export function ProjectsView() {
               >
                 {parsedProjects.map((p, i) => (
                   <ParsedProjectCard key={i} project={p} contracts={Object.values(contractsMap)}
-                    onAccept={() => acceptProject(p)}
+                    onAccept={() => accept(p)}
                     onDiscard={() => discardProject(p)}
                     onUpdate={(updated) => updateParsedProject(i, updated)} />
                 ))}
