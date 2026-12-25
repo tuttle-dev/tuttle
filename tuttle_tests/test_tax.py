@@ -223,15 +223,21 @@ class TestGermanIncomeTax:
             (2026, 12348, 0),
             (2026, 50000, 10548),
             (2026, 300000, 115529),
-            (2027, 12564, 0),
-            (2027, 40000, 7156),
-            (2027, 300000, 116658),
+            (2027, 12348, 0),
+            (2027, 40000, 7209),
+            (2027, 300000, 115529),
         ],
     )
     def test_official_tariff(self, year, income, tax):
-        """§32a EStG, single filer, rounded down to full euros. 2027: the Einkommensteuerreformgesetz 2027 bill."""
+        """§32a EStG, single filer, rounded down to full euros. 2027 uses the 2026 tariff until the reform law passes."""
         german = get_tax_system("Germany", date=datetime.date(year, 6, 1))
         assert german.income_tax(Decimal(income)) == tax
+
+    @pytest.mark.parametrize("income", [30000, 60000, 100000, 300000])
+    def test_2027_uses_the_2026_tariff_until_the_reform_is_law(self, income):
+        tax_2026 = get_tax_system("Germany", date=datetime.date(2026, 6, 1)).income_tax(Decimal(income))
+        tax_2027 = get_tax_system("Germany", date=datetime.date(2027, 6, 1)).income_tax(Decimal(income))
+        assert tax_2027 == tax_2026
 
     @pytest.mark.parametrize("year", available_years("Germany"))
     def test_no_jump_between_zones(self, year):
