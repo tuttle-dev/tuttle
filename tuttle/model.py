@@ -316,7 +316,6 @@ class Client(RpcMixin, SQLModel, table=True):
     """
 
     __rpc_relationships__ = ("invoicing_contact", "address")
-    __rpc_computed__ = ("invoice_recipient_name",)
 
     id: Optional[int] = Field(default=None, primary_key=True)
     name: str = Field(
@@ -372,14 +371,6 @@ class Client(RpcMixin, SQLModel, table=True):
             name = self.invoicing_contact.name or "the invoicing contact"
             return f"Add an email address to {name}, the invoicing contact of {self.name}."
         return f"Choose an invoicing contact for {self.name}."
-
-    @property
-    def invoice_recipient_name(self) -> str:
-        """Name to use on invoices: contact name if available, else client name."""
-        contact = self.invoice_recipient_contact
-        if contact and contact.name:
-            return contact.name
-        return self.name
 
     @property
     def invoice_recipient_address(self) -> Optional["Address"]:
