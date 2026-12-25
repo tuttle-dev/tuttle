@@ -3,16 +3,15 @@ import { FileUp } from "lucide-react";
 
 const DOCUMENT_EXTENSIONS = [".pdf", ".txt", ".md", ".text"];
 
-/** Click-or-drop target for a file to import: a document to be parsed with AI, or one of `extraExtensions`. */
-export function DocumentDropzone({ hint, extraExtensions = [], onFileSelected }: {
+/** Click-or-drop target for a file to import, by default a document to be parsed with AI. */
+export function DocumentDropzone({ title = "Drop a document here", hint, extensions = DOCUMENT_EXTENSIONS, onFileSelected }: {
+  title?: string;
   hint: string;
-  /** Further file types the view reads itself, e.g. [".vcf"]. */
-  extraExtensions?: string[];
+  extensions?: string[];
   onFileSelected: (file: File) => void;
 }) {
   const [dragOver, setDragOver] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const extensions = [...extraExtensions, ...DOCUMENT_EXTENSIONS];
 
   function handleDrop(e: React.DragEvent) {
     e.preventDefault(); setDragOver(false);
@@ -33,11 +32,11 @@ export function DocumentDropzone({ hint, extraExtensions = [], onFileSelected }:
       onDrop={handleDrop}
       onClick={() => fileInputRef.current?.click()}
       className={`flex flex-col items-center justify-center gap-3 p-10 rounded-xl border-2 border-dashed cursor-pointer transition-colors
-        ${dragOver ? "border-status-purple bg-status-purple/5" : "border-border-subtle hover:border-status-purple/50 hover:bg-status-purple/5"}`}
+        ${dragOver ? "border-import bg-import/5" : "border-border-subtle hover:border-import/50 hover:bg-import/5"}`}
     >
-      <FileUp size={32} strokeWidth={1.4} className="text-status-purple" />
+      <FileUp size={32} strokeWidth={1.4} className="text-import" />
       <div className="text-center">
-        <p className="text-sm font-medium">Drop a document here</p>
+        <p className="text-sm font-medium">{title}</p>
         <p className="text-xs text-tertiary mt-1">{hint}</p>
       </div>
       <input ref={fileInputRef} type="file" className="hidden" accept={extensions.join(",")} onChange={handleChoice} />

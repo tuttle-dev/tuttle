@@ -13,6 +13,7 @@ import { EmailAddress } from "../shared/EmailAddress";
 import { DetailFields, DetailField } from "../shared/DetailFields";
 import { LoadError, LoadingState } from "../shared/LoadStates";
 import { Section } from "../shared/Section";
+import { DocumentDropzone } from "../shared/DocumentDropzone";
 import { DocumentImportPanel } from "../shared/DocumentImportPanel";
 import { FormField } from "../shared/FormField";
 import { ParsedCard, AiField } from "../shared/ParsedCard";
@@ -34,7 +35,7 @@ export function ContactsView() {
   const [search, setSearch] = useState("");
   const [mode, setMode] = useState<Mode>("view");
   const [parsedContacts, setParsedContacts] = useState<ParsedContact[]>([]);
-  const [fromVCard, setFromVCard] = useState(false);
+  const [readByAI, setReadByAI] = useState(false);
   const [parsing, setParsing] = useState(false);
   const [parseError, setParseError] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -131,10 +132,9 @@ export function ContactsView() {
     }
   }
 
-  async function handleFileImport(file: File) {
-    const isVCard = file.name.toLowerCase().endsWith(".vcf");
-    setFromVCard(isVCard);
-    setParsing(!isVCard);
+  async function handleFileImport(file: File, withAI: boolean) {
+    setReadByAI(withAI);
+    setParsing(withAI);
     setParseError(null);
     setParsedContacts([]);
     try {
@@ -142,13 +142,13 @@ export function ContactsView() {
       const base64 = btoa(
         new Uint8Array(buffer).reduce((data, byte) => data + String.fromCharCode(byte), "")
       );
-      const res = isVCard
-        ? await rpc<ParsedContact[]>("contacts.parse_vcard", { content: base64, name: file.name })
-        : await rpc<ParsedContact[]>("llm.parse_document", {
+      const res = withAI
+        ? await rpc<ParsedContact[]>("llm.parse_document", {
             file_base64: base64,
             file_name: file.name,
             entity_type: "contact",
-          });
+          })
+        : await rpc<ParsedContact[]>("contacts.parse_vcard", { content: base64, name: file.name });
       if (res.ok && res.data) {
         setParsedContacts(res.data);
         setParseError(res.data.length === 0 ? "No contacts found in the document." : res.warning);
@@ -219,16 +219,20 @@ export function ContactsView() {
         }
         detail={mode === "import" ? (
             <DocumentImportPanel title="Import Contacts" icon={<FileUp size={18} />} noun="contact"
-              hint="vCard (.vcf), or a PDF, TXT, or Markdown document read by AI" extraExtensions={[".vcf"]}
+              fileDropzone={
+                <DocumentDropzone title="Drop a vCard here" hint=".vcf from any address book" extensions={[".vcf"]}
+                  onFileSelected={(file) => handleFileImport(file, false)} />
+              }
+              readByAI={readByAI}
               count={parsedContacts.length}
               parsing={parsing}
               parseError={parseError}
-              onFileSelected={handleFileImport}
+              onFileSelected={(file) => handleFileImport(file, true)}
               onAcceptAll={acceptAll}
               onClose={() => setMode("view")}
             >
               {parsedContacts.map((c, i) => (
-                <ParsedContactCard key={i} contact={c} fromVCard={fromVCard}
+                <ParsedContactCard key={i} contact={c} readByAI={readByAI}
                   onAccept={() => accept(c)}
                   onDiscard={() => discardContact(c)}
                   onUpdate={(updated) => updateParsedContact(i, updated)}
@@ -613,9 +617,9 @@ function parsedName(c: ParsedContact): string {
   return [c.first_name, c.last_name].filter(Boolean).join(" ") || c.company || "(unnamed)";
 }
 
-function ParsedContactCard({ contact, fromVCard, onAccept, onDiscard, onUpdate }: {
+function ParsedContactCard({ contact, readByAI, onAccept, onDiscard, onUpdate }: {
   contact: ParsedContact;
-  fromVCard: boolean;
+  readByAI: boolean;
   onAccept: () => void;
   onDiscard: () => void;
   onUpdate: (c: ParsedContact) => void;
@@ -631,7 +635,7 @@ function ParsedContactCard({ contact, fromVCard, onAccept, onDiscard, onUpdate }
   const valid = hasNameOrCompany(contact);
 
   return (
-    <ParsedCard title={parsedName(contact)} icon={fromVCard ? <User size={14} /> : undefined}
+    <ParsedCard title={parsedName(contact)} icon={readByAI ? undefined : <User size={14} />}
       onAccept={onAccept} onDiscard={onDiscard} canAccept={valid}
       acceptTitle={valid ? "Accept and save" : "Missing: Name or Company"} discardTitle="Discard">
       {!valid && (
