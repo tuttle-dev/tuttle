@@ -1471,12 +1471,17 @@ class Invoice(RpcMixin, SQLModel, table=True):
 
     @property
     def deposit_deductions(self) -> list:
-        """The deposits a final invoice, or a reminder for one, deducts, as dicts for rendering."""
+        """The deposits a final invoice, or a reminder for one, deducts, as dicts for rendering.
+
+        A cancelled deposit keeps its link to the final invoice, but the client does not owe it.
+        """
         settlement = self.settlement
         if settlement is None:
             return []
         deductions = []
         for dep in settlement.deposits:
+            if dep.cancelled:
+                continue
             deductions.append(
                 {
                     "invoice_number": dep.number,
