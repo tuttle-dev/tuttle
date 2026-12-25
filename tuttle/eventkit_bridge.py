@@ -264,6 +264,7 @@ def _run_helper(*args: str) -> dict:
         result = subprocess.run(
             [
                 "open",
+                "--new",  # else a helper that is still quitting would get the request, and drop it
                 "--wait-apps",
                 str(app_path),
                 "--args",
@@ -275,15 +276,13 @@ def _run_helper(*args: str) -> dict:
             text=True,
             timeout=30,
         )
-        if result.returncode != 0:
+        # Not the exit code: open also fails when the helper is done before it starts to wait.
+        answer = Path(out_path).read_text()
+        if not answer:
             logger.error(f"Helper launch failed: {result.stderr}")
-            return {"error": result.stderr}
+            return {"error": result.stderr or "helper produced no output"}
 
-        out_file = Path(out_path)
-        if not out_file.exists() or out_file.stat().st_size == 0:
-            return {"error": "helper produced no output"}
-
-        return json.loads(out_file.read_text())
+        return json.loads(answer)
     except json.JSONDecodeError:
         logger.error("Helper returned invalid JSON")
         return {"error": "invalid helper output"}
