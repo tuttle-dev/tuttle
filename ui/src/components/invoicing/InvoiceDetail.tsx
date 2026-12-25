@@ -24,6 +24,7 @@ export function InvoiceDetail({ invoice, allInvoices, onToggleSent, onTogglePaid
   const isCancelled = bool(invoice, "cancelled");
   const isSent = bool(invoice, "sent");
   const isPaid = bool(invoice, "paid");
+  const isIssued = isSent || isPaid;
   const pdfPath = str(invoice, "pdf_path");
   const tsPath = str(invoice, "timesheet_pdf_path");
   const hasTimesheet = bool(invoice, "has_timesheet");
@@ -205,6 +206,24 @@ export function InvoiceDetail({ invoice, allInvoices, onToggleSent, onTogglePaid
                 title="Delete invoice">
                 <Trash2 size={14} />
               </button>
+            ) : isIssued ? (
+              <div className="flex items-center gap-1.5 ml-1">
+                <span className="text-xs text-status-danger">
+                  {isCancelled
+                    ? "The client already has this invoice, so it cannot be deleted."
+                    : "The client already has this invoice. Cancel it instead?"}
+                </span>
+                {!isCancelled && (
+                  <button onClick={() => { setDeleteConfirm(false); onToggleCancelled(); }}
+                    className="px-2 py-1 rounded-md text-xs font-medium bg-status-warning text-on-fill hover:bg-status-warning/90 transition-colors">
+                    Cancel invoice
+                  </button>
+                )}
+                <button onClick={() => setDeleteConfirm(false)}
+                  className="px-2 py-1 rounded-md text-xs font-medium text-secondary hover:text-primary border border-border-subtle transition-colors">
+                  Keep
+                </button>
+              </div>
             ) : (
               <div className="flex items-center gap-1.5 ml-1">
                 <span className="text-xs text-status-danger">Delete permanently?</span>
