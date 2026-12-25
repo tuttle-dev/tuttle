@@ -262,7 +262,7 @@ class TestBuildZugferdDocument:
 
     @pytest.mark.parametrize(
         "profile",
-        ["EN16931", "EXTENDED", "BASIC", "MINIMUM"],
+        ["EN16931", "EXTENDED", "BASIC", "MINIMUM", "XRECHNUNG"],
     )
     def test_schema_validation_all_profiles(self, profile):
         """All profiles with bundled schemas must produce valid XML."""
@@ -270,14 +270,6 @@ class TestBuildZugferdDocument:
         invoice = _make_invoice()
         xml_bytes = serialize_zugferd_xml(invoice, user, profile=profile, validate=True)
         assert len(xml_bytes) > 0
-
-    def test_xrechnung_profile_serializes(self):
-        """XRECHNUNG has no bundled schema; verify it serializes without error."""
-        user = _make_user()
-        invoice = _make_invoice()
-        xml_bytes = serialize_zugferd_xml(invoice, user, profile="XRECHNUNG", validate=False)
-        assert len(xml_bytes) > 0
-        assert b"XRechnung" in xml_bytes
 
     def test_basic_profile_excludes_bic(self):
         """BASIC profile must not include BIC (issue #283 follow-up)."""
