@@ -35,7 +35,6 @@ from sqlmodel import Field, Relationship, SQLModel
 
 from .app.core.formatting import fmt_currency, fmt_quantity
 from .data_dir import get_data_dir
-from .fx import convert, primary_currency, rate
 from .i18n import SUPPORTED
 from .time import ChargeBasis, ContractType, Cycle, TimeUnit
 
@@ -1127,8 +1126,6 @@ class Invoice(RpcMixin, SQLModel, table=True):
         "vat_total_formatted",
         "total_formatted",
         "currency",
-        "fx_rate_formatted",
-        "total_primary_formatted",
         "pdf_path",
         "is_reminder",
         "is_deposit",
@@ -1553,32 +1550,6 @@ class Invoice(RpcMixin, SQLModel, table=True):
     @property
     def currency(self) -> str:
         return self.contract.currency if self.contract else "EUR"
-
-    @property
-    def fx_rate_formatted(self) -> Optional[str]:
-        """The rate applied when converting this invoice, e.g. "1 USD = 0.9174 EUR".
-
-        None when the invoice is already in the primary currency (the usual
-        case), so the UI shows nothing.
-        """
-        primary = primary_currency()
-        if self.currency == primary:
-            return None
-        r = rate(self.currency, primary, self.date)
-        if r is None:
-            return None
-        return f"1 {self.currency} = {r:.4f} {primary} (ECB monthly average, {self.date:%b %Y})"
-
-    @property
-    def total_primary_formatted(self) -> Optional[str]:
-        """This invoice's total in the primary currency, prefixed "≈" (approximate)."""
-        primary = primary_currency()
-        if self.currency == primary:
-            return None
-        converted = convert(self.total, self.currency, primary, self.date)
-        if converted is None:
-            return None
-        return f"≈ {fmt_currency(converted, primary)}"
 
     @property
     def pdf_path(self) -> Optional[str]:
