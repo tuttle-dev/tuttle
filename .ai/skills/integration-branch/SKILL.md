@@ -48,6 +48,7 @@ If `alembic heads` prints more than one:
 uv sync --python 3.14
 TUTTLE_DB_URL=sqlite:///<dir>/tmp.db uv run --no-sync alembic heads
 TUTTLE_DB_URL=sqlite:///<dir>/tmp.db uv run --no-sync alembic merge heads -m "join open pull requests"
+uv run --no-sync pre-commit run --files tuttle/migrations/versions/*_join_open_pull_requests.py
 git add tuttle/migrations/versions && git commit -m "Join the migrations of the open pull requests"
 ```
 
