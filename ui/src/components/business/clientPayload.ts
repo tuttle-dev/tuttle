@@ -42,6 +42,7 @@ export interface ClientFormData {
   postalCode: string;
   country: string;
   vatNumber: string;
+  buyerReference: string;
   language: string;
 }
 
@@ -56,6 +57,7 @@ export function clientFormPayload(data: ClientFormData, id?: number): Record<str
     ...(id === undefined ? {} : { id }),
     name: data.name,
     vat_number: data.vatNumber || null,
+    buyer_reference: data.buyerReference.trim() || null,
     language: data.language || null,
     invoicing_contact: data.contactId ? { id: data.contactId } : null,
     address: addressOrNull({ street, number, city, postal_code: postalCode, country }),

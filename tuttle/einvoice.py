@@ -18,7 +18,7 @@ from loguru import logger
 
 from .fx import convert, default_currency
 from .i18n import _, ngettext
-from .model import CENT, Invoice, TaxCategory, User, normalize_tax_category, round_money
+from .model import CENT, Client, Invoice, TaxCategory, User, normalize_tax_category, round_money
 from .tax import get_tax_system
 
 # -- Helpers ------------------------------------------------------------------
@@ -192,7 +192,8 @@ ZUGFERD_SCHEMAS = {
     "EXTENDED": "FACTUR-X_EXTENDED",
     "BASIC": "FACTUR-X_BASIC",
     "MINIMUM": "FACTUR-X_MINIMUM",
-    "XRECHNUNG": "urn:cen.eu:en16931:2017#compliant#urn:xeink:spec:XRechnung:3.0",
+    # XRechnung only adds rules to EN 16931, so it has no schema of its own.
+    "XRECHNUNG": "FACTUR-X_EN16931",
 }
 
 GUIDELINE_IDS = {
@@ -200,8 +201,11 @@ GUIDELINE_IDS = {
     "EXTENDED": "urn:cen.eu:en16931:2017#conformant#urn:factur-x.eu:1p0:extended",
     "BASIC": "urn:cen.eu:en16931:2017#compliant#urn:factur-x.eu:1p0:basic",
     "MINIMUM": "urn:factur-x.eu:1p0:minimum",
-    "XRECHNUNG": "urn:cen.eu:en16931:2017#compliant#urn:xeink:spec:XRechnung:3.0",
+    "XRECHNUNG": "urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0",
 }
+
+#: BT-23, which XRechnung requires: the Peppol process for an invoice that is sent to be paid.
+BUSINESS_PROCESS = "urn:fdc:peppol.eu:2017:poacc:billing:01:1.0"
 
 
 # -- Supported document types --------------------------------------------------
@@ -210,7 +214,8 @@ GUIDELINE_IDS = {
 def unsupported_reason(invoice: Invoice) -> Optional[str]:
     """Why *invoice* cannot be expressed as ZUGFeRD XML, or None if it can.
 
-    Deposit invoices use type code 386 (prepayment); final invoices use 380
+    Deposit invoices use type code 386 (prepayment), or 380 in an XRechnung,
+    which has no code for them; final invoices use 380
     with BT-113 (prepaid amount) to deduct what the deposits already billed.
     Payment reminders are not invoices in the EN 16931 sense and are excluded.
     """
@@ -219,19 +224,75 @@ def unsupported_reason(invoice: Invoice) -> Optional[str]:
     return None
 
 
-def missing_details(invoice: Invoice, user: User) -> Optional[str]:
-    """What to correct before *invoice* can carry e-invoice XML, or None.
+def _address_owner(client: Client) -> str:
+    """Whose address an invoice to *client* goes to: the invoicing contact's name, or the client's."""
+    contact = client.invoice_recipient_contact
+    return contact.name if contact and contact.address and contact.name else client.name
+
+
+def _has_country_prefix(vat_number: str) -> bool:
+    """BR-CO-09: whether a VAT number starts with the code of its country ("EL" for Greece, "XI" for Northern Ireland)."""
+    prefix = vat_number[:2]
+    return prefix in ("EL", "XI") or (prefix.isupper() and pycountry.countries.get(alpha_2=prefix) is not None)
+
+
+def _missing_for_xrechnung(invoice: Invoice, user: User) -> list[str]:
+    """What to add before *invoice* is a valid XRechnung.
+
+    XRechnung makes mandatory what EN 16931 leaves open, and authorities reject
+    an invoice without it.
+    """
+    contract = invoice.contract
+    client = contract.client
+    contact = client.invoice_recipient_contact
+    address = client.invoice_recipient_address
+    payee = contract.bank_account or user.bank_account
+    tax_id = user.tax_number if invoice.is_outside_scope else user.VAT_number or user.tax_number
+    required = (
+        # BT-10
+        (client.buyer_reference, f"Add the buyer reference (Leitweg-ID) of {client.name}."),
+        # BT-49, the buyer's electronic address
+        (contact and contact.email, client.missing_invoice_email()),
+        # BR-DE-8, BR-DE-9
+        (address and address.city and address.postal_code, f"Add the postal code and city of {_address_owner(client)}."),
+        # BR-DE-6, BR-DE-7
+        (user.phone_number, "Add your phone number."),
+        (user.email, "Add your email address."),
+        # BR-DE-3, BR-DE-4
+        (user.address and user.address.city and user.address.postal_code, "Add your postal code and city."),
+        # BR-DE-16, BR-CO-26
+        (tax_id, "Add your tax number." if invoice.is_outside_scope else "Add your VAT number or tax number."),
+        # BR-DE-1
+        (payee and payee.IBAN, "Add your bank account."),
+        # BR-CO-25
+        (contract.term_of_payment is not None, f"Add a term of payment to the contract {contract.title}."),
+    )
+    corrections = [
+        correction for present, correction in required if not (present.strip() if isinstance(present, str) else present)
+    ]
+    if not invoice.is_outside_scope:  # BR-O-02 keeps the VAT numbers out otherwise
+        for vat_number, whose in (
+            (user.VAT_number, "your VAT number"),
+            (client.vat_number, f"the VAT number of {client.name}"),
+        ):
+            if vat_number and not _has_country_prefix(vat_number):
+                corrections.append(f"Correct {whose}: '{vat_number}' does not start with a country code such as DE.")
+    return corrections
+
+
+def missing_details(invoice: Invoice, user: User, profile: str = "EN16931") -> Optional[str]:
+    """What to correct before *invoice* can carry e-invoice XML of *profile*, or None.
 
     The XML states each party's country as an ISO code (BT-40, BT-55) and the
     currency VAT is accounted in, which is the operating country's (BT-6).
-    Tuttle guesses none of them.
+    Tuttle guesses none of them. An XRechnung needs more, see
+    `_missing_for_xrechnung`.
     """
-    corrections = []
+    corrections = _missing_for_xrechnung(invoice, user) if profile == "XRECHNUNG" else []
     if not user.operating_country:
         corrections.append("Add your operating country.")
     client = invoice.contract.client
-    contact = client.invoice_recipient_contact
-    name = contact.name if contact and contact.address and contact.name else client.name
+    name = _address_owner(client)
     owner = f"{name}'" if name.endswith("s") else f"{name}'s"
     for address, whose in ((user.address, "your"), (client.invoice_recipient_address, owner)):
         if not address:
@@ -271,10 +332,14 @@ def build_zugferd_document(
     doc = Document()
     guideline_id = GUIDELINE_IDS.get(profile, GUIDELINE_IDS["EN16931"])
     doc.context.guideline_parameter.id = guideline_id
+    is_xrechnung = profile == "XRECHNUNG"
+    if is_xrechnung:
+        doc.context.business_parameter.id = BUSINESS_PROCESS
 
     # -- Header ---------------------------------------------------------------
     doc.header.id = invoice.number or str(invoice.id)
-    doc.header.type_code = "386" if invoice.is_deposit else "380"
+    # BR-DE-17: XRechnung has no code for a prepayment invoice.
+    doc.header.type_code = "386" if invoice.is_deposit and not is_xrechnung else "380"
     doc.header.issue_date_time = invoice.date
 
     is_minimum = profile == "MINIMUM"
@@ -283,8 +348,17 @@ def build_zugferd_document(
     # BR-O-11/12: category O never coexists with another category on one invoice.
     outside_scope = invoice.is_outside_scope
 
+    if client.buyer_reference:
+        doc.trade.agreement.buyer_reference = client.buyer_reference
+
     # -- Seller (User) --------------------------------------------------------
     doc.trade.agreement.seller.name = user.name
+    if has_contacts:
+        doc.trade.agreement.seller.contact.person_name = user.name
+        if user.phone_number:
+            doc.trade.agreement.seller.contact.telephone.number = user.phone_number
+        if user.email:
+            doc.trade.agreement.seller.contact.email.address = user.email
     if user.address:
         if not is_minimum:
             doc.trade.agreement.seller.address.line_one = f"{user.address.street} {user.address.number}".strip()
@@ -325,6 +399,8 @@ def build_zugferd_document(
             doc.trade.agreement.buyer.contact.person_name = buyer_contact.name
         if buyer_contact.email:
             doc.trade.agreement.buyer.contact.email.address = buyer_contact.email
+    if buyer_contact and buyer_contact.email and not is_minimum:
+        doc.trade.agreement.buyer.electronic_address.uri_ID = ("EM", buyer_contact.email)
     buyer_address = client.invoice_recipient_address
     if buyer_address:
         if not is_minimum:
@@ -401,6 +477,8 @@ def build_zugferd_document(
                 # BR-O-10 requires a reason; BR-48 exempts O from carrying a rate.
                 trade_tax.exemption_reason_code = VATEX_OUTSIDE_SCOPE
                 trade_tax.exemption_reason = _("Not subject to VAT")
+                if is_xrechnung:  # BR-DE-14 wants the rate all the same
+                    trade_tax.rate_applicable_percent = Decimal("0")
             else:
                 trade_tax.rate_applicable_percent = _rate_to_percent(entry.rate)
             doc.trade.settlement.trade_tax.add(trade_tax)
