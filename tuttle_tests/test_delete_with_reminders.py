@@ -48,7 +48,7 @@ def test_an_invoice_with_reminders_is_not_deleted(chain, cancelled):  # noqa: F8
     result = intent.delete(invoice.id)
 
     assert not result.was_intent_successful
-    assert result.error_msg == f"Invoice {invoice.number} has reminders. Delete them first, or cancel the invoice instead."
+    assert result.error_msg == f"Invoice {invoice.number} has reminders. Delete them first."
     assert [_reload(intent, inv).reminder_chain_head_id for inv in (invoice, first, second)] == [invoice.id] * 3
 
 

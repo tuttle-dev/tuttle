@@ -464,7 +464,7 @@ class InvoicingIntent(Intent):
                 if len(chain.data) > 1:
                     return IntentResult(
                         was_intent_successful=False,
-                        error_msg=f"Invoice {invoice.number} has reminders. Delete them first, or cancel the invoice instead.",
+                        error_msg=f"Invoice {invoice.number} has reminders. Delete them first.",
                     )
             self._invoicing_data_source.delete_invoice_by_id(invoice_id)
             if invoice is not None and (invoice.is_deposit or invoice.is_final_invoice):

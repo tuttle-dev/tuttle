@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useCallback, useMemo } from "react";
 import { FileText, Plus, AlertTriangle } from "lucide-react";
 import { rpc } from "../../api/rpc";
-import { str, num, bool, invoiceStatus, deepStr, milestoneScheduleStatus } from "../../api/entity";
+import { str, num, bool, isReminder, invoiceStatus, deepStr, milestoneScheduleStatus } from "../../api/entity";
 import { statusColor } from "../shared/status-colors";
 import { ViewModeToggle } from "../shared/ViewModeToggle";
 import { KanbanBoard, useStageStore, type BoardColumn } from "../shared/KanbanBoard";
@@ -42,6 +42,7 @@ export function InvoicingView() {
   const [newlyCreatedId, setNewlyCreatedId] = useState<number | null>(null);
   const [mailError, setMailError] = useState<string | null>(null);
   const [statusError, setStatusError] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [renderWarning, setRenderWarning] = useState<string | null>(null);
 
   const defaultColumn = useCallback(
@@ -57,7 +58,7 @@ export function InvoicingView() {
     navScrolled.current = true;
     document.querySelector(`[data-invoice-id="${navFilter.invoiceId}"]`)?.scrollIntoView({ block: "center" });
   }, [invoices]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { setMailError(null); setStatusError(null); }, [selected?.id]);
+  useEffect(() => { setMailError(null); setStatusError(null); setDeleteError(null); }, [selected?.id]);
 
   async function load(selectId?: number) {
     setLoading(true);
@@ -113,7 +114,7 @@ export function InvoicingView() {
     return m;
   }, [boardChains]);
 
-  useAutoSelect(invoices, chains.flatMap((c) => [c.root, ...c.deposits, ...c.reminders]), selected, setSelected, {
+  useAutoSelect(invoices, chains.flatMap((c) => [c.root, ...c.followers]), selected, setSelected, {
     preferred: navFilter.contractId != null ? (inv) => num(inv, "contract_id") === navFilter.contractId : undefined,
   });
 
@@ -132,7 +133,6 @@ export function InvoicingView() {
     const res = await rpc<void>("invoicing.send_mail", { id });
     if (!res.ok) setMailError(res.error || "Failed to send invoice");
   }
-  const [deleteError, setDeleteError] = useState<string | null>(null);
   async function handleDelete(id: number) {
     setDeleteError(null);
     const res = await rpc("invoicing.delete", { id });
@@ -202,15 +202,10 @@ export function InvoicingView() {
                     reminderCount={chain.reminders.length}
                     schedule={milestoneScheduleStatus(inv, chain.deposits)}
                     onSelect={() => { setNewlyCreatedId(null); setSelected(inv); }} />
-                  {chain.deposits.map((dep) => {
-                    const depSelected = selected?.id === dep.id;
-                    return <DepositRow key={dep.id} invoice={dep} isSelected={depSelected}
-                      onSelect={() => { setNewlyCreatedId(null); setSelected(dep); }} />;
-                  })}
-                  {chain.reminders.map((rem) => {
-                    const remSelected = selected?.id === rem.id;
-                    return <ReminderRow key={rem.id} invoice={rem} isSelected={remSelected}
-                      onSelect={() => { setNewlyCreatedId(null); setSelected(rem); }} />;
+                  {chain.followers.map((doc) => {
+                    const Row = isReminder(doc) ? ReminderRow : DepositRow;
+                    return <Row key={doc.id} invoice={doc} isSelected={selected?.id === doc.id}
+                      onSelect={() => { setNewlyCreatedId(null); setSelected(doc); }} />;
                   })}
                 </div>
               );
@@ -238,7 +233,7 @@ export function InvoicingView() {
             columnFor={(e) => stageStore.columnFor(e)} onMove={moveToColumn}
             renderCard={(inv, col) => (
               <InvoiceChainCard
-                chain={chainByRootId.get(inv.id) ?? { root: inv, reminders: [], deposits: [] }}
+                chain={chainByRootId.get(inv.id) ?? { root: inv, reminders: [], deposits: [], followers: [] }}
                 color={col.color}
                 reminderCount={reminderCountMap.get(inv.id) || 0}
                 depositCount={depositCountMap.get(inv.id) || 0}

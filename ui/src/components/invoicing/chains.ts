@@ -1,7 +1,8 @@
 import { str, num, isReminder, isDeposit, isFinalInvoice, depositChainHeadId } from "../../api/entity";
 import type { Entity } from "../../api/types";
 
-export type InvoiceChain = { root: Entity; reminders: Entity[]; deposits: Entity[] };
+// followers: what is listed below the root, each deposit followed by its own reminders.
+export type InvoiceChain = { root: Entity; reminders: Entity[]; deposits: Entity[]; followers: Entity[] };
 
 function depositGroupKey(inv: Entity): string {
   return `${num(inv, "contract_id")}-${num(inv, "project_id")}`;
@@ -28,19 +29,14 @@ export function buildChains(invoices: Entity[]): InvoiceChain[] {
     }
   }
 
-  const reminderMap = new Map<number, Entity[]>();
   const depositMap = new Map<number, Entity[]>();
   for (const root of roots) {
-    reminderMap.set(root.id, []);
     depositMap.set(root.id, []);
   }
 
-  for (const rem of reminders) {
-    const headId = rem.reminder_chain_head_id as number | undefined;
-    if (headId != null && reminderMap.has(headId)) {
-      reminderMap.get(headId)!.push(rem);
-    }
-  }
+  const remindersOf = (inv: Entity) => reminders
+    .filter((rem) => rem.reminder_chain_head_id === inv.id)
+    .sort((a, b) => num(a, "reminder_level") - num(b, "reminder_level"));
 
   for (const dep of linkedDeposits) {
     const headId = depositChainHeadId(dep);
@@ -69,17 +65,15 @@ export function buildChains(invoices: Entity[]): InvoiceChain[] {
     }
     const [head, ...rest] = sorted;
     roots.push(head);
-    reminderMap.set(head.id, []);
     depositMap.set(head.id, rest);
   }
 
   return roots.map((root) => {
-    const rems = (reminderMap.get(root.id) || []).sort(
-      (a, b) => num(a, "reminder_level") - num(b, "reminder_level"),
-    );
+    const rems = remindersOf(root);
     const deps = (depositMap.get(root.id) || []).sort(
       (a, b) => str(a, "date").localeCompare(str(b, "date")) || a.id - b.id,
     );
-    return { root, reminders: rems, deposits: deps };
+    const followers = [...deps.flatMap((dep) => [dep, ...remindersOf(dep)]), ...rems];
+    return { root, reminders: rems, deposits: deps, followers };
   });
 }
