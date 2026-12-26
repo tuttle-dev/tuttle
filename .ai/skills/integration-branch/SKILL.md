@@ -1,13 +1,14 @@
 ---
 name: integration-branch
-description: Rebuild the throwaway branch `integration` from main and every open pull request, so that they can be tested together in the app. Use when asked to create, update or test the integration branch, or to try out all open pull requests.
+description: Rebuild the throwaway branch `integration` from main and every open pull request that is not a draft, so that they can be tested together in the app. Use when asked to create, update or test the integration branch, or to try out all open pull requests.
 ---
 
 # Integration branch
 
-`integration` is `main` plus every open pull request, drafts included. It is for testing them together.
-It is thrown away and rebuilt each time, so pull requests that were rebased, merged or closed leave
-nothing behind. Never push it, never open a pull request from it, and change no pull request to make it fit.
+`integration` is `main` plus every open pull request that is not a draft. It is for testing them together.
+It is thrown away and rebuilt each time, so pull requests that were rebased, merged, closed or turned
+into drafts leave nothing behind. Never push it, never open a pull request from it, and change no pull
+request to make it fit.
 
 Build it in a temporary worktree, since the app may be running from the main checkout.
 Shell variables do not survive between shell commands: write the literal path for `<dir>`.
@@ -17,11 +18,11 @@ Shell variables do not survive between shell commands: write the literal path fo
 ```bash
 git fetch origin main
 git log --first-parent --merges --format=%s integration   # "Merge #<n> (<title>)"
-gh pr list --state open --limit 200 --json number,headRefOid
+gh pr list --state open --limit 200 --json number,headRefOid,isDraft --jq '.[] | select(.isDraft | not)'
 ```
 
-Stop here if `integration` contains `origin/main` and the head of every open pull request
-(`git merge-base --is-ancestor <commit> integration`) and no pull request that is closed by now.
+Stop here if `integration` contains `origin/main` and the head of every pull request in that list
+(`git merge-base --is-ancestor <commit> integration`) and no pull request that is closed or a draft by now.
 
 ## 2. Merge
 

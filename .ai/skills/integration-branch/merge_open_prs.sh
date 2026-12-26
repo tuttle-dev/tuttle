@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Merge every open pull request into the current branch, lowest number first.
+# Merge every open pull request that is not a draft into the current branch, lowest number first.
 # Stops at a conflict it has not seen before. Resolve it, commit, and run this
 # again: it goes on with the pull requests that are still missing.
 set -euo pipefail
@@ -12,8 +12,8 @@ if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
     exit 1
 fi
 
-gh pr list --state open --limit 200 --json number,title,headRefOid \
-    --jq 'sort_by(.number)[] | [.number, .headRefOid, .title] | @tsv' |
+gh pr list --state open --limit 200 --json number,title,headRefOid,isDraft \
+    --jq 'sort_by(.number)[] | select(.isDraft | not) | [.number, .headRefOid, .title] | @tsv' |
     while IFS=$'\t' read -r number head title; do
         git fetch -q origin "pull/$number/head"
         if git merge-base --is-ancestor "$head" HEAD; then
