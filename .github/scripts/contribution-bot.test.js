@@ -22,7 +22,7 @@ const LINT = [suite('Test', 'FAILURE', [check('test (3.14)', 'FAILURE', 'Lint wi
 function pullRequest({ suites = PASSED, reviews = [], labels = [], staleSince, status = 'SUCCESS', ...more } = {}) {
   return {
     number: 7, state: 'OPEN', isDraft: false, mergeable: 'MERGEABLE', body: 'Fixes #1', createdAt: ago(20), lastEditedAt: null,
-    authorAssociation: 'NONE', author: { login: 'sam', __typename: 'User' }, closingIssuesReferences: { totalCount: 1 },
+    author: { login: 'sam', __typename: 'User' }, maintainers: new Set(['maintainer']), closingIssuesReferences: { totalCount: 1 },
     labels: { nodes: [...labels, ...(staleSince ? ['stale'] : [])].map((name) => ({ name })) },
     reviews: { nodes: reviews },
     timelineItems: { nodes: staleSince ? [{ createdAt: staleSince, label: { name: 'stale' } }] : [] },
@@ -30,8 +30,7 @@ function pullRequest({ suites = PASSED, reviews = [], labels = [], staleSince, s
     ...more,
   };
 }
-const review = (state, days, login = 'maintainer', authorAssociation = 'MEMBER') =>
-  ({ state, submittedAt: ago(days), author: { login }, authorAssociation });
+const review = (state, days, login = 'maintainer') => ({ state, submittedAt: ago(days), author: { login, __typename: 'User' } });
 const list = (days) => ({ id: 5, user: { login: 'github-actions[bot]' }, body: '<!-- pr-todo -->\n- [ ] x', updated_at: ago(days) });
 const reply = (days) => ({ user: { login: 'sam' }, body: 'On it', created_at: ago(days) });
 
@@ -90,7 +89,7 @@ test('names chosen by the author of a pull request are never copied', () => {
 test('the to-do list states the time to respond', () => {
   assert.match(todoComment(pullRequest(), ['x']), /within 1 week/);
   assert.match(todoComment(pullRequest({ body: LINE }), ['x']), /within 2 days/);
-  assert.doesNotMatch(todoComment(pullRequest({ authorAssociation: 'MEMBER' }), ['x']), /within/);
+  assert.doesNotMatch(todoComment(pullRequest({ author: { login: 'maintainer' } }), ['x']), /within/);
 });
 
 test('contributors have 1 week and 1 more, automated accounts 2 days and 2 more', () => {
@@ -109,7 +108,7 @@ test('a review starts the time, and an answer or an approval ends it', () => {
   assert.equal(step([review('COMMENTED', 8)]), 'stale');
   assert.equal(step([review('CHANGES_REQUESTED', 6)]), null);
   assert.equal(step([review('CHANGES_REQUESTED', 9), review('APPROVED', 8)]), null);
-  assert.equal(step([review('COMMENTED', 8, 'stranger', 'NONE')]), null);
+  assert.equal(step([review('COMMENTED', 8, 'stranger')]), null);
   assert.equal(step([review('CHANGES_REQUESTED', 19)], [reply(8)]), null, 'now it is the turn of the reviewer');
   assert.equal(step([review('CHANGES_REQUESTED', 19)], [reply(1)], { staleSince: ago(8) }), 'clear');
   assert.equal(step([review('CHANGES_REQUESTED', 19), review('COMMENTED', 1)], [], { staleSince: ago(8) }), 'clear');
@@ -140,6 +139,7 @@ async function runBot({ payload = {}, prs = [], issues = [], comments = [], wait
       get: () => ({ data: { head: { sha: headNow ?? 'abc' } } }),
     },
     actions: { listWorkflowRunsForRepo: () => waiting, approveWorkflowRun: write('approve') },
+    repos: { getCollaboratorPermissionLevel: ({ username }) => ({ data: { permission: username === 'maintainer' ? 'write' : 'read' } }) },
   };
   const github = {
     rest,
@@ -180,15 +180,21 @@ test('when main has moved, only pull requests with conflicts are told', async ()
   assert.deepEqual(names(await runBot({ payload, prs })), ['comment 8']);
 });
 
+test('a review by a maintainer starts the time, one by anybody else does not', async () => {
+  const prs = (login) => [pullRequest({ reviews: [review('CHANGES_REQUESTED', 9, login)] })];
+  assert.deepEqual(names(await runBot({ payload: daily, prs: prs('maintainer') })), ['label 7', 'comment 7']);
+  assert.deepEqual(await runBot({ payload: daily, prs: prs('stranger') }), []);
+});
+
 test('the daily run marks and closes, but not for maintainers', async () => {
   const late = { suites: LINT, staleSince: ago(8) };
   assert.deepEqual(names(await runBot({ payload: daily, prs: [pullRequest({ suites: LINT })], comments: [list(9)] })), ['label 7', 'comment 7']);
   assert.deepEqual(names(await runBot({ payload: daily, prs: [pullRequest(late)], comments: [list(19)] })), ['comment 7', 'close 7']);
-  assert.deepEqual(await runBot({ payload: daily, prs: [pullRequest({ ...late, authorAssociation: 'COLLABORATOR' })], comments: [list(19)] }), []);
+  assert.deepEqual(await runBot({ payload: daily, prs: [pullRequest({ ...late, author: { login: 'maintainer', __typename: 'User' } })], comments: [list(19)] }), []);
 });
 
 const issue = (number, login, more = {}) =>
-  ({ number, state: 'open', body: '', labels: [], user: { login }, author_association: 'NONE', ...more });
+  ({ number, state: 'open', body: '', labels: [], user: { login, type: 'User' }, ...more });
 
 test('who says it is automated gets the label once', async () => {
   const issues = [issue(1, 'agent', { body: LINE }), issue(2, 'agent', { body: LINE, labels: [{ name: 'automated' }] }), issue(3, 'sam')];
@@ -199,7 +205,7 @@ test('who hid it gets everything closed, and nobody else', async () => {
   const flag = { labels: [{ name: 'undisclosed automation' }] };
   const issues = [issue(1, 'agent', { ...flag, state: 'closed' }), issue(2, 'agent'), issue(3, 'agent', { pull_request: {} }), issue(4, 'sam')];
   assert.deepEqual(names(await runBot({ issues })), ['comment 2', 'close issue 2', 'comment 3', 'close 3']);
-  assert.deepEqual(await runBot({ issues: [issue(5, 'maintainer', { ...flag, author_association: 'MEMBER' })] }), []);
+  assert.deepEqual(await runBot({ issues: [issue(5, 'maintainer', flag)] }), []);
 });
 
 test('waiting checks are approved only if it is safe', async () => {
