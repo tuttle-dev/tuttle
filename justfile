@@ -249,6 +249,8 @@ upgrade-pr:
         echo
         echo "The checks on this pull request test the result. Packaging is not built here: the core smoke test runs in the merge queue, and Pack Electron App runs on \`main\`."
         echo
+        echo "This stays a draft until the checklist is completed with the new versions."
+        echo
         echo "**Python** (\`uv.lock\`)"
         echo
         echo "${python_changes:-No changes.}"
@@ -256,6 +258,8 @@ upgrade-pr:
         echo "**UI** (\`ui/package-lock.json\`), direct dependencies"
         echo
         echo "$ui_changes"
+        echo
+        sed -n '/^## Checklist/,$p' .github/PULL_REQUEST_TEMPLATE.md
     } > "$work/body.md"
 
     git commit --quiet -m "Upgrade dependencies" -- uv.lock ui/package-lock.json
@@ -265,7 +269,7 @@ upgrade-pr:
         gh pr edit "$open" --body-file "$work/body.md"
         echo "✓ Refreshed the open dependency upgrade pull request."
     else
-        gh pr create --base main --head "$branch" --title "Upgrade dependencies" --body-file "$work/body.md"
+        gh pr create --draft --base main --head "$branch" --title "Upgrade dependencies" --body-file "$work/body.md"
     fi
 
 # Install the pre-commit hooks (run once after cloning)

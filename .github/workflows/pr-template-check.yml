@@ -16,19 +16,6 @@ jobs:
               core.info('Merge group event — template already checked on the PR');
               return;
             }
-            const author = context.payload.pull_request.user.login;
-            const { data: perm } = await github.rest.repos.getCollaboratorPermissionLevel({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              username: author,
-            }).catch(() => ({ data: null }));
-
-            const level = perm?.permission;
-            core.info(`PR author: ${author}, repo permission: ${level}`);
-            if (level === 'admin' || level === 'write') {
-              core.info(`Skipping checklist check for repo ${level}`);
-              return;
-            }
 
             // Every checkbox item, with whitespace collapsed.
             const checkboxItems = (text) => text

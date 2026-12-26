@@ -110,7 +110,7 @@ Your PR must pass the following automated checks before it can be merged:
 | Check | What it verifies |
 |---|---|
 | `build (3.x)` | The test suite passes on each supported Python version |
-| `check-template` | Every item of the PR template's checklist is there, unchanged and ticked (skips accounts with write access) |
+| `check-template` | Every item of the PR template's checklist is there, unchanged and ticked, whoever opened the PR |
 | `conflict-check` | The branch has no merge conflicts with `main` |
 
 In addition, the following rules are enforced on the `main` branch:

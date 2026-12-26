@@ -13,7 +13,7 @@ Skills in `.ai/skills/` describe reusable workflows.
 2. Only a condition written in the item itself, such as "If my change ...", can exempt you from its work. Check it against your diff.
 3. Tick every item, also those whose condition does not apply. Leave the text unchanged and add no notes.
 
-This holds for every account, also if no check complains.
+This holds for every account, and nobody will remind you or do it for you.
 The details are in [CONTRIBUTING.md](CONTRIBUTING.md#pre-flight-checklist).
 
 ## Working with others

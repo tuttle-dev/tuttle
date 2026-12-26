@@ -11,14 +11,11 @@ const TICKED = TEMPLATE.replaceAll('- [ ]', '- [x]');
 const AsyncFunction = (async () => {}).constructor;
 
 /** The message with which the check fails, or null if it passes. */
-async function check(body, { permission = 'read', eventName = 'pull_request' } = {}) {
+async function check(body, eventName = 'pull_request') {
   let failure = null;
   const core = { info() {}, setFailed: (message) => { failure = message; } };
-  const github = { rest: { repos: {
-    getCollaboratorPermissionLevel: async () => ({ data: { permission } }),
-    getContent: async () => ({ data: TEMPLATE }),
-  } } };
-  const context = { eventName, repo: { owner: 'o', repo: 'r' }, payload: { pull_request: { body, user: { login: 'sam' } } } };
+  const github = { rest: { repos: { getContent: async () => ({ data: TEMPLATE }) } } };
+  const context = { eventName, repo: { owner: 'o', repo: 'r' }, payload: { pull_request: { body } } };
   await new AsyncFunction('github', 'context', 'core', SCRIPT)(github, context, core);
   return failure;
 }
@@ -49,7 +46,7 @@ test('ticks in a comment do not count, and a missing checklist fails', async () 
   for (const body of ['Fixes #1', '', null]) assert.match(await check(body), /missing the "## Checklist" section/);
 });
 
-test('accounts with write access and the merge queue are not checked', async () => {
-  assert.equal(await check(TEMPLATE, { permission: 'write' }), null);
-  assert.equal(await check(TEMPLATE, { eventName: 'merge_group' }), null);
+test('nobody is exempt, and the merge queue does not check again', async () => {
+  assert.doesNotMatch(SCRIPT, /permission|author/i);
+  assert.equal(await check(TEMPLATE, 'merge_group'), null);
 });
