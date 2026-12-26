@@ -7,12 +7,13 @@ Skills in `.ai/skills/` describe reusable workflows.
 
 **Complete the [pre-flight checklist](.github/PULL_REQUEST_TEMPLATE.md) before you open a pull request. Without it, the pull request is not accepted.**
 
-- Work through every item and do what applies, then tick every item.
-- It is work to do, not a form to fill in. Whatever you changed, run the app and the tests.
-- If the condition of an item does not apply, tick it as well.
-- Leave no item unticked, and add no notes to the checklist.
-- This holds for every account, also if no check complains.
+**It is not a menu. You do not choose which items fit your change.**
 
+1. Do every item, one after the other. Run the app and the full test suite even if you changed only docs or CI.
+2. Only a condition written in the item itself, such as "If my change ...", can exempt you from its work. Check it against your diff.
+3. Tick every item, also those whose condition does not apply. Leave the text unchanged and add no notes.
+
+This holds for every account, also if no check complains.
 The details are in [CONTRIBUTING.md](CONTRIBUTING.md#pre-flight-checklist).
 
 ## Working with others

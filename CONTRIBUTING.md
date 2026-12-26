@@ -88,11 +88,12 @@ Every pull request needs an issue. If there is none, open one first. Link it in 
 
 ## Pre-flight Checklist
 
-The [PR template](/.github/PULL_REQUEST_TEMPLATE.md) contains a **pre-flight checklist**. Complete it **before** you open a PR, or before you mark a draft as ready for review. **A PR is accepted only with a completed checklist.** This applies to every PR, also to one that changes only docs or CI:
+The [PR template](/.github/PULL_REQUEST_TEMPLATE.md) contains a **pre-flight checklist**. Complete it **before** you open a PR, or before you mark a draft as ready for review. **A PR is accepted only with a completed checklist.** It is not a menu to choose from:
 
-1. Work through every item and do what applies. If an item has a condition, such as "If my change touches the schema", find out whether it applies to your change.
-2. Then tick every item, also those whose condition does not apply. By ticking an item, you state that you did this.
-3. Change nothing else in the checklist. Remarks go in the summary.
+1. Do every item, one after the other, also if your PR changes only docs or CI.
+2. Only a condition written in the item itself, such as "If my change touches the schema", can exempt you from its work. Check whether it applies to your change.
+3. Tick every item, also those whose condition does not apply. By ticking an item, you state that you did this.
+4. Change nothing else in the checklist. Remarks go in the summary.
 
 ## Test in the App
 

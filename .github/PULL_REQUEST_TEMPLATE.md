@@ -18,8 +18,8 @@ List your steps and what you saw, with a screenshot or video if your change is v
 
 <!--
 This is a pre-flight checklist: complete it before you open the PR. The PR is accepted only with a completed checklist.
-Work through every item and do what applies. Then tick every item, also those whose condition does not apply.
-Change nothing else here. Remarks go in the summary.
+It is not a menu: do every item. Only a condition in the item itself ("If my change ...") can exempt you from its work.
+Tick every item, also those whose condition does not apply. Change nothing else here. Remarks go in the summary.
 -->
 
 - [ ] I have read the [Contributing guide](../CONTRIBUTING.md).

@@ -72,8 +72,8 @@ jobs:
             }
             if (unticked.length > 0) {
               problems.push(
-                'These checklist items are not ticked. Do what applies to your change, then tick them, ' +
-                `also those whose condition does not apply:\n${lines(unticked)}`
+                'These checklist items are not ticked. Do every one of them, then tick it. If the condition ' +
+                `in an item does not apply to your change, tick it as well:\n${lines(unticked)}`
               );
             }
             if (problems.length > 0) core.setFailed(problems.join('\n\n'));

@@ -57,7 +57,7 @@ function advice(docs) {
   return {
     'check-template':
       `Complete the pre-flight checklist in the description: copy every item of the [template](${docs}/.github/PULL_REQUEST_TEMPLATE.md?plain=1) ` +
-      'unchanged, do what applies to your change, then tick them all. The log names what is missing.',
+      'unchanged, do every one of them, and tick them all. The log names what is missing.',
     'Lint with ruff':
       `Fix the code style: run \`uv run ruff check --fix .\` and \`uv run ruff format .\`, and commit the result. ${later}`,
     'TypeScript type-check': `Fix the type errors that \`cd ui && npx tsc --noEmit\` shows. ${later}`,
