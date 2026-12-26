@@ -138,5 +138,5 @@ insert a row that touches the new column and SQLite raises
 | `db_schema.py` is a thin caller | Avoids mixing schema definition and orchestration |
 | Backup → upgrade → restore-on-fail in `ensure_schema` | First user must never lose data |
 
-See also: `.cursor/rules/schema-migrations.mdc` (agent-facing rule),
+See also: `.ai/rules/schema-migrations.md` (agent-facing rule),
 `tuttle/model.py` (source of truth), `tuttle/db_schema.py` (orchestration).

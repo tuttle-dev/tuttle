@@ -572,7 +572,7 @@ function StatusMenu({ status, isSent, isPaid, isCancelled, onToggleSent, onToggl
     function onMouseDown(e: MouseEvent) {
       if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
     }
-    function onKeyDown(e: KeyboardEvent) { if (e.key === "Escape") setOpen(false); }
+    function onKeyDown(e: KeyboardEvent) { if (e.key === "Escape") { e.preventDefault(); setOpen(false); } }
     document.addEventListener("mousedown", onMouseDown);
     document.addEventListener("keydown", onKeyDown);
     return () => {
