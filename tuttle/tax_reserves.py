@@ -14,7 +14,7 @@ from pandas import DataFrame
 
 from .fx import convert, default_currency, fx_haircut
 from .fx import rate as fx_rate
-from .model import Invoice, Project, RecurringExpense
+from .model import Invoice, Project, RecurringExpense, SalaryTarget
 from .tax import TaxUnavailable, get_tax_system
 from .time import Cycle, TimeUnit
 from .timetracking import drop_completed, drop_invoiced, sum_hours_by_tag
@@ -763,6 +763,22 @@ def compute_effective_salary(
         tax_unavailable_reason=optimistic.no_tax,
         unconverted=distinct(left_out),
     )
+
+
+def salary_in_currency(
+    target: Optional[SalaryTarget], currency: str, on: datetime.date, left_out: Optional[List[str]] = None
+) -> Optional[Decimal]:
+    """The monthly salary the user set, in *currency* at the rate for the month of *on*.
+
+    ``None`` when none is set, or when the rate cannot be resolved; *left_out*,
+    if given, then gets a line naming it.
+    """
+    if target is None:
+        return None
+    amount = convert(target.amount, target.currency, currency, on)
+    if amount is None and left_out is not None:
+        left_out.append(f"Salary ({target.currency})")
+    return amount
 
 
 def monthly_vat_breakdown(

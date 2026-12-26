@@ -56,12 +56,8 @@ function advice(docs) {
   const later = 'The remaining tests run once this passes.';
   return {
     'check-template':
-      `Put the whole checklist of the [template](${docs}/.github/PULL_REQUEST_TEMPLATE.md?plain=1) in the ` +
-      'description, with every item\'s text unchanged. Tick only what you did.',
-    'check-app-tested':
-      'Show in the description that you tested the change in the running app: under the heading ' +
-      '`## Tested in the app`, your steps and what you saw, with a screenshot or video ' +
-      `([how](${docs}/CONTRIBUTING.md#test-in-the-app)).`,
+      `Complete the pre-flight checklist in the description: copy every item of the [template](${docs}/.github/PULL_REQUEST_TEMPLATE.md?plain=1) ` +
+      'unchanged, do every one of them, and tick them all. The log names what is missing.',
     'Lint with ruff':
       `Fix the code style: run \`uv run ruff check --fix .\` and \`uv run ruff format .\`, and commit the result. ${later}`,
     'TypeScript type-check': `Fix the type errors that \`cd ui && npx tsc --noEmit\` shows. ${later}`,

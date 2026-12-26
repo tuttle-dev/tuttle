@@ -31,8 +31,7 @@ implement it.
 
 Before you start, check that the issue describes the design: where
 data is entered and what the UI shows. If it doesn't, settle that in
-the issue first. Open the PR with the template; the PR Template Check
-fails unless its full checklist is there.
+the issue first.
 
 ## Claiming Issues
 
@@ -87,21 +86,22 @@ Issues and pull requests with this line are labeled `automated`.
 
 Every pull request needs an issue. If there is none, open one first. Link it in the description: `Fixes #123`, or `Part of #123` if work remains.
 
-## PR Template
+## Pre-flight Checklist
 
-When you open a pull request, your PR body will be pre-filled from the [PR template](/.github/PULL_REQUEST_TEMPLATE.md). It contains a **Summary** section and a **Checklist** of items to complete before requesting review. Please work through each checklist item — it covers testing, pre-commit hooks, documentation, schema migrations, and screenshots where applicable.
+The [PR template](/.github/PULL_REQUEST_TEMPLATE.md) contains a **pre-flight checklist**. Complete it **before** you open a PR, or before you mark a draft as ready for review. **A PR is accepted only with a completed checklist.** It is not a menu to choose from:
 
-Outside contributors are required to keep the full checklist in their PR body: every item, with its text unchanged. Leave an item unticked if it was not done or does not apply; you can add a note after it. Org members may omit the checklist.
+1. Do every item, one after the other, also if your PR changes only docs or CI.
+2. Only a condition written in the item itself, such as "If my change touches the schema", can exempt you from its work. Check whether it applies to your change.
+3. Tick every item, also those whose condition does not apply. By ticking an item, you state that you did this.
+4. Change nothing else in the checklist. Remarks go in the summary.
 
 ## Test in the App
 
-Tuttle is a desktop app, so a change to it is tested in the running app, the way a user would use it. Passing unit tests are not enough, and this includes fixes in the Python core.
+Tuttle is a desktop app, so every PR is tested in the running app, the way a user would use it. Passing unit tests are not enough.
 
 1. Run the app from your branch with `just dev` (see [Development Setup](#development-setup)) and use the demo data.
-2. Go to the view where a user meets your change and use it. You can let AI automation do this if it operates the real app; [this skill](/.ai/skills/verify/SKILL.md) shows how.
-3. In the PR description, fill in **Tested in the app**: the steps you took, what you saw, and at least one screenshot or video from that run.
-
-This applies to everyone. If a user can't notice the change anywhere in the app, say why in the description, and a maintainer can set the label `no app test needed`. If you haven't run the app yet, keep the PR a draft.
+2. Go to the view where a user meets your change and use it. If your change does not touch the app, check that it starts and its main views load. You can let AI automation do this if it operates the real app; [this skill](/.ai/skills/verify/SKILL.md) shows how.
+3. In the PR description, fill in **Tested in the app**: the steps you took and what you saw, with a screenshot or video if your change is visible in the app.
 
 ## CI Checks
 
@@ -110,9 +110,8 @@ Your PR must pass the following automated checks before it can be merged:
 | Check | What it verifies |
 |---|---|
 | `build (3.x)` | The test suite passes on each supported Python version |
-| `check-template` | PR body includes every checklist item of the PR template (outside contributors only) |
+| `check-template` | Every item of the PR template's checklist is there, unchanged and ticked, whoever opened the PR |
 | `conflict-check` | The branch has no merge conflicts with `main` |
-| `check-app-tested` | PR body describes a test in the running app, with a screenshot or video, if the PR changes the app |
 
 In addition, the following rules are enforced on the `main` branch:
 
