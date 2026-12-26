@@ -10,7 +10,7 @@ from types import SimpleNamespace
 import pytest
 
 import tuttle.app.timetracking.intent as timetracking_intent
-from tuttle import eventkit_bridge
+from tuttle import eventkit_bridge, macos_helper
 from tuttle.app.core.dispatch import dispatch
 
 REPO = Path(__file__).resolve().parent.parent
@@ -22,7 +22,7 @@ def test_the_installed_app_uses_the_helper_it_ships(monkeypatch):
     monkeypatch.setattr(sys, "executable", "/Applications/Tuttle.app/Contents/Resources/tuttle-rpc/tuttle-rpc")
     monkeypatch.setattr(subprocess, "run", lambda *args, **kwargs: pytest.fail(f"ran {args}"))
 
-    helper = eventkit_bridge._helper_app()
+    helper = macos_helper.helper_app()
 
     assert helper == Path("/Applications/Tuttle.app/Contents/Resources/TuttleCalendar.app")
     build = json.loads((REPO / "ui" / "package.json").read_text())["build"]
@@ -58,11 +58,15 @@ def test_from_source_without_developer_tools_the_error_says_what_to_install(harr
 
 
 @pytest.mark.skipif(sys.platform != "darwin" or not shutil.which("swiftc"), reason="needs macOS and swiftc")
-def test_the_helper_compiles_and_answers(tmp_path):
-    """Asking for the status needs no permission and shows no prompt."""
-    app = tmp_path / eventkit_bridge.HELPER_NAME
-    eventkit_bridge.build_helper(app)
+def test_the_helper_compiles_and_answers(tmp_path, monkeypatch):
+    """Asking for the status needs no permission and shows no prompt. After an update it is compiled again."""
+    app = tmp_path / macos_helper.HELPER_NAME
+    macos_helper.build_helper(app)
 
-    answer = subprocess.run([app / "Contents" / "MacOS" / "TuttleCalendar", "status"], capture_output=True, text=True)
+    for command in ("status", "contacts-status"):
+        answer = subprocess.run([app / "Contents" / "MacOS" / "TuttleCalendar", command], capture_output=True, text=True)
+        assert "auth_status" in json.loads(answer.stdout)
 
-    assert "auth_status" in json.loads(answer.stdout)
+    assert macos_helper._is_up_to_date(app)
+    monkeypatch.setitem(macos_helper._INFO_PLIST, "TuttleSourceHash", "of a newer source")
+    assert not macos_helper._is_up_to_date(app)

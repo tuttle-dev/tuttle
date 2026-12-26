@@ -1,4 +1,4 @@
-"""Every request to the calendar helper gets the helper's answer.
+"""Every request to the macOS helper gets the helper's answer.
 
 The helper is started through macOS' ``open``, which handed a request to a
 helper that was still quitting, and reported an error when the helper was done
@@ -6,10 +6,11 @@ too fast. ``open`` is replaced by a stub here; no test starts the helper.
 """
 
 import subprocess
+from pathlib import Path
 
 import pytest
 
-import tuttle.eventkit_bridge as eventkit_bridge
+import tuttle.macos_helper as macos_helper
 
 ANSWER = '{"auth_status": "full_access"}'
 TOO_FAST = "Unable to block on applications (initial call to kevent() failed: No such process)"
@@ -30,10 +31,10 @@ def start(monkeypatch):
                 output.write(answer)
             return subprocess.CompletedProcess(command, exit_code, stdout="", stderr=message)
 
-        monkeypatch.setattr(eventkit_bridge.subprocess, "run", run)
+        monkeypatch.setattr(macos_helper.subprocess, "run", run)
         return commands
 
-    monkeypatch.setattr(eventkit_bridge, "_ensure_helper", lambda: None)
+    monkeypatch.setattr(macos_helper, "helper_app", lambda: Path("Helper.app"))
     return set_outcome
 
 
@@ -41,7 +42,7 @@ def test_a_request_never_goes_to_a_helper_that_is_still_quitting(start):
     """Each request starts a helper of its own."""
     commands = start(ANSWER)
 
-    eventkit_bridge._run_helper("status")
+    macos_helper._run_helper("status")
 
     assert "--new" in commands[0][: commands[0].index("--args")]
 
@@ -50,7 +51,7 @@ def test_an_answer_counts_when_the_helper_was_done_too_fast(start):
     """``open`` fails if the helper ends before it can wait for it; the answer is there."""
     start(ANSWER, exit_code=1, message=TOO_FAST)
 
-    assert eventkit_bridge._run_helper("status") == {"auth_status": "full_access"}
+    assert macos_helper._run_helper("status") == {"auth_status": "full_access"}
 
 
 @pytest.mark.parametrize(
@@ -61,4 +62,4 @@ def test_a_helper_without_an_answer_is_an_error(start, exit_code, message, error
     """Without an answer, the message of ``open`` says why, if it has one."""
     start(exit_code=exit_code, message=message)
 
-    assert eventkit_bridge._run_helper("status") == {"error": error}
+    assert macos_helper._run_helper("status") == {"error": error}

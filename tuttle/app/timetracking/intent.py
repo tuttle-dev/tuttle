@@ -10,12 +10,12 @@ from ...calendar import ICSCalendar
 from ...eventkit_bridge import (
     CalendarAccessError,
     CalendarNotFoundError,
-    DeveloperToolsMissingError,
     fetch_events,
     is_available,
     list_calendars_with_status,
     open_calendar_privacy_settings,
 )
+from ...macos_helper import DeveloperToolsMissingError
 from ..core.abstractions import Intent
 from ..core.intent_result import IntentResult
 from ..projects.intent import ProjectsIntent
