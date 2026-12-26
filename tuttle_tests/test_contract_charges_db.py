@@ -14,7 +14,7 @@ from sqlmodel import Session, SQLModel, create_engine, select
 from tuttle.app.contracts.intent import ContractsIntent
 from tuttle.app.core.abstractions import SQLModelDataSourceMixin
 from tuttle.app.invoicing.intent import InvoicingIntent
-from tuttle.model import Contract, ContractCharge, Invoice, InvoiceItem, Project
+from tuttle.model import Contract, ContractCharge, Invoice, InvoiceItem, Project, User
 from tuttle.time import ChargeBasis
 
 
@@ -217,6 +217,61 @@ class TestOnceOnlyCharges:
 
         after = InvoicingIntent().get_eligible_charges(project_id)
         assert [c.description for c in after.data] == ["Daily allowance"]
+
+    def _create_manual_invoice(self, engine, contract: Contract, *lines: dict) -> list[InvoiceItem]:
+        """Create an invoice from typed-in lines, as the invoice dialog does, and return its items."""
+        with Session(engine) as session:
+            project = Project(
+                title="Retrofit",
+                description="On-site retrofit",
+                tag="#retrofit",
+                contract_id=contract.id,
+                start_date=datetime.date(2026, 1, 1),
+                end_date=datetime.date(2026, 12, 31),
+            )
+            session.add_all([project, User(name="Harry Tuttle", subtitle="Heating Engineer", email="mail@tuttle.com")])
+            session.commit()
+            project_id = project.id
+        result = InvoicingIntent().create(
+            project_id,
+            "2026-02-01",
+            "2026-01-01",
+            "2026-01-31",
+            render=False,
+            manual_items=[{"quantity": 1, "unit": "flat", "unit_price": 450, **line} for line in lines],
+        )
+        assert result.was_intent_successful, result.error_msg
+        with Session(engine) as session:
+            return list(session.exec(select(InvoiceItem).order_by(InvoiceItem.id)).all())
+
+    def test_a_manual_line_from_the_charge_consumes_it(self, in_memory_db):
+        contract = self._contract_with_setup_fee(in_memory_db)
+        setup_fee = next(c for c in contract.charges if c.basis == ChargeBasis.once)
+
+        items = self._create_manual_invoice(
+            in_memory_db,
+            contract,
+            {"description": "Repairs"},
+            {"description": "Setup fee, reworded", "contract_charge_id": setup_fee.id},
+        )
+
+        assert [item.contract_charge_id for item in items] == [None, setup_fee.id]
+        assert [c.description for c in InvoicingIntent()._eligible_charges(contract)] == ["Daily allowance"]
+
+    def test_a_manual_invoice_without_the_charge_leaves_it_open(self, in_memory_db):
+        contract = self._contract_with_setup_fee(in_memory_db)
+
+        self._create_manual_invoice(in_memory_db, contract, {"description": "Repairs"})
+
+        assert "Setup fee" in [c.description for c in InvoicingIntent()._eligible_charges(contract)]
+
+    def test_a_manual_line_is_not_linked_to_a_charge_the_contract_does_not_have(self, in_memory_db):
+        """The charge may have been removed from the contract while the dialog was open."""
+        contract = self._contract_with_setup_fee(in_memory_db)
+
+        (item,) = self._create_manual_invoice(in_memory_db, contract, {"description": "Old fee", "contract_charge_id": 9999})
+
+        assert item.contract_charge_id is None
 
     def test_the_rpc_preview_is_empty_for_an_unknown_project(self, in_memory_db):
         result = InvoicingIntent().get_eligible_charges(9999)
