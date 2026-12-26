@@ -24,7 +24,7 @@ export function Dialog({
 }) {
   const backdrop = useDismiss(onClose, dismissible);
   return (
-    <div className={withClasses("fixed inset-0 z-50 flex items-center justify-center bg-black/50", backdropClassName)} {...backdrop}>
+    <div data-modal className={withClasses("fixed inset-0 z-50 flex items-center justify-center bg-black/50", backdropClassName)} {...backdrop}>
       <div {...(labelledBy ? { role: "dialog", "aria-modal": true, "aria-labelledby": labelledBy } : {})}
         className={`${surface} rounded-xl shadow-2xl ${width} max-h-[85vh] flex flex-col overflow-hidden`}>
         {children}

@@ -40,5 +40,28 @@
     "vat": {
         "standard_rate": 0.21,
         "reduced_rate": 0.09
+    },
+
+    "prepayments": {
+        "source": "Belastingdienst, In termijnen betalen bij voorlopige aanslag",
+        "comment": "The dates follow from the date of the assessment; these are for one dated in January, in the maximum of 11 instalments",
+        "schedules": [
+            {
+                "label": "Monthly",
+                "instalments": [
+                    {"due": "02-28"},
+                    {"due": "03-31"},
+                    {"due": "04-30"},
+                    {"due": "05-31"},
+                    {"due": "06-30"},
+                    {"due": "07-31"},
+                    {"due": "08-31"},
+                    {"due": "09-30"},
+                    {"due": "10-31"},
+                    {"due": "11-30"},
+                    {"due": "12-31"}
+                ]
+            }
+        ]
     }
 }

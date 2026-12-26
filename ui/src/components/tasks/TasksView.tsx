@@ -4,6 +4,8 @@ import { rpc } from "../../api/rpc";
 import { EmptyStateIntro } from "../shared/EmptyStateIntro";
 import { LoadError, LoadingState } from "../shared/LoadStates";
 import { PageLayout, ToolbarFilterGroup } from "../shared/ToolbarButtons";
+import { SelectableList, SelectionBar, useRow } from "../shared/SelectableList";
+import { useListSelection } from "../../hooks/useListSelection";
 import { useNavigation, type NavigationFilter } from "../shared/NavigationContext";
 import { useTour } from "../tour/Tour";
 import { localDateIso } from "../../api/entity";
@@ -103,6 +105,7 @@ export function TasksView() {
     .sort((a, b) => Number(b.key === TOUR_TASK) - Number(a.key === TOUR_TASK)
       || String(a.due_date ?? "").localeCompare(String(b.due_date ?? "")));
   const completed = tasks.filter((t) => t.status === "done" || t.status === "dismissed");
+  const selection = useListSelection({ kind: "tasks", rows: [...pending, ...completed], keyOf: (t) => t.id });
   const ruleById = new Map(rules.map((r) => [r.id, r]));
 
   const toggle = (
@@ -149,6 +152,7 @@ export function TasksView() {
 
   return (
     <PageLayout title="Tasks" right={toggle}>
+      <SelectableList selection={selection}>
       {pending.length > 0 && (
         <div className="space-y-2 mb-6">
           {pending.map((task) => {
@@ -199,6 +203,8 @@ export function TasksView() {
           })}
         </div>
       )}
+      </SelectableList>
+      <SelectionBar selection={selection} />
       {composer}
     </PageLayout>
   );
@@ -221,20 +227,22 @@ function TaskCard({ task, rule, ruleLabel, done, onOpen, onDone, onDismiss, onRe
   const dueDate = (task.due_date as string) || null;
   const today = localDateIso();
   const RuleIcon = rule?.kind === "event" ? Zap : rule?.unit ? Repeat : CalendarDays;
+  const { isSelected, props } = useRow(task.id, onOpen);
   // The card navigates; its own buttons must not.
   const own = (fn?: () => void) => (e: React.MouseEvent) => { e.stopPropagation(); fn?.(); };
 
   return (
     <div
-      role={onOpen ? "button" : undefined}
+      {...props}
       tabIndex={onOpen ? 0 : undefined}
-      onClick={onOpen}
       onKeyDown={onOpen ? (e) => {
         if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); onOpen(); }
       } : undefined}
       className={`
       rounded-lg border px-4 py-3 transition-all group
-      ${done
+      ${isSelected
+        ? `border-accent bg-bg-selected ${done ? "opacity-60" : ""}`
+        : done
         ? "border-border-subtle bg-bg-sidebar opacity-60"
         : onOpen
         ? "border-border-subtle bg-bg-card hover:border-accent hover:bg-bg-hover cursor-pointer"

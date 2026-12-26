@@ -2,6 +2,7 @@ import { AlertTriangle } from "lucide-react";
 import { str, formatDate, invoiceStatus, deepStr, isDeposit, isFinalInvoice, reminderLevel, depositMilestoneLabel, type MilestoneScheduleStatus } from "../../api/entity";
 import { StatusBadge } from "../shared/StatusBadge";
 import { LIST_ROW_PADDING } from "../shared/ToolbarButtons";
+import { ListRow } from "../shared/SelectableList";
 import type { Entity } from "../../api/types";
 import type { InvoiceChain } from "./chains";
 
@@ -55,17 +56,15 @@ export function MilestoneScheduleBadge({ schedule }: { schedule: MilestoneSchedu
 
 // A chain's deposits are listed as rows right below it and its schedule badge
 // marks a settlement, so neither gets a badge of its own here.
-export function InvoiceRow({ invoice, isSelected, isHighlighted, reminderCount, schedule, onSelect }: {
-  invoice: Entity; isSelected: boolean; isHighlighted?: boolean;
-  reminderCount?: number; schedule?: MilestoneScheduleStatus | null; onSelect: () => void;
+export function InvoiceRow({ invoice, isHighlighted, reminderCount, schedule }: {
+  invoice: Entity; isHighlighted?: boolean;
+  reminderCount?: number; schedule?: MilestoneScheduleStatus | null;
 }) {
   const status = invoiceStatus(invoice);
   const depositLabel = depositMilestoneLabel(invoice);
   const isFinal = isFinalInvoice(invoice);
   return (
-    <button onClick={onSelect}
-      className={`w-full text-left ${LIST_ROW_PADDING} border-b transition-colors
-        ${isSelected ? "bg-bg-selected border-border-subtle" : isHighlighted ? "bg-accent/10 border-accent/30" : "border-border-subtle hover:bg-bg-hover"}`}>
+    <ListRow rowKey={invoice.id} highlighted={isHighlighted} className={LIST_ROW_PADDING}>
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2 min-w-0 overflow-hidden">
           <span className="text-sm font-medium shrink-0">{str(invoice, "number") || "Draft"}</span>
@@ -94,17 +93,15 @@ export function InvoiceRow({ invoice, isSelected, isHighlighted, reminderCount, 
         )}
         {schedule && <MilestoneScheduleBadge schedule={schedule} />}
       </div>
-    </button>
+    </ListRow>
   );
 }
 
-export function ReminderRow({ invoice, isSelected, onSelect }: { invoice: Entity; isSelected: boolean; onSelect: () => void }) {
+export function ReminderRow({ invoice }: { invoice: Entity }) {
   const status = invoiceStatus(invoice);
   const level = reminderLevel(invoice);
   return (
-    <button onClick={onSelect}
-      className={`w-full text-left pl-10 pr-4 py-2.5 border-b transition-colors border-l-2 border-l-status-warning
-        ${isSelected ? "bg-bg-selected border-b-border-subtle" : "border-b-border-subtle hover:bg-bg-hover bg-bg-content/50"}`}>
+    <ListRow rowKey={invoice.id} className="pl-10 pr-4 py-2.5 border-l-2 border-l-status-warning">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2 min-w-0">
           <span className="text-xs font-semibold text-status-warning">Reminder {level}</span>
@@ -115,17 +112,15 @@ export function ReminderRow({ invoice, isSelected, onSelect }: { invoice: Entity
           <StatusBadge status={status} />
         </div>
       </div>
-    </button>
+    </ListRow>
   );
 }
 
-export function DepositRow({ invoice, isSelected, onSelect }: { invoice: Entity; isSelected: boolean; onSelect: () => void }) {
+export function DepositRow({ invoice }: { invoice: Entity }) {
   const status = invoiceStatus(invoice);
   const depositLabel = depositMilestoneLabel(invoice);
   return (
-    <button onClick={onSelect}
-      className={`w-full text-left pl-10 pr-4 py-2.5 border-b transition-colors border-l-2 border-l-status-info
-        ${isSelected ? "bg-bg-selected border-b-border-subtle" : "border-b-border-subtle hover:bg-bg-hover bg-bg-content/50"}`}>
+    <ListRow rowKey={invoice.id} className="pl-10 pr-4 py-2.5 border-l-2 border-l-status-info">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2 min-w-0 overflow-hidden">
           <span className="text-xs font-semibold text-status-info truncate">
@@ -139,6 +134,6 @@ export function DepositRow({ invoice, isSelected, onSelect }: { invoice: Entity;
           <StatusBadge status={status} />
         </div>
       </div>
-    </button>
+    </ListRow>
   );
 }

@@ -71,8 +71,8 @@ just check-migrations                                # if model.py or migrations
   dates in code, tests, fixtures, comments, commit messages or screenshots.
   Only demo data.
 - **Contributing** (`contributing.md`): the change follows the design agreed
-  in the issue. If a PR exists, it has `## Summary` with `Fixes #<n>` and the
-  full `## Checklist`, and only items actually done are ticked.
+  in the issue. If a PR exists, it has `## Summary` with `Fixes #<n>` and a
+  completed `## Checklist`: report any item that is unticked, changed or was not done.
 
 Report:
 - what you ran, and each command's result (pass/fail, last lines)
