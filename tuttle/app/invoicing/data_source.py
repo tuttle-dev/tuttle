@@ -68,10 +68,20 @@ class InvoicingDataSource(SQLModelDataSourceMixin):
     def delete_invoice_by_id(self, invoice_id):
         """Deletes an invoice by id
 
+        Reminders created from a deleted reminder move to the document before it,
+        so that they still belong to their invoice.
+
         Args:
             invoice_id (int): the id of the invoice to delete
         """
-        self.delete_by_id(Invoice, invoice_id)
+        with self.create_session() as session:
+            invoice = session.get(Invoice, invoice_id)
+            if invoice is None:
+                raise ValueError(f"Invoice with id={invoice_id} not found")
+            for reminder in list(invoice.reminders):
+                reminder.reminder_for = invoice.reminder_for
+            session.delete(invoice)
+            session.commit()
 
     def save_invoice(
         self,

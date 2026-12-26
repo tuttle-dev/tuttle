@@ -446,10 +446,26 @@ class InvoicingIntent(Intent):
         return IntentResult(was_intent_successful=True, data=E_INVOICE_PROFILES)
 
     def delete_invoice_by_id(self, invoice_id) -> IntentResult[None]:
-        """Delete an invoice by id (cascades to timesheets and invoice items)."""
+        """Delete an invoice by id (cascades to timesheets and invoice items).
+
+        An invoice with reminders is kept: without it, they would belong to nothing.
+        """
         try:
             result = self._invoicing_data_source.get_invoice_by_id(invoice_id)
             invoice = result.data if result.was_intent_successful else None
+            if invoice is not None and not invoice.is_reminder:
+                chain = self._invoicing_data_source.get_reminder_chain(invoice_id)
+                if not chain.was_intent_successful:
+                    chain.log_message_if_any()
+                    return IntentResult(
+                        was_intent_successful=False,
+                        error_msg="The invoice could not be deleted. Details are in the application log.",
+                    )
+                if len(chain.data) > 1:
+                    return IntentResult(
+                        was_intent_successful=False,
+                        error_msg=f"Invoice {invoice.number} has reminders. Delete them first.",
+                    )
             self._invoicing_data_source.delete_invoice_by_id(invoice_id)
             if invoice is not None and (invoice.is_deposit or invoice.is_final_invoice):
                 self._invoicing_data_source.reconcile_milestones_invoiced(invoice.contract_id)
