@@ -405,6 +405,7 @@ class InvoicingIntent(Intent):
             "include_logo": _pref(self._preferences_intent.get_include_logo, True),
             "include_due_date": _pref(self._preferences_intent.get_include_due_date, True),
             "include_signature": _pref(self._preferences_intent.get_include_signature, True),
+            "include_qr_code": _pref(self._preferences_intent.get_include_qr_code, False),
             "accent_color": self._user_data_source.get_user().accent_color or "",
         }
 
