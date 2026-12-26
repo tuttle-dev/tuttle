@@ -85,7 +85,7 @@ export function Toolbar({ title, actions, center, right, search }: {
       {search && (
         <div className="relative">
           <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted" />
-          <input type="text" placeholder={search.placeholder ?? "Search…"} value={search.value}
+          <input type="text" data-list-search placeholder={search.placeholder ?? "Search…"} value={search.value}
             onChange={(e) => search.onChange(e.target.value)}
             className="pl-8 pr-3 py-1.5 rounded-md text-sm outline-none w-44 bg-bg-card text-primary border border-border-subtle placeholder:text-muted" />
         </div>
