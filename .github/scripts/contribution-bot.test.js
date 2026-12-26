@@ -93,7 +93,7 @@ test('the to-do list states the time to respond', () => {
   assert.doesNotMatch(todoComment(pullRequest({ authorAssociation: 'MEMBER' }), ['x']), /within/);
 });
 
-test('people have 1 week and 1 more, automated accounts 2 days and 2 more', () => {
+test('contributors have 1 week and 1 more, automated accounts 2 days and 2 more', () => {
   for (const [labels, days] of [[[], 7], [['automated'], 2]]) {
     const step = (more, since) => deadline(pullRequest({ labels, suites: LINT, ...more }), [list(since)], NOW);
     assert.equal(step({}, days - 1), null);

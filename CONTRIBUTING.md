@@ -59,7 +59,7 @@ If you are proposing a feature:
 
 ## AI and Automation
 
-AI tools and automated accounts are welcome, as long as someone answers for the work and people know who they are dealing with.
+AI tools and automated accounts are welcome, as long as someone answers for the work and automation is disclosed.
 
 ### If You Use AI
 
@@ -129,7 +129,7 @@ In addition, the following rules are enforced on the `main` branch:
 
 | | Labeled `stale` after | Closed after |
 |---|---|---|
-| People | 1 week | 1 more week |
+| Contributors | 1 week | 1 more week |
 | Automated accounts | 2 days | 2 more days |
 
 A push or reply restarts the time. Drafts and maintainers are exempt. To continue after closing, ask there to reopen it.

@@ -7,8 +7,8 @@ const UNDISCLOSED = 'undisclosed automation'; // set by maintainers only
 const STALE = 'stale';
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
-const PERSON = { days: 7, text: '1 week' };
-const MACHINE = { days: 2, text: '2 days' };
+const CONTRIBUTOR = { days: 7, text: '1 week' };
+const AUTOMATED_ACCOUNT = { days: 2, text: '2 days' };
 const TEAM = ['OWNER', 'MEMBER', 'COLLABORATOR'];
 const BOT = 'github-actions[bot]';
 // The rules for automated accounts apply to this bot, too.
@@ -100,7 +100,7 @@ function todoItems(pr, docs) {
 
 const isTeam = (pr) => TEAM.includes(pr.authorAssociation);
 const hasLabel = (item, name) => (item.labels.nodes ?? item.labels).some((label) => label.name === name);
-const limitFor = (pr) => (hasLabel(pr, AUTOMATED) || disclosure(pr.body) ? MACHINE : PERSON);
+const limitFor = (pr) => (hasLabel(pr, AUTOMATED) || disclosure(pr.body) ? AUTOMATED_ACCOUNT : CONTRIBUTOR);
 
 /** The comment with the to-do list. */
 function todoComment(pr, items) {
