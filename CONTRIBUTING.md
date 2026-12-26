@@ -65,7 +65,7 @@ Contributors using AI assistance are expected to:
 
 -   Understand and be able to explain all submitted code during review
 -   Verify that AI-generated suggestions are correct
--   Test changes locally before opening a pull request
+-   Test changes in the running app before opening a pull request (see [Test in the App](#test-in-the-app))
 -   Disclose significant AI assistance in the pull request description
 
 ### Discussions are between humans
@@ -82,9 +82,15 @@ When you open a pull request, your PR body will be pre-filled from the [PR templ
 
 Outside contributors are required to keep the full checklist in their PR body: every item, with its text unchanged. Leave an item unticked if it was not done or does not apply; you can add a note after it. Org members may omit the checklist.
 
-### Screenshots
+## Test in the App
 
-If your PR changes `.tsx` or `.css` files under `ui/src/`, put at least one screenshot or video of the change in the PR description, taken with the demo data. This applies to everyone. If nothing visible changes, say so in the description, and a maintainer can set the label `no visual change`.
+Tuttle is a desktop app, so a change to it is tested in the running app, the way a user would use it. Passing unit tests are not enough, and this includes fixes in the Python core.
+
+1. Run the app from your branch with `just dev` (see [Development Setup](#development-setup)) and use the demo data.
+2. Go to the view where a user meets your change and use it. You can let AI automation do this if it operates the real app; [this skill](/.ai/skills/verify/SKILL.md) shows how.
+3. In the PR description, fill in **Tested in the app**: the steps you took, what you saw, and at least one screenshot or video from that run.
+
+This applies to everyone. If a user can't notice the change anywhere in the app, say why in the description, and a maintainer can set the label `no app test needed`. If you haven't run the app yet, keep the PR a draft.
 
 ## CI Checks
 
@@ -95,7 +101,7 @@ Your PR must pass the following automated checks before it can be merged:
 | `build (3.x)` | The test suite passes on each supported Python version |
 | `check-template` | PR body includes every checklist item of the PR template (outside contributors only) |
 | `conflict-check` | The branch has no merge conflicts with `main` |
-| `check-screenshots` | PR body shows a screenshot or video if the PR changes user interface files |
+| `check-app-tested` | PR body describes a test in the running app, with a screenshot or video, if the PR changes the app |
 
 In addition, the following rules are enforced on the `main` branch:
 

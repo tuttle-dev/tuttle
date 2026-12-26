@@ -1,0 +1,83 @@
+name: PR App Test Comment
+
+# Runs from the default branch after the PR App Test Check, with a token that
+# can comment on pull requests from forks. The failed run comes from the pull
+# request: never check out its code, run it, or copy its output.
+on:
+  workflow_run:
+    workflows: [PR App Test Check]
+    types: [completed]
+
+permissions:
+  actions: read
+  checks: read
+  pull-requests: write
+
+# One run at a time per pull request, so the request is posted only once.
+concurrency:
+  group: pr-app-test-comment-${{ github.event.workflow_run.head_repository.full_name }}-${{ github.event.workflow_run.head_branch }}
+
+jobs:
+  ask-for-app-test:
+    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ask for a test in the running app
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const MARKER = '<!-- pr-app-test-check -->';
+            const { owner, repo } = context.repo;
+            const run = context.payload.workflow_run;
+
+            // Ask only if the check found something missing, not if it broke.
+            const jobs = await github.paginate(github.rest.actions.listJobsForWorkflowRun, {
+              owner, repo, run_id: run.id,
+            });
+            let testMissing = false;
+            for (const job of jobs) {
+              const annotations = await github.paginate(github.rest.checks.listAnnotations, {
+                owner, repo, check_run_id: job.id,
+              });
+              testMissing ||= annotations.some((a) => a.message?.startsWith('This PR changes the app, but'));
+            }
+            if (!testMissing) {
+              core.info('The check failed for another reason');
+              return;
+            }
+
+            // The event does not name the pull request if it comes from a fork.
+            const { data: candidates } = await github.rest.pulls.list({
+              owner, repo, state: 'open', head: `${run.head_repository.owner.login}:${run.head_branch}`,
+            });
+            const prs = candidates.filter((pr) => pr.head.sha === run.head_sha);
+
+            for (const pr of prs) {
+              const comments = await github.paginate(github.rest.issues.listComments, {
+                owner, repo, issue_number: pr.number, per_page: 100,
+              });
+              const alreadyAsked = comments.some(
+                (comment) => comment.user?.type === 'Bot' && comment.body?.includes(MARKER)
+              );
+              if (alreadyAsked) continue;
+              await github.rest.issues.createComment({
+                owner, repo, issue_number: pr.number,
+                body: [
+                  MARKER,
+                  'This pull request changes the app, but its description does not show a test in the ' +
+                    'running app. Passing unit tests are not enough.',
+                  '',
+                  '1. Run the desktop app from this branch with `just dev`.',
+                  '2. Use the change as a user would. AI automation is fine if it operates the real app, ' +
+                    'for example as described in `.ai/skills/verify/SKILL.md`.',
+                  '3. In the **description** of this pull request, under `## Tested in the app`, list the ' +
+                    'steps you took and what you saw, and add a screenshot or video from that run.',
+                  '',
+                  'Use the demo data, so that no real business data becomes public. If a user cannot ' +
+                    'notice the change anywhere in the app, say why in the description. A maintainer can ' +
+                    'then set the label `no app test needed`.',
+                  '',
+                  'The check runs again when the description is edited.',
+                ].join('\n'),
+              });
+            }

@@ -1,0 +1,86 @@
+name: PR App Test Check
+
+# On pull requests from forks this workflow can only read. When it fails,
+# pr-app-test-comment.yml posts the comment that asks for the test.
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened, ready_for_review, labeled, unlabeled]
+  merge_group:
+
+permissions:
+  pull-requests: read
+
+jobs:
+  check-app-tested:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify PR body shows a test in the running app
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const EXEMPT_LABEL = 'no app test needed';
+            const SECTION = 'Tested in the app';
+
+            if (context.eventName === 'merge_group') {
+              core.info('Merge group event — app test already checked on the PR');
+              return;
+            }
+
+            // Read the current state, as the event may be older than the last edit.
+            const number = context.payload.pull_request.number;
+            const { data: pr } = await github.rest.pulls.get({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: number,
+            });
+            if (pr.draft) {
+              core.info('Draft — the app test is checked once it is ready for review');
+              return;
+            }
+            if (pr.labels.some((label) => label.name === EXEMPT_LABEL)) {
+              core.info(`Label "${EXEMPT_LABEL}" is set`);
+              return;
+            }
+
+            const files = await github.paginate(github.rest.pulls.listFiles, {
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: number,
+              per_page: 100,
+            });
+            const appFiles = files
+              .filter((file) => file.changes > 0)
+              .map((file) => file.filename)
+              .filter((name) => /^(tuttle|templates|ui\/src|ui\/electron)\//.test(name))
+              .filter((name) => !/(\.md|\.(test|spec)\.tsx?)$/.test(name));
+            // JSON keeps odd file names from being read as workflow commands.
+            core.info(`App files changed: ${JSON.stringify(appFiles)}`);
+            if (appFiles.length === 0) return;
+
+            const body = (pr.body || '').replace(/\r\n/g, '\n').replace(/<!--[\s\S]*?-->/g, '');
+
+            // The section's text, without images and links to uploads.
+            const [, afterHeading = ''] = body.split(new RegExp(`^##[ \\t]+${SECTION}[ \\t]*$`, 'im'));
+            const steps = afterHeading
+              .split(/^#{1,2}[ \t]/m)[0]
+              .replace(/!\[[^\]]*\]\([^)]*\)|<[^>]*>|https?:\/\/\S+/g, '')
+              .trim();
+
+            // Images and videos with a web address; GitHub does not show local paths.
+            const hasMedia = [
+              /!\[[^\]]*\]\(\s*<?https?:\/\//i,
+              /<(img|video)\b[^>]*\bsrc\s*=\s*["']?https?:\/\//i,
+              /https:\/\/github\.com\/user-attachments\/assets\//i,
+            ].some((pattern) => pattern.test(body));
+
+            const missing = [];
+            if (!steps) missing.push(`the steps you took in the app and what you saw, under "## ${SECTION}"`);
+            if (!hasMedia) missing.push('a screenshot or video from that run');
+            if (missing.length === 0) return;
+
+            // pr-app-test-comment.yml looks for the start of this message.
+            core.setFailed(
+              'This PR changes the app, but its description does not show a test in the running app. ' +
+              `Missing: ${missing.join('; ')}. If a user cannot notice the change, ` +
+              `a maintainer can set the label "${EXEMPT_LABEL}".`
+            );
