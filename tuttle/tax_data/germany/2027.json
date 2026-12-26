@@ -3,56 +3,49 @@
     "country_aliases": ["Deutschland"],
     "year": 2027,
     "formula_type": "german_progressive",
-    "source": "§32a EStG 2027 as in the Einkommensteuerreformgesetz 2027, BT-Drs. 21/8235 (government bill, not yet passed); Soli exemption limit unchanged under current law",
+    "source": "§32a EStG 2026 in force for 2027: the Einkommensteuerreformgesetz 2027 (BT-Drs. 21/8235) was not passed (not on the Bundesrat agenda on 18 Dec 2026); replace with the enacted 2027 tariff once published",
     "currency": "EUR",
 
     "income_tax": {
-        "basic_allowance": 12564,
+        "basic_allowance": 12348,
         "zones": [
             {
                 "label": "Tax-free zone",
-                "up_to": 12564,
+                "up_to": 12348,
                 "type": "zero"
             },
             {
                 "label": "Zone 2 (14%–24%)",
                 "up_to": 17799,
                 "type": "quadratic",
-                "reference_offset": 12564,
+                "reference_offset": 12348,
                 "divisor": 10000,
-                "a": 952.24,
+                "a": 914.51,
                 "b": 1400
             },
             {
                 "label": "Zone 3 (24%–42%)",
-                "up_to": 70600,
+                "up_to": 69878,
                 "type": "quadratic",
                 "reference_offset": 17799,
                 "divisor": 10000,
-                "a": 170.74,
+                "a": 173.10,
                 "b": 2397,
-                "c": 993.86
+                "c": 1034.87
             },
             {
                 "label": "Zone 4 (42%)",
-                "up_to": 249999,
+                "up_to": 277825,
                 "type": "linear",
                 "rate": 0.42,
-                "offset": -11241.73
+                "offset": -11135.63
             },
             {
                 "label": "Zone 5 (45%)",
-                "up_to": 279999,
-                "type": "linear",
-                "rate": 0.45,
-                "offset": -18741.70
-            },
-            {
-                "label": "Zone 6 (47%)",
                 "up_to": null,
                 "type": "linear",
-                "rate": 0.47,
-                "offset": -24341.68
+                "rate": 0.45,
+                "offset": -19470.38
             }
         ]
     },
