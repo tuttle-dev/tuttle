@@ -49,6 +49,10 @@ export function InvoicingView() {
   );
   const stageStore = useStageStore("invoice", INVOICE_COLUMNS, defaultColumn);
 
+  // The selection when a load finishes, which may not be the one it started with.
+  const selectedIdRef = useRef<number | null>(null);
+  useEffect(() => { selectedIdRef.current = selected?.id ?? null; }, [selected]);
+
   useEffect(() => { load(navFilter.invoiceId); }, []);
   // An invoice opened from elsewhere (e.g. an overdue task) is scrolled into view once.
   const navScrolled = useRef(false);
@@ -71,7 +75,7 @@ export function InvoicingView() {
         return nb.localeCompare(na);
       });
       setInvoices(sorted);
-      const refreshId = selectId ?? selected?.id;
+      const refreshId = selectId ?? selectedIdRef.current;
       if (refreshId != null) {
         const match = res.data.find((i) => i.id === refreshId);
         setSelected(match ?? null);
@@ -224,7 +228,7 @@ export function InvoicingView() {
                 onDelete={() => handleDelete(selected.id)} deleteError={deleteError}
                 mailError={mailError} onClearMailError={() => setMailError(null)}
                 onReminderCreated={(newId, warning) => { setRenderWarning(warning ?? null); load(newId); }}
-                onRefresh={() => load(selected.id)} />
+                onRefresh={() => load()} />
             ) : (
               <div className="flex flex-col items-center justify-center h-full gap-2 text-tertiary">
                 <FileText size={36} strokeWidth={1.2} /><span className="text-sm">Select an invoice</span>
