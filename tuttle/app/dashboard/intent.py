@@ -12,7 +12,7 @@ from ...kpi import (
     compute_kpis,
     project_budget_status,
 )
-from ...model import Contract, FinancialGoal, Invoice, Project, RecurringExpense, TaxPrepayment
+from ...model import Contract, FinancialGoal, Invoice, Project, RecurringExpense, SalaryTarget, TaxPrepayment
 from ...tax_reserves import convert_invoice, distinct
 from ..core.abstractions import Intent, SQLModelDataSourceMixin
 from ..core.intent_result import IntentResult, fails_with
@@ -69,6 +69,7 @@ class DashboardIntent(OperatingCountryMixin, SQLModelDataSourceMixin, Intent):
             forecast_months=int(forecast_months),
             country=country,
             prepayments=self.query(TaxPrepayment),
+            salary=self.query_the_only(SalaryTarget),
         )
         return IntentResult(was_intent_successful=True, data=data)
 

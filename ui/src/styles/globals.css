@@ -25,6 +25,7 @@
   --color-status-info: #2563b8;
   --color-status-neutral: #5c5c61;
   --color-status-purple: #7446b3;
+  --color-import: var(--color-status-purple); /* imported entries: purple marks what AI has read */
 }
 
 /* Dark palette — activated by .dark on <html> */
@@ -52,6 +53,11 @@
   --color-status-purple: #c0a1f0;
   --color-accent: #84b3f0;
   --color-on-fill: #1d1d1f;
+}
+
+/* Entries imported from a file that needs no AI, such as a vCard. */
+.import-without-ai {
+  --color-import: var(--color-accent);
 }
 
 :root {

@@ -5,6 +5,7 @@ import {
 import { rpc } from "../../api/rpc";
 import { str, num, entity as subEntity, displayName, fullName, initials } from "../../api/entity";
 import { Toolbar, ToolbarButtonPrimary, ToolbarButtonSecondary, ListDetailLayout, LIST_ROW_PADDING } from "../shared/ToolbarButtons";
+import { ListRow } from "../shared/SelectableList";
 import { EditableClientContactRole } from "../shared/EditableClientContactRole";
 import { EmptyStateIntro } from "../shared/EmptyStateIntro";
 import { DetailHeader, DetailAction, DetailDeleteAction, DetailSubmit, DETAIL_PANE } from "../shared/DetailHeader";
@@ -17,6 +18,7 @@ import { FormField } from "../shared/FormField";
 import { ParsedCard, AiField } from "../shared/ParsedCard";
 import { useFieldRequirements } from "../../hooks/useFieldRequirements";
 import { useAutoSelect } from "../../hooks/useAutoSelect";
+import { useListSelection } from "../../hooks/useListSelection";
 import { useAcceptParsed } from "../../hooks/useAcceptParsed";
 import { useEditFromNavigation } from "../../hooks/useEditFromNavigation";
 import { useNavigation } from "../shared/NavigationContext";
@@ -148,6 +150,9 @@ export function ClientsView() {
     enabled: mode === "view",
     preferred: navFilter.clientId != null ? (c) => c.id === navFilter.clientId : undefined,
   });
+  const selection = useListSelection({
+    kind: "clients", rows: filtered, keyOf: (c) => c.id, detail: { shown: selected, show: selectClient }, enabled: mode === "view",
+  });
   useEditFromNavigation(navFilter, navFilter.clientId, selected?.id, () => setMode("edit"));
 
   return (
@@ -167,15 +172,11 @@ export function ClientsView() {
       ) : clients.length === 0 && mode === "view" ? (
         <EmptyStateIntro icon={Building2} description="A client is a company or person you do business with. Add clients to link them to contracts and invoices." />
       ) : (
-      <ListDetailLayout
+      <ListDetailLayout selection={selection}
         footer={<>{filtered.length} client{filtered.length !== 1 ? "s" : ""}</>}
         list={filtered.length === 0
           ? <div className="p-4 text-sm text-center text-tertiary">No matches.</div>
-          : filtered.map((c) => (
-            <ClientRow key={c.id} client={c}
-              isSelected={selected?.id === c.id && mode !== "create" && mode !== "import"}
-              onSelect={() => selectClient(c)} />
-          ))
+          : filtered.map((c) => <ClientRow key={c.id} client={c} />)
         }
         detail={mode === "import" ? (
             <DocumentImportPanel title="Import Clients from Document" noun="client" count={parsedClients.length}
@@ -212,17 +213,13 @@ export function ClientsView() {
 
 /* ---------- List row ---------- */
 
-function ClientRow({ client, isSelected, onSelect }: {
-  client: Entity; isSelected: boolean; onSelect: () => void;
-}) {
+function ClientRow({ client }: { client: Entity }) {
   const name = str(client, "name");
   const ic = subEntity(client, "invoicing_contact");
   const contactName = ic ? displayName(ic) : "";
 
   return (
-    <button onClick={onSelect}
-      className={`w-full text-left ${LIST_ROW_PADDING} border-b border-border-subtle transition-colors flex items-center gap-3
-        ${isSelected ? "bg-bg-selected" : "hover:bg-bg-hover"}`}>
+    <ListRow rowKey={client.id} className={`${LIST_ROW_PADDING} flex items-center gap-3`}>
       <div className="w-9 h-9 rounded-full bg-bg-card flex items-center justify-center text-sm font-semibold text-secondary shrink-0">
         {initials(client)}
       </div>
@@ -230,7 +227,7 @@ function ClientRow({ client, isSelected, onSelect }: {
         <div className="text-sm font-medium truncate">{name}</div>
         {contactName && <div className="text-xs text-tertiary truncate">{contactName}</div>}
       </div>
-    </button>
+    </ListRow>
   );
 }
 

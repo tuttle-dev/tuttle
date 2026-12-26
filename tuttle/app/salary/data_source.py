@@ -1,16 +1,16 @@
 """Data-access layer for the Salary feature."""
 
-from typing import List
+from typing import List, Optional
 
 import sqlmodel
 
-from ...model import RecurringExpense
+from ...model import RecurringExpense, SalaryTarget
 from ..core.abstractions import SQLModelDataSourceMixin
 from ..core.intent_result import IntentResult, fails_with
 
 
 class SalaryDataSource(SQLModelDataSourceMixin):
-    """CRUD operations for RecurringExpense records."""
+    """Reads and writes the recurring expenses and the salary the user set."""
 
     def __init__(self):
         super().__init__()
@@ -38,5 +38,23 @@ class SalaryDataSource(SQLModelDataSourceMixin):
                     error_msg=f"Expense with id={expense_id} not found.",
                 )
             session.delete(expense)
+            session.commit()
+        return IntentResult(was_intent_successful=True)
+
+    def get_salary_target(self) -> Optional[SalaryTarget]:
+        """The salary the user set, or ``None`` if they have not set one."""
+        return self.query_the_only(SalaryTarget)
+
+    @fails_with("Failed to save your salary", append_exception=True)
+    def save_salary_target(self, target: SalaryTarget) -> IntentResult[SalaryTarget]:
+        """Set the salary, replacing the one set before."""
+        self.store(target)
+        return IntentResult(was_intent_successful=True, data=target)
+
+    @fails_with("Failed to clear your salary", append_exception=True)
+    def delete_salary_target(self) -> IntentResult:
+        """Forget the salary the user set, if there is one."""
+        with self.create_session() as session:
+            session.exec(sqlmodel.delete(SalaryTarget))
             session.commit()
         return IntentResult(was_intent_successful=True)

@@ -2,6 +2,8 @@ import { ChevronDown, Search } from "lucide-react";
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { tint, onTint } from "./status-colors";
+import type { ListSelection } from "../../hooks/useListSelection";
+import { SelectableList, SelectionFooter, SelectionSummary } from "./SelectableList";
 
 /* ── Layout constants ─────────────────────────────────────────────────── */
 
@@ -11,20 +13,24 @@ export const LIST_ROW_PADDING = "px-4 py-3.5";
 
 /* ── List / Detail split layout ───────────────────────────────────────── */
 
-export function ListDetailLayout({ list, detail, footer }: {
+/** A list of `ListRow`s next to the details of the selected one, or what can be done with several. */
+export function ListDetailLayout({ selection, list, detail, footer }: {
+  selection: ListSelection;
   list: ReactNode;
   detail: ReactNode;
-  footer?: ReactNode;
+  footer: ReactNode;
 }) {
   return (
     <div className="flex flex-1 overflow-hidden">
       <div data-list-pane className={`${LIST_PANEL_WIDTH} shrink-0 flex flex-col overflow-hidden border-r border-border-subtle`}>
-        <div className="flex-1 overflow-y-auto">{list}</div>
-        {footer && (
-          <div className={`${LIST_ROW_PADDING} text-xs text-tertiary border-t border-border-subtle`}>{footer}</div>
-        )}
+        <SelectableList selection={selection} className="flex-1 overflow-y-auto">{list}</SelectableList>
+        <div className={`${LIST_ROW_PADDING} text-xs text-tertiary border-t border-border-subtle`}>
+          <SelectionFooter selection={selection}>{footer}</SelectionFooter>
+        </div>
       </div>
-      <div className="flex-1 overflow-y-auto">{detail}</div>
+      <div data-detail-pane className="flex-1 overflow-y-auto">
+        {selection.keys.length > 1 ? <SelectionSummary selection={selection} /> : detail}
+      </div>
     </div>
   );
 }
@@ -79,7 +85,7 @@ export function Toolbar({ title, actions, center, right, search }: {
       {search && (
         <div className="relative">
           <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted" />
-          <input type="text" placeholder={search.placeholder ?? "Search…"} value={search.value}
+          <input type="text" data-list-search placeholder={search.placeholder ?? "Search…"} value={search.value}
             onChange={(e) => search.onChange(e.target.value)}
             className="pl-8 pr-3 py-1.5 rounded-md text-sm outline-none w-44 bg-bg-card text-primary border border-border-subtle placeholder:text-muted" />
         </div>
@@ -187,7 +193,7 @@ function ToolbarFilterMenu<T extends string>(props: Parameters<typeof ToolbarFil
   useEffect(() => {
     if (!open) return;
     const onMouseDown = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
-    const onKeyDown = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    const onKeyDown = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); setOpen(false); } };
     document.addEventListener("mousedown", onMouseDown);
     document.addEventListener("keydown", onKeyDown);
     return () => {
