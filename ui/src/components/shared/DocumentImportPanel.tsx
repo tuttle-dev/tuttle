@@ -4,15 +4,16 @@ import { DocumentDropzone } from "./DocumentDropzone";
 
 /**
  * Detail-pane panel for importing one entity type from a document with AI,
- * or from another file that is dropped on the view's own `fileDropzone`.
+ * from another file that is dropped on the view's own `fileDropzone`, or from `otherSource`.
  * `children` are the approval cards for the `count` parsed items.
  */
-export function DocumentImportPanel({ title, icon = <Sparkles size={18} className="text-status-purple" />, noun, fileDropzone, readByAI = true, count, parsing, parseError, onFileSelected, onAcceptAll, onClose, children }: {
+export function DocumentImportPanel({ title, icon = <Sparkles size={18} className="text-status-purple" />, noun, fileDropzone, otherSource, readByAI = true, count, parsing, parseError, onFileSelected, onAcceptAll, onClose, children }: {
   title: string;
   icon?: ReactNode;
   /** Singular, lower-case entity name, e.g. "client". */
   noun: string;
   fileDropzone?: ReactNode;
+  otherSource?: ReactNode;
   /** Whether the parsed items come from AI, which their colour shows. */
   readByAI?: boolean;
   count: number;
@@ -46,6 +47,8 @@ export function DocumentImportPanel({ title, icon = <Sparkles size={18} classNam
           <DocumentDropzone hint={`PDF, TXT, or Markdown — AI will extract ${noun}s`} onFileSelected={onFileSelected} />
         </div>
       )}
+
+      {count === 0 && !parsing && otherSource}
 
       {parsing && (
         <div className="flex items-center justify-center gap-3 py-10">

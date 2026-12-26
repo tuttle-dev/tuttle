@@ -1,7 +1,10 @@
 import base64
+from typing import Optional
 
 from loguru import logger
 
+from ...macos_contacts import export_contacts, list_contact_lists, open_contacts_privacy_settings
+from ...macos_helper import DeveloperToolsMissingError
 from ...model import Address, ClientContact, Contact
 from ...vcard import read_vcard
 from ..core.abstractions import CrudIntent
@@ -11,6 +14,25 @@ _NO_CONTACTS_IN_VCARD = (
     "No contacts could be read from {name}. Export them again from your address book as a vCard (.vcf) file and import that."
 )
 _DAMAGED_VCARD = "{name} is damaged in places. Compare the contacts with your address book before you accept them."
+_NO_CONTACTS_ACCESS = "Tuttle has no access to your contacts. Allow it in System Settings, then try again."
+_CONTACTS_UNREADABLE = "Your contacts could not be read. Try again, or export them as a vCard (.vcf) file and import that."
+_NO_DEVELOPER_TOOLS = (
+    "Running from source, Tuttle needs Apple's developer tools to read your contacts. "
+    'Run "xcode-select --install" in the Terminal, then try again.'
+)
+_EMPTY_LIST = "This list has no contacts. Choose another one."
+
+
+def _system_contacts_error(ex: Exception) -> IntentResult:
+    """Say what to do when the Contacts app of the Mac can't be read."""
+    if isinstance(ex, PermissionError):
+        message = _NO_CONTACTS_ACCESS
+    elif isinstance(ex, DeveloperToolsMissingError):
+        message = _NO_DEVELOPER_TOOLS
+    else:
+        logger.exception(ex)
+        message = _CONTACTS_UNREADABLE
+    return IntentResult(was_intent_successful=False, error_msg=message)
 
 
 class ContactsIntent(CrudIntent):
@@ -84,6 +106,28 @@ class ContactsIntent(CrudIntent):
         return IntentResult(
             was_intent_successful=True, data=contacts, warning="" if is_complete else _DAMAGED_VCARD.format(name=name)
         )
+
+    def list_system_lists(self) -> IntentResult:
+        """Return the lists of the Contacts app on a Mac, and whether Tuttle may read them."""
+        try:
+            return IntentResult(was_intent_successful=True, data=list_contact_lists())
+        except Exception as ex:
+            return _system_contacts_error(ex)
+
+    def read_system_list(self, list_id: Optional[str] = None) -> IntentResult:
+        """Return the contacts in a list of the Contacts app, or all of them, for review. Nothing is saved."""
+        try:
+            contacts = read_vcard(export_contacts(list_id)).contacts
+        except Exception as ex:
+            return _system_contacts_error(ex)
+        if not contacts:
+            return IntentResult(was_intent_successful=False, error_msg=_EMPTY_LIST)
+        return IntentResult(was_intent_successful=True, data=contacts)
+
+    def open_system_settings(self) -> IntentResult:
+        """Open the page of System Settings where access to the contacts is allowed."""
+        open_contacts_privacy_settings()
+        return IntentResult(was_intent_successful=True)
 
     def _validated_save(self, contact: Contact) -> IntentResult:
         if contact.address and contact.address.is_empty:

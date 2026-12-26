@@ -15,6 +15,7 @@ from ...eventkit_bridge import (
     list_calendars_with_status,
     open_calendar_privacy_settings,
 )
+from ...macos_helper import DeveloperToolsMissingError
 from ..core.abstractions import Intent
 from ..core.intent_result import IntentResult
 from ..projects.intent import ProjectsIntent
@@ -34,6 +35,10 @@ from .data_source import (
 _MISSING_ENTRY = "This entry no longer exists. Reload the calendar and try again."
 _NO_CALENDAR_ACCESS = "Tuttle has no access to your calendars. Allow it in System Settings, then try again."
 _CALENDAR_UNREADABLE = "The calendar could not be read. Details are in the application log."
+_NO_DEVELOPER_TOOLS = (
+    "Running from source, Tuttle needs Apple's developer tools to read your calendars. "
+    'Run "xcode-select --install" in the Terminal, then try again.'
+)
 _CALENDAR_GONE = "This calendar no longer exists. Disconnect it and import another one."
 _ICS_UNREADABLE = "{name} could not be read as a calendar. Export the calendar again as an .ics file and import that."
 _CACHE_NOT_SAVED = (
@@ -108,6 +113,8 @@ def _fetch_system_calendar(calendar_id, from_date, to_date) -> tuple[Optional[Da
         return None, _NO_CALENDAR_ACCESS
     except CalendarNotFoundError:
         return None, _CALENDAR_GONE
+    except DeveloperToolsMissingError:
+        return None, _NO_DEVELOPER_TOOLS
     except Exception as ex:
         logger.exception(ex)
         return None, _CALENDAR_UNREADABLE
@@ -250,6 +257,12 @@ class TimeTrackingIntent(Intent):
             return IntentResult(
                 was_intent_successful=True,
                 data=list_calendars_with_status(),
+            )
+        except DeveloperToolsMissingError:
+            return IntentResult(
+                was_intent_successful=False,
+                data={"calendars": [], "auth_status": "unknown"},
+                error_msg=_NO_DEVELOPER_TOOLS,
             )
         except Exception as ex:
             logger.exception(ex)

@@ -23,6 +23,7 @@ import { useListSelection } from "../../hooks/useListSelection";
 import { useAcceptParsed } from "../../hooks/useAcceptParsed";
 import type { Entity } from "../../api/types";
 import { hasNameOrCompany } from "./contactRules";
+import { SystemContacts } from "./SystemContacts";
 
 type Mode = "view" | "edit" | "create" | "import";
 
@@ -161,6 +162,14 @@ export function ContactsView() {
     setParsing(false);
   }
 
+  async function handleSystemList(listId: string | null) {
+    setReadByAI(false);
+    setParseError(null);
+    const res = await rpc<ParsedContact[]>("contacts.read_system_list", { list_id: listId });
+    if (res.ok && res.data) setParsedContacts(res.data);
+    else setParseError(res.error || "Your contacts could not be read.");
+  }
+
   const { accept, acceptAll } = useAcceptParsed({
     entries: parsedContacts, setEntries: setParsedContacts, save: (contact) => rpc("contacts.save", { contact }),
     nameOf: parsedName, setError: setParseError, reload: load, close: () => setMode("view"),
@@ -223,6 +232,9 @@ export function ContactsView() {
                 <DocumentDropzone title="Drop a vCard here" hint=".vcf from any address book" extensions={[".vcf"]}
                   onFileSelected={(file) => handleFileImport(file, false)} />
               }
+              otherSource={window.tuttle?.platform === "darwin" && (
+                <SystemContacts onChoose={handleSystemList} onError={setParseError} />
+              )}
               readByAI={readByAI}
               count={parsedContacts.length}
               parsing={parsing}
