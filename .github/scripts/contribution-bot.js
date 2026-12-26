@@ -56,9 +56,8 @@ function advice(docs) {
   const later = 'The remaining tests run once this passes.';
   return {
     'check-template':
-      `Complete the checklist in the description: every item of the [template](${docs}/.github/PULL_REQUEST_TEMPLATE.md?plain=1) ` +
-      'with its text unchanged, and every box ticked. Work through each item, also those with a condition: do what it says, ' +
-      'or make sure that it does not apply to your change, then tick it. The log names what is missing.',
+      `Complete the checklist in the description: copy every item of the [template](${docs}/.github/PULL_REQUEST_TEMPLATE.md?plain=1) ` +
+      'unchanged, do what applies to your change, then tick them all. The log names what is missing.',
     'Lint with ruff':
       `Fix the code style: run \`uv run ruff check --fix .\` and \`uv run ruff format .\`, and commit the result. ${later}`,
     'TypeScript type-check': `Fix the type errors that \`cd ui && npx tsc --noEmit\` shows. ${later}`,

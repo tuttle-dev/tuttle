@@ -9,17 +9,16 @@ Automated account: <what it does and who runs it>, model: <name and version, or 
 ## Tested in the app
 
 <!--
-Run the desktop app (`just dev`) and use your change as a user would, by hand or with automation that operates the real app. Unit tests are not enough.
-List the steps you took and what you saw, and add a screenshot or video from that run. Use the demo data only.
-Remove this section if the PR does not change the app (docs, CI, tests).
+Run the app (`just dev`) with the demo data and use your change as a user would.
+If your change does not touch the app, check that it starts and its main views load.
+List your steps and what you saw, with a screenshot or video if your change is visible in the app.
 -->
 
 ## Checklist
 
 <!--
-Work through every item, also those with a condition ("If my change ...", "where appropriate").
-Do what it says, or make sure that it does not apply to your change. Tick it in both cases.
-Only a PR with every item ticked can be merged. You can add a note after an item.
+Work through every item and do what applies. Then tick every item, also those whose condition does not apply.
+Change nothing else here. Remarks go in the summary.
 -->
 
 - [ ] I have read the [Contributing guide](../CONTRIBUTING.md).

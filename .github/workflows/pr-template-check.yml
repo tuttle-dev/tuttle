@@ -60,23 +60,20 @@ jobs:
               return;
             }
 
-            // A note may follow the item's text, but the text itself must be unchanged.
+            // The text must be unchanged, without notes: a remark such as "not done" would undo the tick.
             const present = checkboxItems(body.slice(start));
             const lines = (items) => items.map((item) => `- [ ] ${item}`).join('\n');
-            const missing = required.filter((item) => !present.some((p) => p.text.startsWith(item)));
+            const missing = required.filter((item) => !present.some((p) => p.text === item));
             const unticked = required.filter((item) => !missing.includes(item) &&
-              !present.some((p) => p.ticked && p.text.startsWith(item)));
+              !present.some((p) => p.ticked && p.text === item));
             const problems = [];
             if (missing.length > 0) {
-              problems.push(
-                `The checklist in the PR body lacks ${missing.length} of the ${required.length} items ` +
-                `of the PR template. Copy these lines into it unchanged:\n${lines(missing)}`
-              );
+              problems.push(`These checklist items are missing or their text was changed. Copy them unchanged:\n${lines(missing)}`);
             }
             if (unticked.length > 0) {
               problems.push(
-                'Work through every item of the checklist, also those with a condition. Do what these items say, ' +
-                `or make sure that they do not apply to your change. Tick them in both cases:\n${lines(unticked)}`
+                'These checklist items are not ticked. Do what applies to your change, then tick them, ' +
+                `also those whose condition does not apply:\n${lines(unticked)}`
               );
             }
             if (problems.length > 0) core.setFailed(problems.join('\n\n'));
