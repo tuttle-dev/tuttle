@@ -66,12 +66,37 @@ class InvoicingDataSource(SQLModelDataSourceMixin):
             )
 
     def delete_invoice_by_id(self, invoice_id):
-        """Deletes an invoice by id
+        """Deletes an invoice by id and every reminder created from it.
+
+        A reminder is shown only below the invoice it chases, so leaving its
+        descendants behind would hide them as still overdue. They are deleted
+        first, deepest reminder first, within one transaction.
 
         Args:
             invoice_id (int): the id of the invoice to delete
         """
-        self.delete_by_id(Invoice, invoice_id)
+        with self.create_session() as session:
+            ordered_ids: List[int] = []
+            visited: Set[int] = set()
+
+            def collect_reminders(parent_id: int) -> None:
+                if parent_id in visited:
+                    return
+                visited.add(parent_id)
+                child_ids = session.exec(
+                    sqlmodel.select(Invoice.id).where(Invoice.reminder_for_id == parent_id)
+                ).all()
+                for child_id in child_ids:
+                    collect_reminders(child_id)
+                ordered_ids.append(parent_id)
+
+            collect_reminders(invoice_id)
+            for delete_id in ordered_ids:
+                invoice = session.get(Invoice, delete_id)
+                if invoice is None:
+                    raise ValueError(f"Invoice with id={delete_id} not found")
+                session.delete(invoice)
+            session.commit()
 
     def save_invoice(
         self,
