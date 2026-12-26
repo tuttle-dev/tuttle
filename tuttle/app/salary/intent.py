@@ -1,14 +1,20 @@
 """Business logic for the Salary feature."""
 
+import datetime
+from decimal import Decimal
+
 from pydantic import ValidationError
 
-from ...fx import primary_currency, validate_currency_code
-from ...model import Invoice, RecurringExpense
-from ...tax_reserves import compute_effective_salary
+from ...fx import convert, primary_currency, validate_currency_code
+from ...model import Invoice, RecurringExpense, SalaryTarget
+from ...tax_reserves import compute_effective_salary, salary_in_currency
 from ..core.abstractions import Intent, SQLModelDataSourceMixin, coerce_dates, validation_error_message
 from ..core.intent_result import IntentResult, fails_with
 from ..core.operating_country import OperatingCountryMixin
 from .data_source import SalaryDataSource
+
+# In euros. Only sets how far the dial goes when there is no income to go by.
+_TYPICAL_SALARY = Decimal(4000)
 
 
 class SalaryIntent(OperatingCountryMixin, SQLModelDataSourceMixin, Intent):
@@ -24,7 +30,11 @@ class SalaryIntent(OperatingCountryMixin, SQLModelDataSourceMixin, Intent):
 
     @fails_with("Failed to compute effective salary", append_exception=True)
     def get_effective_salary(self) -> IntentResult:
-        """Compute the effective salary range."""
+        """Compute the effective salary range, and give the salary the user set.
+
+        ``salary_target`` is None until the user sets one. Its amount is None
+        when it was set in another currency and there is no exchange rate.
+        """
         invoices = self.query(Invoice)
         expenses_result = self._data_source.get_all_expenses()
         expenses = expenses_result.data if expenses_result.was_intent_successful else []
@@ -38,15 +48,42 @@ class SalaryIntent(OperatingCountryMixin, SQLModelDataSourceMixin, Intent):
             country=country,
             currency=currency,
         )
+        target = self._data_source.get_salary_target()
+        today = datetime.date.today()
         return IntentResult(
             was_intent_successful=True,
             data={
                 "salary": salary,
+                "salary_target": target
+                and {
+                    "amount": salary_in_currency(target, currency, today),
+                    "set_amount": target.amount,
+                    "set_currency": target.currency,
+                },
+                "typical_salary": convert(_TYPICAL_SALARY, "EUR", currency, today) or _TYPICAL_SALARY,
                 "currency": currency,
                 "country": country,
                 "country_supported": salary.tax_unavailable_reason is None,
             },
         )
+
+    def set_salary(self, amount: float) -> IntentResult:
+        """Set what the user pays themselves each month, in the currency amounts are shown in.
+
+        The cash flow forecast counts it from next month on.
+        """
+        try:
+            target = SalaryTarget.model_validate({"amount": amount, "currency": self._get_tax_currency(self._get_country())})
+            target.validate_amount()
+        except ValidationError as exc:
+            return IntentResult(was_intent_successful=False, error_msg=validation_error_message(exc), exception=exc)
+        except ValueError as exc:
+            return IntentResult(was_intent_successful=False, error_msg=str(exc))
+        return self._data_source.save_salary_target(target)
+
+    def clear_salary(self) -> IntentResult:
+        """Forget the salary the user set: the cash flow forecast then counts none."""
+        return self._data_source.delete_salary_target()
 
     def get_expenses(self) -> IntentResult:
         """Return all recurring expenses."""

@@ -9,7 +9,7 @@ import pandas
 from pandas import DataFrame
 
 from .fx import convert, primary_currency, rate
-from .model import Contract, Invoice, Project, RecurringExpense, TaxPrepayment
+from .model import Contract, Invoice, Project, RecurringExpense, SalaryTarget, TaxPrepayment
 from .tax_prepayments import in_currency, prepaid_total, prepayments_for
 from .tax_reserves import (
     _dynamic_lines,
@@ -20,6 +20,7 @@ from .tax_reserves import (
     convert_invoice,
     distinct,
     planned_work_label,
+    salary_in_currency,
 )
 from .time import TimeUnit
 from .timetracking import drop_completed, drop_invoiced, event_hours
@@ -567,6 +568,7 @@ def cash_flow_series(
     country: str = "",
     today: Optional[datetime.date] = None,
     prepayments: Optional[List[TaxPrepayment]] = None,
+    salary: Optional[SalaryTarget] = None,
 ) -> dict:
     """Project monthly cash inflows, expense outflows, and cumulative balance.
 
@@ -587,6 +589,9 @@ def cash_flow_series(
       month it is due. The reserves then only cover the part of the tax year's
       income tax that its prepayments leave open, so no tax is counted twice.
       For a coming year, that is the tax on the income forecast for all of it.
+    - Outflows from the *salary* the user set, from next month on: the current
+      month leaves out the invoices already paid, which this month's salary is
+      paid from. It is paid out of taxed income, so it lowers no tax or contribution.
     - Net flow and running cumulative balance across the forecast window.
 
     Empty buckets are included so the time axis stays continuous. Amounts
@@ -619,6 +624,7 @@ def cash_flow_series(
             "outflow": 0.0,
             "outflow_prepayments": 0.0,  # the part of outflow that is income tax prepayments
             "prepayments_assumed": False,  # whether that part repeats an earlier year's amounts
+            "outflow_salary": 0.0,  # the part of outflow that is the user's salary
             "net": 0.0,
             "balance": 0.0,
             "is_current": p == current_period,
@@ -760,7 +766,8 @@ def cash_flow_series(
         prepaid = prepaid_total(prepayments_for(year, entered, country), currency, left_out)
         open_part[year] = max(Decimal(0), 1 - prepaid / year_tax) if year_tax else Decimal(1)
 
-    # 6. Net flow, cumulative balance, and summary totals
+    # 6. Net flow with the salary paid, cumulative balance, and summary totals
+    monthly_salary = salary_in_currency(salary, currency, today, left_out) or Decimal(0)
     running_balance = 0.0
     rows = []
     previous_year = None
@@ -777,7 +784,9 @@ def cash_flow_series(
         # What the prepayments cover leaves the account on their due dates instead.
         tax_reserve = (month_tax[period] * open_part[period.year]).quantize(Decimal("0.01"))
         total_outflow = fixed + dyn_deductible + tax_reserve + dyn_nondeductible
-        row["outflow"] = round(float(total_outflow) + row["outflow_prepayments"], 2)
+        if period > current_period:
+            row["outflow_salary"] = round(float(monthly_salary), 2)
+        row["outflow"] = round(float(total_outflow) + row["outflow_prepayments"] + row["outflow_salary"], 2)
 
         net = round(row["inflow_total"] - row["outflow"], 2)
         row["net"] = net
