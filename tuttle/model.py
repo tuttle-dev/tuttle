@@ -1861,6 +1861,27 @@ class TaxPrepayment(RpcMixin, SQLModel, table=True):
             )
 
 
+class SalaryTarget(SQLModel, table=True):
+    """What the user decided to pay themselves each month, after tax (at most one row).
+
+    A decision, not an estimate: there is no row until the user sets a salary.
+    """
+
+    id: int = Field(default=1, primary_key=True, description="Always 1, so that there is only one.")
+    amount: Decimal = Field(
+        description="Amount per month, in the given currency.",
+        sa_column=sqlalchemy.Column(sqlalchemy.Numeric(12, 2), nullable=False),
+    )
+    currency: str = Field(default="EUR", description="ISO 4217 currency code.")
+
+    def validate_amount(self) -> None:
+        """Reject an amount that is no salary. Raises ``ValueError`` with a message for the user."""
+        if self.amount <= 0:
+            raise ValueError("A salary must be more than 0. Choose a higher amount, or clear the salary.")
+        if self.amount >= 10**10:  # what the column holds
+            raise ValueError("A salary cannot have more than 10 digits before the decimal point. Choose a lower amount.")
+
+
 def _share_of_month_before(day: datetime.date) -> Decimal:
     """The part of *day*'s month that is over when *day* begins: 0 on the first."""
     return Decimal(day.day - 1) / calendar.monthrange(day.year, day.month)[1]
