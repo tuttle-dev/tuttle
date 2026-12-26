@@ -257,9 +257,13 @@ class TestIssuing:
     """The invoice always gets its PDF; the XML is only in it when it is valid."""
 
     @staticmethod
-    def _attachments(result) -> dict:
+    def _pdf(result) -> PdfReader:
+        """The PDF of the invoice that was created."""
+        return PdfReader(get_data_dir() / "Invoices" / result.data.file_name)
+
+    def _attachments(self, result) -> dict:
         """The files embedded in the PDF of the invoice that was created."""
-        return PdfReader(get_data_dir() / "Invoices" / result.data.file_name).attachments
+        return self._pdf(result).attachments
 
     def test_the_pdf_carries_the_xrechnung(self, issue):
         """The profile used to leave the invoice without a PDF."""
@@ -267,8 +271,23 @@ class TestIssuing:
 
         assert result.was_intent_successful, result.error_msg
         assert not result.warning
-        (xml,) = self._attachments(result)["factur-x.xml"]
+        (xml,) = self._attachments(result)["xrechnung.xml"]
         assert b"xrechnung_3.0" in xml
+
+    @pytest.mark.parametrize(
+        ("profile", "name"), [("XRECHNUNG", "xrechnung.xml"), ("EN16931", "factur-x.xml"), ("BASIC", "factur-x.xml")]
+    )
+    def test_the_attachment_has_the_name_of_its_profile(self, issue, profile, name):
+        """ZUGFeRD sets the name, and the list of files, the file's entry and the metadata have to agree."""
+        AppDatabase().set_setting(PreferencesStorageKeys.e_invoice_profile_key.value, profile)
+
+        pdf = self._pdf(issue(_contract()))
+
+        assert list(pdf.attachments) == [name]
+        entry = pdf.root_object["/AF"][0].get_object()
+        assert (entry["/F"], entry["/UF"]) == (name, name)
+        metadata = pdf.root_object["/Metadata"].get_data().decode()
+        assert re.findall(r"[\w-]+\.xml\b", metadata) == [name]
 
     def test_without_a_buyer_reference_a_warning_says_so(self, issue):
         """The PDF is written, without data an authority would reject."""
