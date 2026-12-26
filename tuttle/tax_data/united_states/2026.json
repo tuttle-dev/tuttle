@@ -55,5 +55,21 @@
         "standard_rate": 0.0,
         "reduced_rate": 0.0,
         "comment": "US has no federal VAT; sales tax varies by state"
+    },
+
+    "prepayments": {
+        "source": "IRS Form 1040-ES (estimated tax)",
+        "comment": "Estimated tax also covers self-employment tax, which the income tax estimate leaves out",
+        "schedules": [
+            {
+                "label": "Quarterly",
+                "instalments": [
+                    {"due": "04-15"},
+                    {"due": "06-15"},
+                    {"due": "09-15"},
+                    {"due": "01-15", "next_year": true}
+                ]
+            }
+        ]
     }
 }
