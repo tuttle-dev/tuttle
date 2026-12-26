@@ -19,7 +19,7 @@ def test_resolved_render_options_includes_qr_code_preference():
     intent._preferences_intent = prefs
     intent._user_data_source = user_ds
 
-    invoice = SimpleNamespace(client=SimpleNamespace(country="Germany"))
+    invoice = SimpleNamespace(client=SimpleNamespace(country="Germany", language="en"))
     with patch("tuttle.app.invoicing.intent.AppDatabase") as db_cls:
         db_cls.return_value.get_setting.return_value = None
         opts = intent._resolved_render_options(invoice)
