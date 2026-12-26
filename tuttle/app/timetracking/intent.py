@@ -174,6 +174,17 @@ class TimeTrackingIntent(Intent):
             df = df[df["tag"] == project_tag]
         return IntentResult(was_intent_successful=True, data=df_to_records(df))
 
+    def get_entries(self) -> IntentResult:
+        """Every time entry as the month view lists it, with the title of its ``project``."""
+        projects = ProjectsIntent().get_all()
+        if not projects.was_intent_successful:
+            return projects
+        tag_to_title, tag_to_workday = _project_tag_maps(projects.data)
+        entries = df_to_records(self._timetracking_data_frame_source.get_data_frame(), tag_to_workday)
+        for entry in entries:
+            entry["project"] = tag_to_title.get(entry["tag"], "")
+        return IntentResult(was_intent_successful=True, data=entries)
+
     def get_calendar_data(self, year=None, month=None, project_tag=None) -> IntentResult:
         if year is None:
             year = datetime.date.today().year

@@ -633,7 +633,7 @@ export function OnboardingWizard({ open, onClose, onSubmit, onDemo, loading, ove
 
   if (overlay) {
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+      <div data-modal className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
         <div className="bg-bg-sidebar rounded-xl shadow-2xl w-full max-w-lg mx-4 max-h-[85vh] flex flex-col overflow-hidden">
           {content}
         </div>

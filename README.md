@@ -94,6 +94,10 @@ What you can safely pay yourself each month, after taxes and recurring expenses.
 
 Key events in chronological order, and a to-do list that fills itself from rules you set, such as "30 days before a contract ends" or "every quarter".
 
+### Copy & Export
+
+Select rows in any list, then copy them as text or export them to Excel, CSV, or PDF.
+
 ### AI Document Import
 
 Drop an invoice or contract PDF and Tuttle extracts the data — with a local model via Ollama, or any OpenAI-compatible provider.

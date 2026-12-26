@@ -10,6 +10,7 @@ import { ProgressBar } from "../shared/ProgressBar";
 import { ViewModeToggle } from "../shared/ViewModeToggle";
 import { KanbanBoard, useStageStore, type BoardColumn } from "../shared/KanbanBoard";
 import { Toolbar, ToolbarButtonPrimary, ToolbarButtonSecondary, ToolbarFilterGroup, ListDetailLayout, LIST_ROW_PADDING } from "../shared/ToolbarButtons";
+import { ListRow } from "../shared/SelectableList";
 import { useNavigation } from "../shared/NavigationContext";
 import { EmptyStateIntro } from "../shared/EmptyStateIntro";
 import { DetailHeader, DetailAction, DetailDeleteAction, DetailSubmit, DETAIL_PANE } from "../shared/DetailHeader";
@@ -21,6 +22,7 @@ import { FormField } from "../shared/FormField";
 import { ParsedCard, AiField } from "../shared/ParsedCard";
 import { useFieldRequirements } from "../../hooks/useFieldRequirements";
 import { useAutoSelect } from "../../hooks/useAutoSelect";
+import { useListSelection } from "../../hooks/useListSelection";
 import { useAcceptParsed } from "../../hooks/useAcceptParsed";
 import { useEditFromNavigation } from "../../hooks/useEditFromNavigation";
 import type { Entity } from "../../api/types";
@@ -197,6 +199,9 @@ export function ProjectsView() {
     preferred: navFilter.projectId != null ? (p) => p.id === navFilter.projectId
       : navFilter.contractId != null ? (p) => num(p, "contract_id") === navFilter.contractId : undefined,
   });
+  const selection = useListSelection({
+    kind: "projects", rows: filtered, keyOf: (p) => p.id, detail: { shown: selected, show: selectProject }, enabled: mode === "view",
+  });
   useEditFromNavigation(navFilter, navFilter.projectId, selected?.id, () => setMode("edit"));
 
   function moveToColumn(id: number, colId: string) {
@@ -230,17 +235,14 @@ export function ProjectsView() {
       ) : projects.length === 0 && mode === "view" ? (
         <EmptyStateIntro icon={FolderKanban} description="A project is a unit of work you do under a contract. Track time against projects to generate invoices." />
       ) : viewMode === "list" ? (
-        <ListDetailLayout
+        <ListDetailLayout selection={selection}
           footer={<>{filtered.length} project{filtered.length !== 1 ? "s" : ""}</>}
           list={filtered.length === 0
             ? <div className="p-4 text-sm text-center text-tertiary">No matches.</div>
             : filtered.map((p) => {
-              const isSelected = selected?.id === p.id && mode === "view";
-              const isHighlighted = !isSelected && navFilter.contractId != null && num(p, "contract_id") === navFilter.contractId;
               return (
-                <button key={p.id} onClick={() => selectProject(p)}
-                  className={`w-full text-left ${LIST_ROW_PADDING} border-b transition-colors flex items-center gap-3
-                    ${isSelected ? "bg-bg-selected border-border-subtle" : isHighlighted ? "bg-accent/10 border-accent/30" : "border-border-subtle hover:bg-bg-hover"}`}>
+                <ListRow key={p.id} rowKey={p.id} className={`${LIST_ROW_PADDING} flex items-center gap-3`}
+                  highlighted={navFilter.contractId != null && num(p, "contract_id") === navFilter.contractId}>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-sm font-medium truncate">{str(p, "title")}</span>
@@ -253,7 +255,7 @@ export function ProjectsView() {
                       <div className="text-xs text-tertiary mt-0.5 truncate">{clientName(p)}</div>
                     )}
                   </div>
-                </button>
+                </ListRow>
               );
             })
           }

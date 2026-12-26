@@ -9,6 +9,7 @@ import { Toolbar, ToolbarButtonPrimary, ToolbarFilterGroup, ListDetailLayout } f
 import { useNavigation } from "../shared/NavigationContext";
 import { EmptyStateIntro } from "../shared/EmptyStateIntro";
 import { useAutoSelect } from "../../hooks/useAutoSelect";
+import { useListSelection } from "../../hooks/useListSelection";
 import { LoadError, LoadingState } from "../shared/LoadStates";
 import type { Entity } from "../../api/types";
 import { CreateInvoiceDialog } from "./CreateInvoiceDialog";
@@ -113,8 +114,13 @@ export function InvoicingView() {
     return m;
   }, [boardChains]);
 
-  useAutoSelect(invoices, chains.flatMap((c) => [c.root, ...c.deposits, ...c.reminders]), selected, setSelected, {
+  const shown = chains.flatMap((c) => [c.root, ...c.deposits, ...c.reminders]);
+  useAutoSelect(invoices, shown, selected, setSelected, {
     preferred: navFilter.contractId != null ? (inv) => num(inv, "contract_id") === navFilter.contractId : undefined,
+  });
+  const selection = useListSelection({
+    kind: "invoices", rows: shown, keyOf: (inv) => inv.id,
+    detail: { shown: selected, show: (inv) => { setNewlyCreatedId(null); setSelected(inv); } },
   });
 
   // A status change can be refused, e.g. cancelling a deposit that a final invoice settles.
@@ -188,30 +194,20 @@ export function InvoicingView() {
       ) : invoices.length === 0 ? (
         <EmptyStateIntro icon={FileText} description="Invoices are how you bill clients for completed work. Create, track, and send them from here." />
       ) : viewMode === "list" ? (
-        <ListDetailLayout
+        <ListDetailLayout selection={selection}
           footer={<>{filtered.length} invoice{filtered.length !== 1 ? "s" : ""}</>}
           list={chains.length === 0
             ? <div className="p-4 text-sm text-center text-tertiary">No matches.</div>
             : chains.map((chain) => {
               const inv = chain.root;
-              const isSelected = selected?.id === inv.id;
-              const isHighlighted = !isSelected && (inv.id === newlyCreatedId || (navFilter.contractId != null && num(inv, "contract_id") === navFilter.contractId));
               return (
                 <div key={inv.id} data-invoice-id={inv.id} className={chainAccentClass(chain)}>
-                  <InvoiceRow invoice={inv} isSelected={isSelected} isHighlighted={isHighlighted}
+                  <InvoiceRow invoice={inv}
+                    isHighlighted={inv.id === newlyCreatedId || (navFilter.contractId != null && num(inv, "contract_id") === navFilter.contractId)}
                     reminderCount={chain.reminders.length}
-                    schedule={milestoneScheduleStatus(inv, chain.deposits)}
-                    onSelect={() => { setNewlyCreatedId(null); setSelected(inv); }} />
-                  {chain.deposits.map((dep) => {
-                    const depSelected = selected?.id === dep.id;
-                    return <DepositRow key={dep.id} invoice={dep} isSelected={depSelected}
-                      onSelect={() => { setNewlyCreatedId(null); setSelected(dep); }} />;
-                  })}
-                  {chain.reminders.map((rem) => {
-                    const remSelected = selected?.id === rem.id;
-                    return <ReminderRow key={rem.id} invoice={rem} isSelected={remSelected}
-                      onSelect={() => { setNewlyCreatedId(null); setSelected(rem); }} />;
-                  })}
+                    schedule={milestoneScheduleStatus(inv, chain.deposits)} />
+                  {chain.deposits.map((dep) => <DepositRow key={dep.id} invoice={dep} />)}
+                  {chain.reminders.map((rem) => <ReminderRow key={rem.id} invoice={rem} />)}
                 </div>
               );
             })
