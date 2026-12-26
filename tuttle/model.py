@@ -16,7 +16,7 @@ new table, new relationship) is a schema change. You MUST follow up with:
 DO NOT edit user databases manually. DO NOT add ALTER TABLE strings here
 or elsewhere — Alembic derives all DDL from SQLModel.metadata.
 
-See tuttle/migrations/README.md and .cursor/rules/schema-migrations.mdc
+See tuttle/migrations/README.md and .ai/rules/schema-migrations.md
 for the full rationale.
 """
 
