@@ -3,12 +3,12 @@
 import functools
 import gettext
 import os
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Optional
 
 import pycountry
-from drafthorse.models.accounting import ApplicableTradeTax
+from drafthorse.models.accounting import ApplicableTradeTax, BillingSpecifiedPeriod
 from drafthorse.models.document import Document
 from drafthorse.models.party import TaxRegistration
 from drafthorse.models.payment import PaymentMeans, PaymentTerms
@@ -144,6 +144,12 @@ def _quantity(value) -> Decimal:
     if quantity == quantity.to_integral_value():
         return quantity.quantize(Decimal("1"))
     return quantity.normalize()
+
+
+def _set_period(period: BillingSpecifiedPeriod, start: date, end: date) -> None:
+    """BG-14 / BG-26: the first and the last day of the work."""
+    period.start = start
+    period.end = end
 
 
 #: BT-121 exemption reason code required by EN16931 BR-O-10 (BT-120 carries the text).
@@ -364,7 +370,18 @@ def build_zugferd_document(
             if category != TaxCategory.outside_scope.value:
                 li.settlement.trade_tax.rate_applicable_percent = _rate_to_percent(item.VAT_rate)
             li.settlement.monetary_summation.total_amount = _amount(item.subtotal)
+            if item.start_date and item.end_date:
+                _set_period(li.settlement.period, item.start_date, item.end_date)
             doc.trade.items.add(li)
+
+        # The time of supply (§ 14 Abs. 4 Nr. 6 UStG). Lump sums have no dates.
+        dated = [item for item in invoice.items if item.start_date and item.end_date]
+        if dated:
+            _set_period(
+                doc.trade.settlement.period,
+                min(item.start_date for item in dated),
+                max(item.end_date for item in dated),
+            )
 
         # -- Tax summary ------------------------------------------------------
         # One breakdown per category and rate, not per rate alone: a zero-rated
