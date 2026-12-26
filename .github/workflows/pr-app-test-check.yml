@@ -1,7 +1,7 @@
 name: PR App Test Check
 
 # On pull requests from forks this workflow can only read. When it fails,
-# pr-todo-comment.yml asks for the test.
+# contribution-bot.yml asks for the test.
 on:
   pull_request:
     types: [opened, edited, synchronize, reopened, ready_for_review, labeled, unlabeled]

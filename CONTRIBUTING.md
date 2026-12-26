@@ -57,24 +57,35 @@ If you are proposing a feature:
 -   Remember that this is a volunteer-driven project, and that
     contributions are welcome :)
 
-## AI-Assisted Contributions
+## AI and Automation
 
-AI tools are welcome for drafting code and documentation, but contributors remain fully responsible for all submitted changes. Pull requests consisting primarily of unreviewed or untested AI-generated content may be rejected.
+AI tools and automated accounts are welcome, as long as someone answers for the work and people know who they are dealing with.
 
-Contributors using AI assistance are expected to:
+### If You Use AI
 
--   Understand and be able to explain all submitted code during review
--   Verify that AI-generated suggestions are correct
--   Test changes in the running app before opening a pull request (see [Test in the App](#test-in-the-app))
--   Disclose significant AI assistance in the pull request description
+You are responsible for what you submit:
 
-### Discussions are between humans
+-   Understand it, check it, and [test it in the app](#test-in-the-app). Unreviewed AI output may be rejected.
+-   Say in the pull request description if AI helped significantly.
+-   Write your own comments. Mark text that an AI wrote.
 
-Issue threads, PR reviews, and GitHub Discussions are conversations between human contributors. Fully AI-generated comments and responses are not acceptable — they amount to impersonation and undermine the trust that open-source collaboration depends on.
+### Automated Accounts
 
-If you use AI to help draft a reply, quote the AI-generated parts clearly (e.g. with a blockquote or explicit attribution) so reviewers can distinguish your own reasoning from machine output.
+An account is automated if it submits issues, pull requests or comments without a person approving each one. Every submission must contain this line:
+
+```
+Automated account: <what it does and who runs it>, model: <name and version, or none>
+```
+
+Issues and pull requests with this line are labeled `automated`.
+
+**Hiding the automation is deceptive, and all submissions of the account are rejected.** A maintainer sets the label `undisclosed automation` on one of them, and a bot closes them all, including later ones.
 
 # Pull Request Guidelines
+
+## Start from an Issue
+
+Every pull request needs an issue. If there is none, open one first. Link it in the description: `Fixes #123`, or `Part of #123` if work remains.
 
 ## PR Template
 
@@ -103,8 +114,6 @@ Your PR must pass the following automated checks before it can be merged:
 | `conflict-check` | The branch has no merge conflicts with `main` |
 | `check-app-tested` | PR body describes a test in the running app, with a screenshot or video, if the PR changes the app |
 
-If a check fails, a bot comments on your PR with what is left to do, and updates the comment when the checks have run again.
-
 In addition, the following rules are enforced on the `main` branch:
 
 -   **At least one approving review** is required (the maintainer can bypass this for their own PRs).
@@ -112,14 +121,18 @@ In addition, the following rules are enforced on the `main` branch:
 -   **All review conversations must be resolved** before merging.
 -   **The branch must be up-to-date with `main`**. If your branch falls behind, rebase or merge `main` into it.
 
-### Responding to review feedback
+## After You Open a Pull Request
 
-When changes are requested on your PR, please respond (by pushing updates or commenting) within:
+1. **The checks run.** For new contributors, a bot starts them, or a maintainer if CI, scripts, build files or dependencies are changed.
+2. **A bot lists what is left to do** in a comment and keeps it up to date.
+3. **You respond in time** when the list has open items or a review waits for your answer:
 
--   **3 days** for issues labeled `priority: high`
--   **7 days** for all other issues
+| | Labeled `stale` after | Closed after |
+|---|---|---|
+| People | 1 week | 1 more week |
+| Automated accounts | 2 days | 2 more days |
 
-PRs without author follow-up within this window will be labeled `stale`.
+A push or reply restarts the time. Drafts and maintainers are exempt. To continue after closing, ask there to reopen it.
 
 # Get Started!
 

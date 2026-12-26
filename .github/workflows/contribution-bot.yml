@@ -1,0 +1,42 @@
+name: Contribution Bot
+
+# Applies the rules of CONTRIBUTING.md to issues and pull requests: labels,
+# to-do lists, approval of CI runs and deadlines. The rules are in
+# .github/scripts/contribution-bot.js.
+#
+# It has a token with write access, so it only runs code of the default branch.
+# Never check out a pull request here, and never copy its check names or output.
+on:
+  workflow_run:
+    workflows: [Test, Core Smoke Test, PR Template Check, PR App Test Check, PR Conflict Check]
+    types: [completed]
+  schedule:
+    - cron: "*/15 * * * *" # labels, rejections and CI runs that wait for approval
+    - cron: "0 7 * * *" # deadlines
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  checks: read
+  contents: read
+  issues: write
+  pull-requests: write
+  statuses: read
+
+# One run at a time per pull request, so a comment is posted only once.
+concurrency:
+  group: contribution-bot-${{ github.event.workflow_run.head_repository.full_name }}-${{ github.event.workflow_run.head_branch || github.event.schedule }}
+
+jobs:
+  contribution-bot:
+    if: github.event.workflow_run.event != 'merge_group'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+      - uses: actions/github-script@v7
+        with:
+          script: await require('./.github/scripts/contribution-bot.js').run({ github, context, core });
