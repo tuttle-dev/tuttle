@@ -1,10 +1,10 @@
-import type { Dispatch, SetStateAction } from "react";
+import { useRef, type Dispatch, type SetStateAction } from "react";
 import type { RPCResult } from "../api/rpc";
-import { saveParsed } from "../api/saveParsed";
+import { saveOnce, saveParsed } from "../api/saveParsed";
 
 /**
  * Accept entries read from a file, one of them or all. Those that can't be
- * saved stay on their cards, with the reason shown.
+ * saved stay on their cards, with the reason shown. Clicking twice saves once.
  */
 export function useAcceptParsed<T>({ entries, setEntries, save, nameOf, setError, reload, close }: {
   entries: T[];
@@ -16,7 +16,9 @@ export function useAcceptParsed<T>({ entries, setEntries, save, nameOf, setError
   /** Leaves the import, once all entries are saved. */
   close: () => void;
 }) {
-  async function accept(chosen: T[]): Promise<boolean> {
+  const saving = useRef(new Set<T>());
+
+  async function saveAll(chosen: T[]): Promise<boolean> {
     setError(null);
     const { failed, error } = await saveParsed(chosen, save, nameOf);
     setEntries((prev) => prev.filter((entry) => !chosen.includes(entry) || failed.includes(entry)));
@@ -24,6 +26,8 @@ export function useAcceptParsed<T>({ entries, setEntries, save, nameOf, setError
     await reload();
     return failed.length === 0;
   }
+
+  const accept = (chosen: T[]) => saveOnce(chosen, saving.current, saveAll);
 
   return {
     accept: (entry: T) => accept([entry]),

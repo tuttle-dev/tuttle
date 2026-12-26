@@ -32,11 +32,14 @@ def coerce_dates(data: dict) -> dict:
 
 
 def validation_error_message(exc: ValidationError) -> str:
+    """Say what is wrong with each field. A rule for the entry as a whole speaks for itself."""
     parts = []
     for err in exc.errors():
         loc = err.get("loc") or ()
-        field = str(loc[0]) if loc else "field"
-        label = field.removesuffix("_id").replace("_", " ")
+        if not loc:
+            parts.append(err["msg"].removeprefix("Value error, "))
+            continue
+        label = str(loc[0]).removesuffix("_id").replace("_", " ")
         label = label[:1].upper() + label[1:]  # keeps "VAT rate" from becoming "Vat rate"
         if err.get("type") == "missing" or err.get("input", ...) is None:
             parts.append(f"{label} is required.")
@@ -193,20 +196,30 @@ class SQLModelDataSourceMixin:
             session.commit()
 
 
+def _describe_arguments(arguments: Mapping[str, Any]) -> str:
+    """Name the arguments of a call for the log, which users copy into bug reports.
+
+    Only ids keep their value. The others may be business data, a password or
+    a whole file.
+    """
+    return ", ".join(
+        f"{name}={value}" if isinstance(value, int) and name.split("_")[-1] == "id" else name
+        for name, value in arguments.items()
+    )
+
+
 class Intent(ABC):
     """Abstract base class for intent classes."""
 
     def __getattribute__(self, name):
-        """Logs all calls to methods of this class""" ""
+        """Logs all calls to methods of this class, without the values of their arguments."""
         attr = object.__getattribute__(self, name)
         if callable(attr) and not isinstance(attr, type):
 
             @functools.wraps(attr)
             def wrapped(*args, **kwargs):
                 class_name = self.__class__.__name__
-                # Mask password argument if exists
-                kwargs = {k: "******" if k == "password" else v for k, v in kwargs.items()}
-                logger.debug(f"Intent: {class_name}:{name} called with: {kwargs}")
+                logger.debug(f"Intent: {class_name}:{name} called with: {_describe_arguments(kwargs)}")
                 return attr(*args, **kwargs)
 
             return wrapped

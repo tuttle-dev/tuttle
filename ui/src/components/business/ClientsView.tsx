@@ -5,6 +5,7 @@ import {
 import { rpc } from "../../api/rpc";
 import { str, num, entity as subEntity, displayName, fullName, initials } from "../../api/entity";
 import { Toolbar, ToolbarButtonPrimary, ToolbarButtonSecondary, ListDetailLayout, LIST_ROW_PADDING } from "../shared/ToolbarButtons";
+import { ListRow } from "../shared/SelectableList";
 import { EditableClientContactRole } from "../shared/EditableClientContactRole";
 import { EmptyStateIntro } from "../shared/EmptyStateIntro";
 import { DetailHeader, DetailAction, DetailDeleteAction, DetailSubmit, DETAIL_PANE } from "../shared/DetailHeader";
@@ -17,10 +18,12 @@ import { FormField } from "../shared/FormField";
 import { ParsedCard, AiField } from "../shared/ParsedCard";
 import { useFieldRequirements } from "../../hooks/useFieldRequirements";
 import { useAutoSelect } from "../../hooks/useAutoSelect";
+import { useListSelection } from "../../hooks/useListSelection";
 import { useAcceptParsed } from "../../hooks/useAcceptParsed";
 import { useEditFromNavigation } from "../../hooks/useEditFromNavigation";
 import { useNavigation } from "../shared/NavigationContext";
 import type { Entity } from "../../api/types";
+import { clientFormPayload, parsedClientPayload, type AddressFields, type ClientFormData, type ParsedClient } from "./clientPayload";
 
 type Mode = "view" | "edit" | "create" | "import";
 
@@ -86,24 +89,7 @@ export function ClientsView() {
       (c) => str(c, "name").trim().toLowerCase() === nameTrimmed && c.id !== selected?.id,
     );
     if (duplicate) { setSaveError("A client with this name already exists."); return; }
-    const client: Record<string, unknown> = {
-      name: data.name,
-      vat_number: data.vatNumber || null,
-      language: data.language || null,
-      invoicing_contact: data.contactId
-        ? { id: data.contactId }
-        : undefined,
-      address: (data.street || data.number || data.city || data.postalCode || data.country)
-        ? { street: data.street, number: data.number, city: data.city, postal_code: data.postalCode, country: data.country }
-        : undefined,
-    };
-    if (mode === "edit" && selected) {
-      client.id = selected.id;
-      const ic = subEntity(selected, "invoicing_contact");
-      if (ic && !data.contactId) {
-        client.invoicing_contact = { id: ic.id };
-      }
-    }
+    const client = clientFormPayload(data, mode === "edit" ? selected?.id : undefined);
     const res = await rpc<Entity>("clients.save", { client });
     if (res.ok) { setSaveError(null); setMode("view"); await load(res.data?.id); }
     else setSaveError(res.error || "Failed to save client.");
@@ -132,16 +118,8 @@ export function ClientsView() {
     setParsing(false);
   }
 
-  function saveParsedClient(parsed: ParsedClient) {
-    const client: Record<string, unknown> = { name: parsed.name };
-    if (parsed.selectedContactId) {
-      client.invoicing_contact = { id: parsed.selectedContactId };
-    }
-    return rpc("clients.save", { client });
-  }
-
   const { accept, acceptAll } = useAcceptParsed({
-    entries: parsedClients, setEntries: setParsedClients, save: saveParsedClient,
+    entries: parsedClients, setEntries: setParsedClients, save: (c) => rpc("clients.save", { client: parsedClientPayload(c) }),
     nameOf: (c) => c.name || "Unnamed", setError: setParseError, reload: load, close: () => setMode("view"),
   });
 
@@ -172,6 +150,9 @@ export function ClientsView() {
     enabled: mode === "view",
     preferred: navFilter.clientId != null ? (c) => c.id === navFilter.clientId : undefined,
   });
+  const selection = useListSelection({
+    kind: "clients", rows: filtered, keyOf: (c) => c.id, detail: { shown: selected, show: selectClient }, enabled: mode === "view",
+  });
   useEditFromNavigation(navFilter, navFilter.clientId, selected?.id, () => setMode("edit"));
 
   return (
@@ -191,15 +172,11 @@ export function ClientsView() {
       ) : clients.length === 0 && mode === "view" ? (
         <EmptyStateIntro icon={Building2} description="A client is a company or person you do business with. Add clients to link them to contracts and invoices." />
       ) : (
-      <ListDetailLayout
+      <ListDetailLayout selection={selection}
         footer={<>{filtered.length} client{filtered.length !== 1 ? "s" : ""}</>}
         list={filtered.length === 0
           ? <div className="p-4 text-sm text-center text-tertiary">No matches.</div>
-          : filtered.map((c) => (
-            <ClientRow key={c.id} client={c}
-              isSelected={selected?.id === c.id && mode !== "create" && mode !== "import"}
-              onSelect={() => selectClient(c)} />
-          ))
+          : filtered.map((c) => <ClientRow key={c.id} client={c} />)
         }
         detail={mode === "import" ? (
             <DocumentImportPanel title="Import Clients from Document" noun="client" count={parsedClients.length}
@@ -236,17 +213,13 @@ export function ClientsView() {
 
 /* ---------- List row ---------- */
 
-function ClientRow({ client, isSelected, onSelect }: {
-  client: Entity; isSelected: boolean; onSelect: () => void;
-}) {
+function ClientRow({ client }: { client: Entity }) {
   const name = str(client, "name");
   const ic = subEntity(client, "invoicing_contact");
   const contactName = ic ? displayName(ic) : "";
 
   return (
-    <button onClick={onSelect}
-      className={`w-full text-left ${LIST_ROW_PADDING} border-b border-border-subtle transition-colors flex items-center gap-3
-        ${isSelected ? "bg-bg-selected" : "hover:bg-bg-hover"}`}>
+    <ListRow rowKey={client.id} className={`${LIST_ROW_PADDING} flex items-center gap-3`}>
       <div className="w-9 h-9 rounded-full bg-bg-card flex items-center justify-center text-sm font-semibold text-secondary shrink-0">
         {initials(client)}
       </div>
@@ -254,7 +227,7 @@ function ClientRow({ client, isSelected, onSelect }: {
         <div className="text-sm font-medium truncate">{name}</div>
         {contactName && <div className="text-xs text-tertiary truncate">{contactName}</div>}
       </div>
-    </button>
+    </ListRow>
   );
 }
 
@@ -423,18 +396,6 @@ function ClientDetail({ client, contacts, languages, onEdit, onDelete, deleteErr
 
 /* ---------- Form ---------- */
 
-interface ClientFormData {
-  name: string;
-  contactId: number | null;
-  street: string;
-  number: string;
-  city: string;
-  postalCode: string;
-  country: string;
-  vatNumber: string;
-  language: string;
-}
-
 /** Languages documents can be written in, and the app-wide default for clients without one. */
 interface DocumentLanguages {
   names: Record<string, string>;
@@ -530,12 +491,6 @@ function ClientForm({ client, contacts, languages, onSave, onCancel, error }: {
 
 /* ---------- AI Import ---------- */
 
-interface ParsedClient {
-  name: string;
-  contact_name_hint: string;
-  selectedContactId?: number;
-}
-
 function ParsedClientCard({ client, contacts, onAccept, onDiscard, onUpdate }: {
   client: ParsedClient;
   contacts: Entity[];
@@ -543,11 +498,16 @@ function ParsedClientCard({ client, contacts, onAccept, onDiscard, onUpdate }: {
   onDiscard: () => void;
   onUpdate: (c: ParsedClient) => void;
 }) {
+  function updateAddress(field: keyof AddressFields, value: string) {
+    onUpdate({ ...client, address: { ...client.address, [field]: value } });
+  }
+
   return (
     <ParsedCard title={client.name || "Unnamed"} onAccept={onAccept} onDiscard={onDiscard}>
       <div className="grid grid-cols-2 gap-2">
         <AiField label="Client Name" value={client.name} onChange={(v) => onUpdate({ ...client, name: v })} />
-        <div>
+        <AiField label="VAT Number" value={client.vat_number} onChange={(v) => onUpdate({ ...client, vat_number: v })} />
+        <div className="col-span-2">
           <label className="block text-xs text-status-purple/70 mb-0.5">
             Invoicing Contact {client.contact_name_hint && <span className="text-status-purple/60">(hint: {client.contact_name_hint})</span>}
           </label>
@@ -557,6 +517,14 @@ function ParsedClientCard({ client, contacts, onAccept, onDiscard, onUpdate }: {
             {contacts.map((c) => <option key={c.id} value={c.id}>{displayName(c)}</option>)}
           </select>
         </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-2">
+        <AiField label="Street" value={client.address.street ?? ""} onChange={(v) => updateAddress("street", v)} />
+        <AiField label="Number" value={client.address.number ?? ""} onChange={(v) => updateAddress("number", v)} />
+        <AiField label="City" value={client.address.city ?? ""} onChange={(v) => updateAddress("city", v)} />
+        <AiField label="Postal Code" value={client.address.postal_code ?? ""} onChange={(v) => updateAddress("postal_code", v)} />
+        <AiField label="Country" value={client.address.country ?? ""} onChange={(v) => updateAddress("country", v)} />
       </div>
     </ParsedCard>
   );

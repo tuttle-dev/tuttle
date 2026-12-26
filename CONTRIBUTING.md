@@ -32,7 +32,7 @@ implement it.
 Before you start, check that the issue describes the design: where
 data is entered and what the UI shows. If it doesn't, settle that in
 the issue first. Open the PR with the template; the PR Template Check
-fails without its Checklist section.
+fails unless its full checklist is there.
 
 ## Claiming Issues
 
@@ -57,30 +57,51 @@ If you are proposing a feature:
 -   Remember that this is a volunteer-driven project, and that
     contributions are welcome :)
 
-## AI-Assisted Contributions
+## AI and Automation
 
-AI tools are welcome for drafting code and documentation, but contributors remain fully responsible for all submitted changes. Pull requests consisting primarily of unreviewed or untested AI-generated content may be rejected.
+AI tools and automated accounts are welcome, as long as someone answers for the work and automation is disclosed.
 
-Contributors using AI assistance are expected to:
+### If You Use AI
 
--   Understand and be able to explain all submitted code during review
--   Verify that AI-generated suggestions are correct
--   Test changes locally before opening a pull request
--   Disclose significant AI assistance in the pull request description
+You are responsible for what you submit:
 
-### Discussions are between humans
+-   Understand it, check it, and [test it in the app](#test-in-the-app). Unreviewed AI output may be rejected.
+-   Say in the pull request description if AI helped significantly.
+-   Write your own comments. Mark text that an AI wrote.
 
-Issue threads, PR reviews, and GitHub Discussions are conversations between human contributors. Fully AI-generated comments and responses are not acceptable — they amount to impersonation and undermine the trust that open-source collaboration depends on.
+### Automated Accounts
 
-If you use AI to help draft a reply, quote the AI-generated parts clearly (e.g. with a blockquote or explicit attribution) so reviewers can distinguish your own reasoning from machine output.
+An account is automated if it submits issues, pull requests or comments without a person approving each one. Every submission must contain this line:
+
+```
+Automated account: <what it does and who runs it>, model: <name and version, or none>
+```
+
+Issues and pull requests with this line are labeled `automated`.
+
+**Hiding the automation is deceptive, and all submissions of the account are rejected.** A maintainer sets the label `undisclosed automation` on one of them, and a bot closes them all, including later ones.
 
 # Pull Request Guidelines
+
+## Start from an Issue
+
+Every pull request needs an issue. If there is none, open one first. Link it in the description: `Fixes #123`, or `Part of #123` if work remains.
 
 ## PR Template
 
 When you open a pull request, your PR body will be pre-filled from the [PR template](/.github/PULL_REQUEST_TEMPLATE.md). It contains a **Summary** section and a **Checklist** of items to complete before requesting review. Please work through each checklist item — it covers testing, pre-commit hooks, documentation, schema migrations, and screenshots where applicable.
 
-Outside contributors are required to keep the checklist in their PR body. Org members may omit it.
+Outside contributors are required to keep the full checklist in their PR body: every item, with its text unchanged. Leave an item unticked if it was not done or does not apply; you can add a note after it. Org members may omit the checklist.
+
+## Test in the App
+
+Tuttle is a desktop app, so a change to it is tested in the running app, the way a user would use it. Passing unit tests are not enough, and this includes fixes in the Python core.
+
+1. Run the app from your branch with `just dev` (see [Development Setup](#development-setup)) and use the demo data.
+2. Go to the view where a user meets your change and use it. You can let AI automation do this if it operates the real app; [this skill](/.ai/skills/verify/SKILL.md) shows how.
+3. In the PR description, fill in **Tested in the app**: the steps you took, what you saw, and at least one screenshot or video from that run.
+
+This applies to everyone. If a user can't notice the change anywhere in the app, say why in the description, and a maintainer can set the label `no app test needed`. If you haven't run the app yet, keep the PR a draft.
 
 ## CI Checks
 
@@ -89,8 +110,9 @@ Your PR must pass the following automated checks before it can be merged:
 | Check | What it verifies |
 |---|---|
 | `build (3.x)` | The test suite passes on each supported Python version |
-| `check-template` | PR body includes the Checklist section (outside contributors only) |
+| `check-template` | PR body includes every checklist item of the PR template (outside contributors only) |
 | `conflict-check` | The branch has no merge conflicts with `main` |
+| `check-app-tested` | PR body describes a test in the running app, with a screenshot or video, if the PR changes the app |
 
 In addition, the following rules are enforced on the `main` branch:
 
@@ -99,14 +121,18 @@ In addition, the following rules are enforced on the `main` branch:
 -   **All review conversations must be resolved** before merging.
 -   **The branch must be up-to-date with `main`**. If your branch falls behind, rebase or merge `main` into it.
 
-### Responding to review feedback
+## After You Open a Pull Request
 
-When changes are requested on your PR, please respond (by pushing updates or commenting) within:
+1. **The checks run.** For new contributors, a bot starts them, or a maintainer if CI, scripts, build files or dependencies are changed.
+2. **A bot lists what is left to do** in a comment and keeps it up to date.
+3. **You respond in time** when the list has open items or a review waits for your answer:
 
--   **3 days** for issues labeled `priority: high`
--   **7 days** for all other issues
+| | Labeled `stale` after | Closed after |
+|---|---|---|
+| Contributors | 1 week | 1 more week |
+| Automated accounts | 2 days | 2 more days |
 
-PRs without author follow-up within this window will be labeled `stale`.
+A push or reply restarts the time. Drafts and maintainers are exempt. To continue after closing, ask there to reopen it.
 
 # Get Started!
 

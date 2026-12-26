@@ -44,5 +44,7 @@ jobs:
       run: cd ui && npx tsc --noEmit
     - name: Test the UI with node:test
       run: cd ui && npm test
+    - name: Test the contribution bot
+      run: node --test .github/scripts/contribution-bot.test.js
     - name: Test with pytest
       run: uv run pytest

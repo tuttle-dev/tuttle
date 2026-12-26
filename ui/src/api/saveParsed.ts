@@ -20,3 +20,23 @@ export async function saveParsed<T>(
   }
   return { failed, error };
 }
+
+/**
+ * Run `work` on the chosen entries that are not in `saving` yet, and keep them
+ * there until it is done. So a second click saves nothing twice, while other
+ * entries can still be accepted. Returns whether all of the chosen are done.
+ */
+export async function saveOnce<T>(
+  chosen: T[],
+  saving: Set<T>,
+  work: (entries: T[]) => Promise<boolean>,
+): Promise<boolean> {
+  const entries = chosen.filter((entry) => !saving.has(entry));
+  if (entries.length === 0) return false;
+  entries.forEach((entry) => saving.add(entry));
+  try {
+    return (await work(entries)) && entries.length === chosen.length;
+  } finally {
+    entries.forEach((entry) => saving.delete(entry));
+  }
+}

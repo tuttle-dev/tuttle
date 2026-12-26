@@ -3,6 +3,10 @@ declare global {
     tuttle: {
       rpc: (method: string, params?: Record<string, unknown>) => Promise<unknown>;
       readFile: (filePath: string) => Promise<{ ok: boolean; data: string | null }>;
+      /** The system's save dialog; null if the user cancels. */
+      chooseSavePath: (options: { fileName: string; typeName: string; extension: string }) => Promise<string | null>;
+      /** A native context menu at the cursor, `null` items as separators; the chosen id, or null if dismissed. */
+      showContextMenu: (items: ({ id: string; label: string; accelerator?: string } | null)[]) => Promise<string | null>;
       platform: string;
       onUpdateAvailable: (cb: (info: { version: string }) => void) => () => void;
       onUpdateNotAvailable: (cb: (info: { version: string }) => void) => () => void;

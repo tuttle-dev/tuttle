@@ -8,7 +8,7 @@ timeline scannable.
 """
 
 import datetime
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import List, Optional
 
 from ...model import Contract, FinancialGoal, Invoice, Project
@@ -65,6 +65,12 @@ class TimelineEvent:
     color: str
     is_future: bool
     entity_id: Optional[int] = None
+    #: Tells the event from every other one on the timeline.
+    key: str = field(init=False)
+
+    def __post_init__(self):
+        """Build the key: an entity has at most one event of a title on a day."""
+        self.key = f"{self.category}:{self.entity_id}:{self.date}:{self.title}"
 
 
 class TimelineIntent(SQLModelDataSourceMixin, Intent):

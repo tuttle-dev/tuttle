@@ -1,6 +1,18 @@
 ## Summary
 
-<!-- What does this PR do and why? Link any related issue: Fixes #123 -->
+<!--
+What does this PR do and why? Link its issue: Fixes #123, or Part of #123.
+Automated accounts add this line, see CONTRIBUTING.md:
+Automated account: <what it does and who runs it>, model: <name and version, or none>
+-->
+
+## Tested in the app
+
+<!--
+Run the desktop app (`just dev`) and use your change as a user would, by hand or with automation that operates the real app. Unit tests are not enough.
+List the steps you took and what you saw, and add a screenshot or video from that run. Use the demo data only.
+Remove this section if the PR does not change the app (docs, CI, tests).
+-->
 
 ## Checklist
 

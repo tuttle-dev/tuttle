@@ -1,6 +1,6 @@
 """Smoke-test the frozen PyInstaller core binary.
 
-Spawns the actual ``dist/tuttle-rpc`` binary and runs three independent checks:
+Spawns the actual ``dist/tuttle-rpc`` binary and runs four independent checks:
 
 1. **Domain probes** — every RPC domain (a ``tuttle/app/<domain>/intent.py`` on
    disk) is bundled and importable. Catches the regression where a
@@ -21,6 +21,10 @@ Spawns the actual ``dist/tuttle-rpc`` binary and runs three independent checks:
 3. **Document languages** — every translation catalog in ``tuttle/locales`` is
    bundled. A missing catalog does not fail anywhere: the documents silently
    come out in English.
+
+4. **Demo assets** — every file in ``tuttle/demo_assets`` is bundled. A missing
+   one does not fail anywhere either: the demo user silently has no signature.
+   Compared on disk, because installing the demo data renders all its documents.
 
 How the domain probes work: the dispatcher imports ``tuttle.app.<domain>.intent``
 on the first call to any method of that domain. We send each domain a sentinel
@@ -52,6 +56,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 APP_DIR = REPO_ROOT / "tuttle" / "app"
 LOCALES_DIR = REPO_ROOT / "tuttle" / "locales"
+DEMO_ASSETS_DIR = REPO_ROOT / "tuttle" / "demo_assets"
 PROBE_METHOD = "__smoke_probe__"
 TIMEOUT_SECONDS = 180
 SMOKE_USER_NAME = "Smoke Test User"
@@ -237,6 +242,18 @@ def check_document_languages(binary: Path) -> list[str]:
     return []
 
 
+def check_demo_assets(binary: Path) -> list[str]:
+    """Every file the demo data loads from ``tuttle/demo_assets`` is bundled."""
+    print("\nChecking demo assets")
+    bundled = binary.parent / "_internal" / "tuttle" / "demo_assets"
+    expected = sorted(p.name for p in DEMO_ASSETS_DIR.iterdir() if not p.name.startswith("."))
+    missing = [name for name in expected if not (bundled / name).is_file()]
+    if missing:
+        return [f"demo assets {missing} are not bundled. Check that tuttle-rpc.spec includes tuttle/demo_assets."]
+    print(f"  ok   {', '.join(expected)}")
+    return []
+
+
 def main() -> int:
     binary = core_binary()
     if not binary.exists():
@@ -252,7 +269,9 @@ def main() -> int:
         print("ERROR: no domains discovered under tuttle/app/", file=sys.stderr)
         return 1
 
-    failures = check_domains(binary, domains) + check_lifecycle(binary) + check_document_languages(binary)
+    failures = (
+        check_domains(binary, domains) + check_lifecycle(binary) + check_document_languages(binary) + check_demo_assets(binary)
+    )
 
     if failures:
         print("\nSMOKE TEST FAILED:", file=sys.stderr)
