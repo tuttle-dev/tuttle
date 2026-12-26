@@ -9,7 +9,6 @@ const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 const CONTRIBUTOR = { days: 7, text: '1 week' };
 const AUTOMATED_ACCOUNT = { days: 2, text: '2 days' };
-const TEAM = ['OWNER', 'MEMBER', 'COLLABORATOR'];
 const BOT = 'github-actions[bot]';
 // The rules for automated accounts apply to this bot, too.
 const SIGNATURE = '\n\n<sub>Automated account: contribution bot of this project, model: none (fixed rules)</sub>';
@@ -98,7 +97,7 @@ function todoItems(pr, docs) {
   return items;
 }
 
-const isTeam = (pr) => TEAM.includes(pr.authorAssociation);
+const byMaintainer = (pr) => pr.maintainers.has(pr.author.login);
 const hasLabel = (item, name) => (item.labels.nodes ?? item.labels).some((label) => label.name === name);
 const limitFor = (pr) => (hasLabel(pr, AUTOMATED) || disclosure(pr.body) ? AUTOMATED_ACCOUNT : CONTRIBUTOR);
 
@@ -112,7 +111,7 @@ function todoComment(pr, items) {
     ...items.map((item) => `- [ ] ${item}`),
     '',
     'This list is updated when the checks have run again.' +
-      (isTeam(pr) ? '' : ` Please push or reply within ${limitFor(pr).text}.`),
+      (byMaintainer(pr) ? '' : ` Please push or reply within ${limitFor(pr).text}.`),
   ].join('\n') + SIGNATURE;
 }
 
@@ -137,7 +136,7 @@ function deadline(pr, comments, now) {
   // Only the latest review of each reviewer counts, and an approval asks for nothing.
   const latest = new Map();
   for (const review of pr.reviews.nodes) {
-    if (review.author?.login !== author && TEAM.includes(review.authorAssociation) && review.submittedAt) {
+    if (review.author?.login !== author && pr.maintainers.has(review.author?.login) && review.submittedAt) {
       latest.set(review.author?.login, review);
     }
   }
@@ -163,11 +162,11 @@ function deadline(pr, comments, now) {
 const PULL_REQUEST = `query ($owner: String!, $repo: String!, $number: Int!) {
   repository(owner: $owner, name: $repo) {
     pullRequest(number: $number) {
-      number state isDraft mergeable body createdAt lastEditedAt authorAssociation
+      number state isDraft mergeable body createdAt lastEditedAt
       author { login __typename }
       labels(first: 30) { nodes { name } }
       closingIssuesReferences(first: 1) { totalCount }
-      reviews(last: 50) { nodes { state submittedAt authorAssociation author { login } } }
+      reviews(last: 50) { nodes { state submittedAt author { login __typename } } }
       timelineItems(last: 50, itemTypes: [LABELED_EVENT]) { nodes { ... on LabeledEvent { createdAt label { name } } } }
       commits(last: 1) { nodes { commit {
         committedDate
@@ -195,11 +194,28 @@ async function run({ github, context, core, now = Date.now() }) {
   const label = (number, name) => rest.issues.addLabels({ ...repo, issue_number: number, labels: [name] });
   const commentsOf = (number) => list(rest.issues.listComments, { issue_number: number });
 
+  const permissions = new Map();
+  /**
+   * Whether an account can push to the repository. The author association does
+   * not tell: private members of the organization look like anybody else to a workflow.
+   */
+  async function isMaintainer(login) {
+    if (!permissions.has(login)) {
+      const { data } = await rest.repos.getCollaboratorPermissionLevel({ ...repo, username: login });
+      permissions.set(login, ['admin', 'write'].includes(data.permission));
+    }
+    return permissions.get(login);
+  }
+
   /** The pull request, or null if the rules don't apply: closed, a draft, or opened by a GitHub app. */
   async function load(number) {
     const { repository } = await github.graphql(PULL_REQUEST, { ...repo, number });
     const pr = repository.pullRequest;
-    return pr.state === 'OPEN' && !pr.isDraft && pr.author?.__typename === 'User' ? pr : null;
+    if (pr.state !== 'OPEN' || pr.isDraft || pr.author?.__typename !== 'User') return null;
+    pr.maintainers = new Set();
+    const reviewers = pr.reviews.nodes.filter((r) => r.author?.__typename === 'User').map((r) => r.author.login);
+    for (const login of [pr.author.login, ...reviewers]) if (await isMaintainer(login)) pr.maintainers.add(login);
+    return pr;
   }
 
   async function updateTodo(number) {
@@ -217,7 +233,7 @@ async function run({ github, context, core, now = Date.now() }) {
 
   async function enforceDeadline(number) {
     const pr = await load(number);
-    if (!pr || isTeam(pr)) return;
+    if (!pr || byMaintainer(pr)) return;
     const step = deadline(pr, await commentsOf(number), now);
     const { text } = limitFor(pr);
     if (step === 'clear') {
@@ -237,7 +253,8 @@ async function run({ github, context, core, now = Date.now() }) {
   /** Label those who say they are automated, and close everything of those who hid it. */
   async function applyDisclosure() {
     const flagged = await list(rest.issues.listForRepo, { state: 'all', labels: UNDISCLOSED });
-    const rejected = new Set(flagged.filter((i) => !TEAM.includes(i.author_association)).map((i) => i.user?.login));
+    const rejected = new Set();
+    for (const { user } of flagged) if (user && !(user.type === 'User' && await isMaintainer(user.login))) rejected.add(user.login);
     for (const item of await list(rest.issues.listForRepo, { state: 'open' })) {
       const number = item.number;
       if (rejected.has(item.user?.login)) {
