@@ -1,4 +1,4 @@
-name: PR Screenshot Check
+name: PR App Test Check
 
 # pull_request_target has the token to comment on pull requests from forks.
 # Never check out or run code of the pull request in this workflow.
@@ -12,21 +12,22 @@ permissions:
 
 # One run at a time per pull request, so the request is posted only once.
 concurrency:
-  group: pr-screenshot-check-${{ github.event.pull_request.number || github.run_id }}
+  group: pr-app-test-check-${{ github.event.pull_request.number || github.run_id }}
 
 jobs:
-  check-screenshots:
+  check-app-tested:
     runs-on: ubuntu-latest
     steps:
-      - name: Verify PR body shows interface changes
+      - name: Verify PR body shows a test in the running app
         uses: actions/github-script@v7
         with:
           script: |
-            const EXEMPT_LABEL = 'no visual change';
-            const MARKER = '<!-- pr-screenshot-check -->';
+            const EXEMPT_LABEL = 'no app test needed';
+            const SECTION = 'Tested in the app';
+            const MARKER = '<!-- pr-app-test-check -->';
 
             if (context.eventName === 'merge_group') {
-              core.info('Merge group event — screenshots already checked on the PR');
+              core.info('Merge group event — app test already checked on the PR');
               return;
             }
 
@@ -38,7 +39,7 @@ jobs:
               pull_number: number,
             });
             if (pr.draft) {
-              core.info('Draft — screenshots are checked once it is ready for review');
+              core.info('Draft — the app test is checked once it is ready for review');
               return;
             }
             if (pr.labels.some((label) => label.name === EXEMPT_LABEL)) {
@@ -52,27 +53,39 @@ jobs:
               pull_number: number,
               per_page: 100,
             });
-            const uiFiles = files
-              .filter((file) => file.status !== 'removed' && file.changes > 0)
+            const appFiles = files
+              .filter((file) => file.changes > 0)
               .map((file) => file.filename)
-              .filter((name) => /^ui\/src\/.+\.(tsx|css)$/.test(name) && !/\.(test|spec)\.tsx$/.test(name));
+              .filter((name) => /^(tuttle|templates|ui\/src|ui\/electron)\//.test(name))
+              .filter((name) => !/(\.md|\.(test|spec)\.tsx?)$/.test(name));
             // JSON keeps odd file names from being read as workflow commands.
-            core.info(`Interface files changed: ${JSON.stringify(uiFiles)}`);
-            if (uiFiles.length === 0) return;
+            core.info(`App files changed: ${JSON.stringify(appFiles)}`);
+            if (appFiles.length === 0) return;
+
+            const body = (pr.body || '').replace(/\r\n/g, '\n').replace(/<!--[\s\S]*?-->/g, '');
+
+            // The section's text, without images and links to uploads.
+            const [, afterHeading = ''] = body.split(new RegExp(`^##[ \\t]+${SECTION}[ \\t]*$`, 'im'));
+            const steps = afterHeading
+              .split(/^#{1,2}[ \t]/m)[0]
+              .replace(/!\[[^\]]*\]\([^)]*\)|<[^>]*>|https?:\/\/\S+/g, '')
+              .trim();
 
             // Images and videos with a web address; GitHub does not show local paths.
-            const body = (pr.body || '').replace(/<!--[\s\S]*?-->/g, '');
             const hasMedia = [
               /!\[[^\]]*\]\(\s*<?https?:\/\//i,
               /<(img|video)\b[^>]*\bsrc\s*=\s*["']?https?:\/\//i,
               /https:\/\/github\.com\/user-attachments\/assets\//i,
             ].some((pattern) => pattern.test(body));
-            if (hasMedia) return;
+
+            const missing = [];
+            if (!steps) missing.push(`the steps you took in the app and what you saw, under "## ${SECTION}"`);
+            if (!hasMedia) missing.push('a screenshot or video from that run');
+            if (missing.length === 0) return;
 
             core.setFailed(
-              'This PR changes user interface files, but its description has no screenshot or video. ' +
-              'Add one that shows the change to the description. If nothing visible changes, ' +
-              `a maintainer can set the label "${EXEMPT_LABEL}".`
+              'This PR changes the app, but its description does not show a test in the running app. ' +
+              `Missing: ${missing.join('; ')}.`
             );
 
             const comments = await github.paginate(github.rest.issues.listComments, {
@@ -91,12 +104,18 @@ jobs:
               issue_number: number,
               body: [
                 MARKER,
-                'This pull request changes user interface files, but its description has no screenshots.',
+                'This pull request changes the app, but its description does not show a test in the ' +
+                  'running app. Passing unit tests are not enough.',
                 '',
-                '- Please add at least one screenshot or video that shows the change to the ' +
-                  '**description**. Use the demo data, so that no real business data becomes public.',
-                '- If nothing visible changes, say so in the description. A maintainer can then set ' +
-                  `the label \`${EXEMPT_LABEL}\`.`,
+                '1. Run the desktop app from this branch with `just dev`.',
+                '2. Use the change as a user would. AI automation is fine if it operates the real app, ' +
+                  'for example as described in `.ai/skills/verify/SKILL.md`.',
+                '3. Add to the **description** of this pull request:',
+                ...missing.map((item) => `   - ${item}`),
+                '',
+                'Use the demo data, so that no real business data becomes public. If a user cannot ' +
+                  'notice the change anywhere in the app, say why in the description. A maintainer can ' +
+                  `then set the label \`${EXEMPT_LABEL}\`.`,
                 '',
                 'The check runs again when the description is edited.',
               ].join('\n'),
