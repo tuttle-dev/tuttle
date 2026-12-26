@@ -1824,6 +1824,36 @@ class RecurringExpense(RpcMixin, SQLModel, table=True):
             raise ValueError("The end date is before the start date. Choose a later end date, or leave it empty.")
 
 
+class TaxPrepayment(RpcMixin, SQLModel, table=True):
+    """One payment towards a year's income tax, made before that year's tax is assessed.
+
+    In Germany, one line of the notice that sets the Einkommensteuer-Vorauszahlungen.
+    """
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    tax_year: int = Field(
+        description="The year whose income tax it is paid towards. The last payment for a year can be due in the next one.",
+    )
+    due_date: datetime.date = Field(description="The day the payment is due.")
+    amount: Decimal = Field(
+        description="Amount due on that day, in the given currency.",
+        sa_column=sqlalchemy.Column(sqlalchemy.Numeric(12, 2), nullable=False),
+    )
+    currency: str = Field(default="EUR", description="ISO 4217 currency code.")
+
+    def validate_payment(self) -> None:
+        """Reject an impossible amount and a due date far from the tax year. Raises ``ValueError`` with a message for the user."""
+        if self.amount < 0:
+            raise ValueError("A prepayment cannot be negative. Enter 0 if nothing is due on that date.")
+        if self.amount >= 10**10:  # what the column holds
+            raise ValueError("A prepayment cannot have more than 10 digits before the decimal point. Check the amount.")
+        if not self.tax_year <= self.due_date.year <= self.tax_year + 2:
+            raise ValueError(
+                f"{self.due_date.year} is not a year in which tax for {self.tax_year} is prepaid. "
+                f"Enter a due date between {self.tax_year} and {self.tax_year + 2}."
+            )
+
+
 def _share_of_month_before(day: datetime.date) -> Decimal:
     """The part of *day*'s month that is over when *day* begins: 0 on the first."""
     return Decimal(day.day - 1) / calendar.monthrange(day.year, day.month)[1]

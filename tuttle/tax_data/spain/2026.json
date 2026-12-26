@@ -55,5 +55,21 @@
     "vat": {
         "standard_rate": 0.21,
         "reduced_rate": 0.10
+    },
+
+    "prepayments": {
+        "source": "Agencia Tributaria, Modelo 130",
+        "comment": "Each instalment is 20% of the profit so far less earlier ones; equal parts of the year's tax stand in for that",
+        "schedules": [
+            {
+                "label": "Quarterly",
+                "instalments": [
+                    {"due": "04-20"},
+                    {"due": "07-20"},
+                    {"due": "10-20"},
+                    {"due": "01-30", "next_year": true}
+                ]
+            }
+        ]
     }
 }

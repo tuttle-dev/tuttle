@@ -39,5 +39,29 @@
 
     "solidarity_surcharge": {"rate": 0.0},
 
-    "vat": {"standard_rate": 0.25, "reduced_rate": 0.12}
+    "vat": {"standard_rate": 0.25, "reduced_rate": 0.12},
+
+    "prepayments": {
+        "source": "62 kap. 4 § skatteförfarandelagen (2011:1244)",
+        "comment": "The amount set by Skatteverket includes social contributions (egenavgifter)",
+        "schedules": [
+            {
+                "label": "Monthly",
+                "instalments": [
+                    {"due": "02-12"},
+                    {"due": "03-12"},
+                    {"due": "04-12"},
+                    {"due": "05-12"},
+                    {"due": "06-12"},
+                    {"due": "07-12"},
+                    {"due": "08-17"},
+                    {"due": "09-12"},
+                    {"due": "10-12"},
+                    {"due": "11-12"},
+                    {"due": "12-12"},
+                    {"due": "01-17", "next_year": true}
+                ]
+            }
+        ]
+    }
 }

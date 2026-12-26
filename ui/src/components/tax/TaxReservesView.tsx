@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Split, ReceiptText, Calculator, ChevronDown } from "lucide-react";
+import { Split, ReceiptText, Calculator, CalendarClock, ChevronDown } from "lucide-react";
 import { rpc } from "../../api/rpc";
 import { EmptyStateIntro } from "../shared/EmptyStateIntro";
 import { InfoHint } from "../shared/InfoHint";
@@ -10,6 +10,7 @@ import type { Entity } from "../../api/types";
 import { str, num, maybeNum, bool, formatAmount } from "../../api/entity";
 import { useNavigation } from "../shared/NavigationContext";
 import { INCOME, incomeFill, type IncomeSeries } from "../shared/income";
+import { hasPrepayments, PrepaymentYears, type Prepayments } from "./Prepayments";
 import { RevenueSankey } from "./RevenueSankey";
 import type { NodeTarget } from "./sankey";
 
@@ -26,6 +27,7 @@ export function TaxReservesView() {
   const [taxEstimate, setTaxEstimate] = useState<Entity | null>(null);
   const [months, setMonths] = useState<Entity[]>([]);
   const [vatUnconverted, setVatUnconverted] = useState<string[]>([]);
+  const [prepayments, setPrepayments] = useState<Prepayments | null>(null);
   const [currency, setCurrency] = useState("EUR");
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -39,6 +41,7 @@ export function TaxReservesView() {
   const [flash, setFlash] = useState<SectionId | null>(null);
   const sections = { vat: useRef<HTMLDivElement>(null), tax: useRef<HTMLDivElement>(null) };
   const request = useRef(0);
+  const prepaymentsRequest = useRef(0);
 
   useEffect(() => {
     rpc<number[]>("tax.get_available_years").then((res) => {
@@ -58,6 +61,8 @@ export function TaxReservesView() {
     setIncluded(all);
     setForecastAmounts({ planned: 0, contracted: 0 });
     load(selectedYear, all);
+    setPrepayments(null);
+    loadPrepayments(selectedYear);
   }, [selectedYear]);
 
   /** Load the year. A refresh, after a forecast is switched, keeps the page as it is until the figures arrive. */
@@ -95,6 +100,14 @@ export function TaxReservesView() {
     setRefreshing(false);
   }
 
+  async function loadPrepayments(year: number) {
+    const id = ++prepaymentsRequest.current;
+    const res = await rpc<Prepayments>("tax.get_prepayments", { year });
+    if (id !== prepaymentsRequest.current) return;  // another year has been selected
+    if (res.ok) setPrepayments(res.data);
+    else setLoadFailed(true);
+  }
+
   function toggle(forecast: Forecast) {
     const next = { ...included, [forecast]: !included[forecast] };
     setIncluded(next);
@@ -122,7 +135,7 @@ export function TaxReservesView() {
   );
   if (loadFailed) {
     return <PageLayout title="Tax & Reserves" right={yearSelector}
-      fallback={<LoadError what="tax data" onRetry={() => load(selectedYear, included)} />} />;
+      fallback={<LoadError what="tax data" onRetry={() => { load(selectedYear, included); loadPrepayments(selectedYear); }} />} />;
   }
   if (loading) return <PageLayout title="Tax & Reserves" right={yearSelector} fallback={<LoadingState />} />;
 
@@ -172,8 +185,16 @@ export function TaxReservesView() {
         <UnconvertedNote items={unconverted} className="mt-3" />
       </Section>
 
-      {/* Income Tax Estimate */}
-      {taxEstimate && <IncomeTaxSection data={taxEstimate} currency={currency} sectionRef={sections.tax} flash={flash === "tax"} />}
+      <div className="grid gap-6">
+        {taxEstimate && <IncomeTaxSection data={taxEstimate} currency={currency} sectionRef={sections.tax} flash={flash === "tax"} />}
+        {hasPrepayments(prepayments) && (
+          <Section title="Tax Prepayments" icon={<CalendarClock size={16} />}>
+            <PrepaymentYears data={prepayments}
+              onSaved={() => { load(selectedYear, included, true); return loadPrepayments(selectedYear); }} />
+            <UnconvertedNote items={prepayments.unconverted} className="mt-3" />
+          </Section>
+        )}
+      </div>
 
       {/* Monthly VAT */}
       <Section title="Monthly VAT" icon={<ReceiptText size={16} />} sectionRef={sections.vat} flash={flash === "vat"}>
@@ -256,6 +277,8 @@ function IncomeTaxSection({ data, currency, sectionRef, flash }: {
   const contracted = num(data, "contracted_revenue");
   const deducted = num(data, "deducted_expenses");
   const incomeBasis = num(data, "income_basis");
+  const prepaid = maybeNum(data, "prepaid");
+  const open = tr && prepaid !== null ? num(tr, "total_annual_reserve") - prepaid : null;
 
   const parts: string[] = [];
   if (received > 0) parts.push(`${formatAmount(received, currency)} received`);
@@ -276,6 +299,10 @@ function IncomeTaxSection({ data, currency, sectionRef, flash }: {
           </div>
         )}
         <SummaryRow label="Estimated Income Tax" value={tr ? formatAmount(num(tr, "total_annual_reserve"), currency) : "—"} color={tr ? "var(--color-status-warning)" : undefined} bold />
+        {prepaid !== null && <SummaryRow label="Prepayments" value={`−${formatAmount(prepaid, currency)}`} />}
+        {open !== null && (
+          <SummaryRow label={open < 0 ? "Expected Refund" : "Left to Set Aside"} value={formatAmount(Math.abs(open), currency)} bold />
+        )}
         <SummaryRow label="Effective Tax Rate" value={tr ? fmtPct(num(tr, "effective_rate")) : "—"} />
         {brackets.length > 0 && (
           <div className="mt-4">
