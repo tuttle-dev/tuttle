@@ -2,7 +2,8 @@
 
 Tax systems are stored as JSON data packages in ``tuttle/tax_data/<country>/``.
 Each file covers one year and contains all formula parameters (bracket
-thresholds, polynomial coefficients, surcharge rates, VAT rates).
+thresholds, polynomial coefficients, surcharge rates, VAT rates), and the
+dates income tax is prepaid on.
 
 The engine loads the right year's data for any given date, so historical
 invoices are taxed with the rules that were actually in force. A year
@@ -19,7 +20,7 @@ import json
 import math
 from decimal import ROUND_DOWN, Decimal
 from pathlib import Path
-from typing import Optional
+from typing import NamedTuple, Optional
 
 # ── Data package directory ────────────────────────────────────
 
@@ -66,6 +67,9 @@ class TaxParams:
         vat = data.get("vat", {})
         self.vat_standard: float = vat.get("standard_rate", 0.0)
         self.vat_reduced: float = vat.get("reduced_rate", 0.0)
+
+        # How prepayments of this year's income tax are spread; the first schedule is the usual one.
+        self.prepayment_schedules: list[dict] = data.get("prepayments", {}).get("schedules", [])
 
 
 # ── Registry: country -> {year -> TaxParams} ─────────────────
@@ -356,6 +360,53 @@ class TaxSystem:
 
     def vat_rate_reduced(self) -> Decimal:
         return Decimal(str(self.params.vat_reduced))
+
+
+# ── Prepayments ───────────────────────────────────────────────
+
+
+class PrepaymentInstalment(NamedTuple):
+    """One date an income tax prepayment is due on."""
+
+    due_date: datetime.date
+    share: Decimal  # of the tax year's income tax
+
+
+class PrepaymentSchedule(NamedTuple):
+    """When the income tax of one year is prepaid, e.g. quarterly."""
+
+    label: str
+    instalments: list[PrepaymentInstalment]
+
+
+def prepayment_schedules(country: str, tax_year: int) -> list[PrepaymentSchedule]:
+    """How income tax for *tax_year* can be prepaid in *country*, the usual way first.
+
+    An instalment without a share in the tax data is an equal part of the
+    year's tax. A year without tax data of its own uses the latest earlier
+    schedule: unlike the tariff, the due dates hardly ever change. Empty when
+    there is none, or no tax model for *country*.
+    """
+    try:
+        years = _REGISTRY[_resolve_country(country)]
+    except NoTaxRules:
+        return []
+    known = [year for year, params in years.items() if year <= tax_year and params.prepayment_schedules]
+    if not known:
+        return []
+    return [_dated_schedule(schedule, tax_year) for schedule in years[max(known)].prepayment_schedules]
+
+
+def _dated_schedule(schedule: dict, tax_year: int) -> PrepaymentSchedule:
+    """A schedule from the tax data with its due dates in *tax_year*, or the year after."""
+    items = schedule["instalments"]
+    instalments = []
+    for item in items:
+        month, day = map(int, item["due"].split("-"))
+        year = tax_year + 1 if item.get("next_year") else tax_year
+        share = Decimal(str(item["share"])) if "share" in item else Decimal(1) / len(items)
+        instalments.append(PrepaymentInstalment(datetime.date(year, month, day), share))
+    return PrepaymentSchedule(schedule["label"], instalments)
 
 
 # ── Public factory ────────────────────────────────────────────

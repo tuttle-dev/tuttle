@@ -5,6 +5,8 @@ contextBridge.exposeInMainWorld("tuttle", {
     ipcRenderer.invoke("rpc", method, params || {}),
   readFile: (filePath) =>
     ipcRenderer.invoke("read-file", filePath),
+  chooseSavePath: (options) => ipcRenderer.invoke("choose-save-path", options),
+  showContextMenu: (items) => ipcRenderer.invoke("show-context-menu", items),
   platform: process.platform,
   onUpdateAvailable: (cb) => {
     const handler = (_e, info) => cb(info);

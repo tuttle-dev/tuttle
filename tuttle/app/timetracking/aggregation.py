@@ -7,6 +7,7 @@ and summary panels.
 
 import calendar as cal_mod
 import datetime
+from collections import Counter
 from typing import Optional
 
 import pandas
@@ -24,13 +25,16 @@ def df_to_records(df: DataFrame, tag_to_workday: Optional[dict] = None) -> list:
     """Convert a time-tracking DataFrame to a list of JSON-safe dicts.
 
     Each record includes ``is_future`` indicating whether the event is
-    in the future (planned allocation) vs the past (tracked time).
+    in the future (planned allocation) vs the past (tracked time), and a
+    ``key`` that tells it from every other record. Calendar events have no id,
+    so theirs is what they are, numbered where two are the same.
     """
     if df is None or df.empty:
         return []
     tag_to_workday = tag_to_workday or {}
     now = datetime.datetime.now(tz=datetime.timezone.utc)
     records = []
+    same_events: Counter = Counter()
     for idx, row in df.iterrows():
         begin = idx
         begin_dt = begin if isinstance(begin, datetime.datetime) else None
@@ -50,8 +54,15 @@ def df_to_records(df: DataFrame, tag_to_workday: Optional[dict] = None) -> list:
             is_future = cmp_dt >= now
         else:
             is_future = False
+        if entry_id is not None:
+            key = f"entry:{entry_id}"
+        else:
+            event = f"{begin}/{end}/{tag}/{row.get('title', '')}"
+            same_events[event] += 1
+            key = f"event:{same_events[event]}:{event}"
         records.append(
             {
+                "key": key,
                 "begin": str(begin),
                 "end": str(end) if end is not None else None,
                 "duration_hours": round(dur_hours, 2),

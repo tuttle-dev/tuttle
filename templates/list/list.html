@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{{ title }}</title>
+<style>
+@page {
+  size: A4 landscape;
+  margin: 14mm 12mm 16mm;
+  @bottom-right {
+    content: counter(page) " / " counter(pages);
+    font: 8pt sans-serif;
+    color: #666;
+  }
+}
+body { margin: 0; font: 8.5pt/1.4 "Helvetica Neue", Arial, sans-serif; color: #1d1d1f; }
+h1 { margin: 0; font-size: 16pt; font-weight: 600; }
+p { margin: 1mm 0 6mm; color: #666; }
+table { width: 100%; border-collapse: collapse; }
+thead { display: table-header-group; }
+tr { break-inside: avoid; }
+th { padding: 1.5mm 2mm; border-bottom: 0.4mm solid #1d1d1f; text-align: left; font-weight: 600; white-space: nowrap; }
+td { padding: 1.5mm 2mm; border-bottom: 0.2mm solid #ddd; vertical-align: top; overflow-wrap: anywhere; }
+th:first-child, td:first-child { padding-left: 0; }
+th:last-child, td:last-child { padding-right: 0; }
+.right { text-align: right; white-space: nowrap; }
+</style>
+</head>
+<body>
+<h1>{{ title }}</h1>
+<p>{{ subtitle }}</p>
+<table>
+<thead>
+<tr>{% for column in columns %}<th{% if column.right %} class="right"{% endif %}>{{ column.label }}</th>{% endfor %}</tr>
+</thead>
+<tbody>
+{% for row in rows %}<tr>{% for cell in row %}<td{% if columns[loop.index0].right %} class="right"{% endif %}>{{ cell }}</td>{% endfor %}</tr>
+{% endfor %}
+</tbody>
+</table>
+</body>
+</html>

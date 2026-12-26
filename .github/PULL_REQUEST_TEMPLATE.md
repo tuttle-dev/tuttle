@@ -1,8 +1,26 @@
 ## Summary
 
-<!-- What does this PR do and why? Link any related issue: Fixes #123 -->
+<!--
+What does this PR do and why? Link its issue: Fixes #123, or Part of #123.
+Automated accounts add this line, see CONTRIBUTING.md:
+Automated account: <what it does and who runs it>, model: <name and version, or none>
+-->
+
+## Tested in the app
+
+<!--
+Run the app (`just dev`) with the demo data and use your change as a user would.
+If your change does not touch the app, check that it starts and its main views load.
+List your steps and what you saw, with a screenshot or video if your change is visible in the app.
+-->
 
 ## Checklist
+
+<!--
+This is a pre-flight checklist: complete it before you open the PR. The PR is accepted only with a completed checklist.
+It is not a menu: do every item. Only a condition in the item itself ("If my change ...") can exempt you from its work.
+Tick every item, also those whose condition does not apply. Change nothing else here. Remarks go in the summary.
+-->
 
 - [ ] I have read the [Contributing guide](../CONTRIBUTING.md).
 - [ ] I have installed and tested the application for my platform (`just dev`).
