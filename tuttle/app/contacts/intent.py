@@ -1,6 +1,16 @@
+import base64
+
+from loguru import logger
+
 from ...model import Address, ClientContact, Contact
+from ...vcard import read_vcard
 from ..core.abstractions import CrudIntent
 from ..core.intent_result import IntentResult, fails_with
+
+_NO_CONTACTS_IN_VCARD = (
+    "No contacts could be read from {name}. Export them again from your address book as a vCard (.vcf) file and import that."
+)
+_DAMAGED_VCARD = "{name} is damaged in places. Compare the contacts with your address book before you accept them."
 
 
 class ContactsIntent(CrudIntent):
@@ -61,6 +71,19 @@ class ContactsIntent(CrudIntent):
         assoc.role = role
         self.store(assoc)
         return IntentResult(was_intent_successful=True, data=assoc)
+
+    def parse_vcard(self, content: str, name: str) -> IntentResult:
+        """Return the contacts in a base64-encoded .vcf file for review. Nothing is saved."""
+        try:
+            contacts, is_complete = read_vcard(base64.b64decode(content))
+        except Exception as ex:
+            logger.exception(ex)
+            contacts, is_complete = [], False
+        if not contacts:
+            return IntentResult(was_intent_successful=False, error_msg=_NO_CONTACTS_IN_VCARD.format(name=name))
+        return IntentResult(
+            was_intent_successful=True, data=contacts, warning="" if is_complete else _DAMAGED_VCARD.format(name=name)
+        )
 
     def _validated_save(self, contact: Contact) -> IntentResult:
         if contact.address and contact.address.is_empty:
