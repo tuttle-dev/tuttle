@@ -853,6 +853,132 @@ class TestExpenseDates:
         assert_ok(dispatch("salary.delete_expense", {"expense_id": expense_id}))
 
 
+class TestTaxPrepayments:
+    """Income tax prepayments, as the dialog on Tax & Reserves loads and sends them."""
+
+    YEAR = datetime.date.today().year
+
+    @pytest.fixture(autouse=True)
+    def _demo_db(self, rpc_env):
+        """Work on the demo user, who has a notice for this year, and restore it afterwards."""
+        assert_ok(dispatch("users.switch", {"db_file": "harry-tuttle.db"}))
+        before = self._year(self.YEAR)["payments"]
+        yield
+        self._save(self.YEAR + 1, [])
+        self._save(self.YEAR, [(p["due_date"], p["amount"]) for p in before])
+
+    def _year(self, tax_year: int) -> dict:
+        """What the tax view shows for *tax_year*."""
+        years = assert_ok(dispatch("tax.get_prepayments", {"year": self.YEAR}))["data"]["years"]
+        return next(y for y in years if y["tax_year"] == tax_year)
+
+    def _save(self, tax_year: int, rows: list) -> dict:
+        """Send (due date, amount) *rows* for *tax_year*."""
+        payments = [{"due_date": due, "amount": amount} for due, amount in rows]
+        return dispatch("tax.save_prepayments", {"tax_year": tax_year, "payments": payments})
+
+    def test_the_demo_user_has_a_notice_and_next_year_is_assumed_from_it(self):
+        """The demo shows both: entered amounts and carried-on ones."""
+        this_year, next_year = self._year(self.YEAR), self._year(self.YEAR + 1)
+        assert [p["amount"] for p in this_year["payments"]] == [2400, 2400, 3000, 3000]
+        assert (this_year["assumed"], this_year["total"]) == (False, 10800)
+        assert [p["amount"] for p in next_year["payments"]] == [3000] * 4
+        assert (next_year["assumed"], next_year["total"]) == (True, 12000)
+
+    def test_the_schedule_suggests_shares_of_the_estimated_tax(self):
+        """Each German due date gets a quarter of the estimated tax."""
+        (schedule,) = self._year(self.YEAR)["schedules"]
+        assert [i["due_date"][5:] for i in schedule["instalments"]] == ["03-10", "06-10", "09-10", "12-10"]
+        estimate = assert_ok(dispatch("tax.get_income_tax_estimate", {"year": self.YEAR}))["data"]["tax_reserve"]
+        for instalment in schedule["instalments"]:
+            assert instalment["suggested"] == pytest.approx(estimate["ytd_reserve"] / 4, abs=0.01)
+
+    def test_saving_replaces_the_year_and_leaves_the_others(self):
+        """The dialog sends a whole year; saving none makes the year assumed again."""
+        coming = self.YEAR + 1
+        assert_ok(self._save(coming, [(f"{coming}-06-10", 500), (f"{coming}-03-10", 400.5)]))
+        assert [(p["due_date"], p["amount"]) for p in self._year(coming)["payments"]] == [
+            (f"{coming}-03-10", 400.5),
+            (f"{coming}-06-10", 500),
+        ]
+        assert not self._year(coming)["assumed"]
+        assert self._year(self.YEAR)["total"] == 10800
+
+        assert_ok(self._save(coming, []))
+        assert self._year(coming)["assumed"]
+
+    def test_a_year_keeps_the_currency_its_amounts_were_entered_in(self):
+        """Someone who moves to another country still owes the euros on last year's notice."""
+        coming = self.YEAR + 1
+        params = {"tax_year": coming, "payments": [{"due_date": f"{coming}-03-10", "amount": 500}], "currency": "usd"}
+        assert_ok(dispatch("tax.save_prepayments", params))
+        year = self._year(coming)
+        assert (year["currency"], year["payments"][0]["currency"], year["total"]) == ("USD", "USD", 500)
+        assert self._year(self.YEAR)["currency"] == "EUR"
+        assert not dispatch("tax.save_prepayments", params | {"currency": "XXX"})["ok"]
+        assert self._year(coming) == year
+
+    def test_a_payment_without_an_exchange_rate_is_named(self, monkeypatch):
+        """What the estimate leaves out for lack of a rate is said on the page, not shown as zero."""
+        monkeypatch.setattr("tuttle.tax_prepayments.convert", lambda amount, frm, to, day: amount if frm == to else None)
+        load = {"year": self.YEAR}
+        assert assert_ok(dispatch("tax.get_prepayments", load))["data"]["unconverted"] == []
+        params = {"payments": [{"due_date": f"{self.YEAR}-03-10", "amount": 500}], "currency": "USD"}
+        assert_ok(dispatch("tax.save_prepayments", params | {"tax_year": self.YEAR}))
+        data = assert_ok(dispatch("tax.get_prepayments", load))["data"]
+        assert data["unconverted"] == [f"Tax prepayment Mar {self.YEAR} (USD)"]
+        assert data["years"][0]["total"] == 500
+
+    def test_the_estimate_says_how_much_of_it_is_prepaid(self):
+        """None, not zero, when the user has no prepayments."""
+        assert assert_ok(dispatch("tax.get_income_tax_estimate", {"year": self.YEAR}))["data"]["prepaid"] == 10800
+        assert_ok(self._save(self.YEAR, []))
+        assert assert_ok(dispatch("tax.get_income_tax_estimate", {"year": self.YEAR}))["data"]["prepaid"] is None
+
+    def test_prepayments_change_neither_safe_to_spend_nor_the_salary(self):
+        """They pay the tax these figures already take off."""
+
+        def figures() -> tuple:
+            """What the user can spend, by view."""
+            spending = assert_ok(dispatch("tax.get_spendable_income", {"year": self.YEAR}))["data"]["spending"]
+            salary = assert_ok(dispatch("salary.get_effective_salary", {}))["data"]["salary"]
+            kpis = assert_ok(dispatch("dashboard.get_kpis", {}))["data"]
+            return spending["spendable"], salary["optimistic_monthly"], kpis["spendable_income"]
+
+        with_notice = figures()
+        assert_ok(self._save(self.YEAR, []))
+        assert figures() == with_notice
+
+    def test_the_cash_flow_shows_the_payments_still_to_come(self):
+        """The dashboard reads the saved payments, and marks next year's as assumed."""
+        buckets = assert_ok(dispatch("dashboard.get_cash_flow", {"forecast_months": 12}))["data"]["buckets"]
+        due = [b for b in buckets if b["outflow_prepayments"]]
+        assert 3 <= len(due) <= 4
+        assert {b["outflow_prepayments"] for b in due} <= {2400, 3000}
+        assert all(b["outflow_prepayments"] == 3000 for b in due if b["prepayments_assumed"])
+        assert all(b["outflow"] >= b["outflow_prepayments"] for b in buckets)
+
+    @pytest.mark.parametrize(
+        "due_date, amount, message",
+        [
+            ("{year}-03-10", -1, "A prepayment cannot be negative. Enter 0 if nothing is due on that date."),
+            ("{year}-03-10", 1e26, "A prepayment cannot have more than 10 digits before the decimal point."),
+            ("{late}-03-10", 100, "{late} is not a year in which tax for {year} is prepaid."),
+            ("20266-01-01", 100, "Due date: Input should be a valid date"),
+            ("", 100, "Due date is required."),
+            ("{year}-03-10", None, "Amount is required."),
+        ],
+    )
+    def test_a_wrong_payment_is_refused_in_plain_words_and_changes_nothing(self, due_date, amount, message):
+        """One wrong row stops the whole save, and says what to correct."""
+        years = {"year": self.YEAR, "late": self.YEAR + 40}
+        before = self._year(self.YEAR)
+        result = self._save(self.YEAR, [(f"{self.YEAR}-06-10", 100), (due_date.format(**years), amount)])
+        assert not result["ok"]
+        assert result["error"].startswith(message.format(**years))
+        assert self._year(self.YEAR) == before
+
+
 class TestFinancialGoals:
     """CRUD and progress rules for financial goals (issue #499)."""
 

@@ -40,5 +40,19 @@
     "vat": {
         "standard_rate": 0.22,
         "reduced_rate": 0.10
+    },
+
+    "prepayments": {
+        "source": "Agenzia delle Entrate, Paying personal income tax; art. 17 DPR 435/2001",
+        "comment": "Two equal instalments as for ISA and forfettario taxpayers, which most freelancers are; others pay 40% and 60%",
+        "schedules": [
+            {
+                "label": "Two instalments",
+                "instalments": [
+                    {"due": "06-30"},
+                    {"due": "11-30"}
+                ]
+            }
+        ]
     }
 }

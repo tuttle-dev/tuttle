@@ -55,5 +55,38 @@
     "vat": {
         "standard_rate": 0.20,
         "reduced_rate": 0.055
+    },
+
+    "prepayments": {
+        "source": "BOFiP BOI-IR-PAS-20-30-30 (acomptes contemporains)",
+        "comment": "Monthly unless the taxpayer opts for quarterly",
+        "schedules": [
+            {
+                "label": "Monthly",
+                "instalments": [
+                    {"due": "01-15"},
+                    {"due": "02-15"},
+                    {"due": "03-15"},
+                    {"due": "04-15"},
+                    {"due": "05-15"},
+                    {"due": "06-15"},
+                    {"due": "07-15"},
+                    {"due": "08-15"},
+                    {"due": "09-15"},
+                    {"due": "10-15"},
+                    {"due": "11-15"},
+                    {"due": "12-15"}
+                ]
+            },
+            {
+                "label": "Quarterly",
+                "instalments": [
+                    {"due": "02-15"},
+                    {"due": "05-15"},
+                    {"due": "08-15"},
+                    {"due": "11-15"}
+                ]
+            }
+        ]
     }
 }
