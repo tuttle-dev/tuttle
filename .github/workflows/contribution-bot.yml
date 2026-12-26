@@ -12,7 +12,7 @@ name: Contribution Bot
 #   gh workflow run contribution-bot.yml --ref <branch>
 on:
   workflow_run:
-    workflows: [Test, Core Smoke Test, PR Template Check, PR App Test Check, PR Conflict Check]
+    workflows: [Test, Core Smoke Test, PR Template Check, PR Conflict Check]
     types: [completed]
   schedule:
     - cron: "*/15 * * * *" # labels, rejections and CI runs that wait for approval

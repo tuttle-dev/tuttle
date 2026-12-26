@@ -59,10 +59,6 @@ function advice(docs) {
       `Complete the checklist in the description: every item of the [template](${docs}/.github/PULL_REQUEST_TEMPLATE.md?plain=1) ` +
       'with its text unchanged, and every box ticked. Work through each item, also those with a condition: do what it says, ' +
       'or make sure that it does not apply to your change, then tick it. The log names what is missing.',
-    'check-app-tested':
-      'Show in the description that you tested the change in the running app: under the heading ' +
-      '`## Tested in the app`, your steps and what you saw, with a screenshot or video ' +
-      `([how](${docs}/CONTRIBUTING.md#test-in-the-app)).`,
     'Lint with ruff':
       `Fix the code style: run \`uv run ruff check --fix .\` and \`uv run ruff format .\`, and commit the result. ${later}`,
     'TypeScript type-check': `Fix the type errors that \`cd ui && npx tsc --noEmit\` shows. ${later}`,

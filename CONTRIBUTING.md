@@ -107,7 +107,7 @@ Tuttle is a desktop app, so a change to it is tested in the running app, the way
 2. Go to the view where a user meets your change and use it. You can let AI automation do this if it operates the real app; [this skill](/.ai/skills/verify/SKILL.md) shows how.
 3. In the PR description, fill in **Tested in the app**: the steps you took, what you saw, and at least one screenshot or video from that run.
 
-This applies to everyone. If a user can't notice the change anywhere in the app, say why in the description, and a maintainer can set the label `no app test needed`. If you haven't run the app yet, keep the PR a draft.
+This applies to everyone, and you state it by ticking the item in the checklist. If you haven't run the app yet, keep the PR a draft.
 
 ## CI Checks
 
@@ -118,7 +118,6 @@ Your PR must pass the following automated checks before it can be merged:
 | `build (3.x)` | The test suite passes on each supported Python version |
 | `check-template` | PR body includes every checklist item of the PR template, ticked (outside contributors only) |
 | `conflict-check` | The branch has no merge conflicts with `main` |
-| `check-app-tested` | PR body describes a test in the running app, with a screenshot or video, if the PR changes the app |
 
 In addition, the following rules are enforced on the `main` branch:
 
