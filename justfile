@@ -24,7 +24,7 @@ dev:
 build-core:
     uv run --no-sync python -m PyInstaller --clean --noconfirm "{{repo}}/tuttle-rpc.spec"
 
-# Build the macOS calendar helper that ships inside Tuttle.app
+# Build the macOS helper for calendars and contacts that ships inside Tuttle.app
 build-calendar-helper:
     uv run --no-sync python "{{repo}}/scripts/build_calendar_helper.py"
 
@@ -94,8 +94,8 @@ br: build run
 # Build the calendar helper for running from source and request calendar access.
 # The packaged app has a helper of its own.
 calendar-setup:
-    open --wait-apps "$(uv run --no-sync python -c 'from tuttle.eventkit_bridge import _helper_app; print(_helper_app())')" --args request-access
-    @echo "Check System Settings → Privacy → Calendars for 'Tuttle Calendar'"
+    open --wait-apps "$(uv run --no-sync python -c 'from tuttle.macos_helper import helper_app; print(helper_app())')" --args request-access
+    @echo "Check System Settings → Privacy → Calendars for 'Tuttle'"
 
 # ── Test ─────────────────────────────────────────────────────────────────────
 

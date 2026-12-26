@@ -1,9 +1,9 @@
-"""Build the macOS calendar helper into dist/, where electron-builder picks it up for Tuttle.app."""
+"""Build the macOS helper for calendars and contacts into dist/, where electron-builder picks it up for Tuttle.app."""
 
 import shutil
 from pathlib import Path
 
-from tuttle.eventkit_bridge import HELPER_NAME, build_helper
+from tuttle.macos_helper import HELPER_NAME, build_helper
 
 
 def main() -> None:
