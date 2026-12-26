@@ -24,6 +24,10 @@ dev:
 build-core:
     uv run --no-sync python -m PyInstaller --clean --noconfirm "{{repo}}/tuttle-rpc.spec"
 
+# Build the macOS calendar helper that ships inside Tuttle.app
+build-calendar-helper:
+    uv run --no-sync python "{{repo}}/scripts/build_calendar_helper.py"
+
 # Smoke-test the frozen core: verify every RPC domain is bundled
 smoke-core:
     uv run --no-sync python "{{repo}}/scripts/smoke_core.py"
@@ -44,7 +48,7 @@ pack target="dir":
     codesign --force --deep --sign - "{{app}}"
 
 # Full build: core → renderer → package (pass "dmg" for .dmg)
-build target="dir": clean-app build-core smoke-core build-renderer (pack target)
+build target="dir": clean-app build-core smoke-core build-calendar-helper build-renderer (pack target)
     @echo "✓ {{electron}}/release/"
 
 # Create a beta .zip with an install script that strips quarantine
@@ -87,13 +91,10 @@ br: build run
 
 # ── Calendar helper (dev-mode workaround) ───────────────────────────────────
 
-# Build the TuttleCalendar.app helper and request calendar access.
-# This intentionally targets the real ~/.tuttle (not ~/.tuttle-dev):
-# the helper's macOS calendar permission grant is tied to that fixed
-# path, which is where the packaged app also looks for it.
+# Build the calendar helper for running from source and request calendar access.
+# The packaged app has a helper of its own.
 calendar-setup:
-    TUTTLE_DATA_DIR="$HOME/.tuttle" uv run --no-sync python -c "from tuttle.eventkit_bridge import _ensure_helper; _ensure_helper()"
-    open --wait-apps ~/.tuttle/TuttleCalendar.app --args request-access
+    open --wait-apps "$(uv run --no-sync python -c 'from tuttle.eventkit_bridge import _helper_app; print(_helper_app())')" --args request-access
     @echo "Check System Settings → Privacy → Calendars for 'Tuttle Calendar'"
 
 # ── Test ─────────────────────────────────────────────────────────────────────
