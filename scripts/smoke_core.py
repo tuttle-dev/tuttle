@@ -72,8 +72,11 @@ def core_binary() -> Path:
     return REPO_ROOT / "dist" / "tuttle-rpc" / exe
 
 
-def run_calls(binary: Path, calls: list[tuple[str, dict]], data_dir: Path | None = None) -> dict[int, dict]:
+def run_calls(binary: Path, calls: list[tuple[str, dict]], data_dir: Path) -> dict[int, dict]:
     """Send every call to a fresh core process, then read replies after EOF.
+
+    The process works in *data_dir*. Left to itself, a frozen core opens the real
+    ``~/.tuttle`` of whoever runs the smoke test.
 
     Returns responses keyed by their 1-based position in *calls*.
     """
@@ -82,9 +85,7 @@ def run_calls(binary: Path, calls: list[tuple[str, dict]], data_dir: Path | None
         for i, (method, params) in enumerate(calls, start=1)
     )
 
-    env = os.environ.copy()
-    if data_dir is not None:
-        env["TUTTLE_DATA_DIR"] = str(data_dir)
+    env = {**os.environ, "TUTTLE_DATA_DIR": str(data_dir)}
 
     proc = subprocess.Popen(
         [str(binary)],
@@ -121,10 +122,11 @@ def check_domains(binary: Path, domains: list[str]) -> list[str]:
     """Every dispatcher-reachable domain is bundled and importable."""
     print(f"Probing {len(domains)} domains against {binary.name}: {domains}")
 
-    try:
-        responses = run_calls(binary, [(f"{d}.{PROBE_METHOD}", {}) for d in domains])
-    except TimeoutError as exc:
-        return [f"domain probes: {exc}"]
+    with tempfile.TemporaryDirectory(prefix="tuttle-smoke-") as tmp:
+        try:
+            responses = run_calls(binary, [(f"{d}.{PROBE_METHOD}", {}) for d in domains], data_dir=Path(tmp))
+        except TimeoutError as exc:
+            return [f"domain probes: {exc}"]
 
     failures: list[str] = []
     for i, domain in enumerate(domains, start=1):
