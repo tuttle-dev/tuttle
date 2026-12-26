@@ -72,7 +72,7 @@ just check-migrations                                # if model.py or migrations
   Only demo data.
 - **Contributing** (`contributing.md`): the change follows the design agreed
   in the issue. If a PR exists, it has `## Summary` with `Fixes #<n>` and the
-  full `## Checklist`, and only items actually done are ticked.
+  full `## Checklist`, with every item ticked. Report each ticked item that was not done although it applies.
 
 Report:
 - what you ran, and each command's result (pass/fail, last lines)

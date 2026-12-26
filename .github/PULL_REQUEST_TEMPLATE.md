@@ -16,6 +16,12 @@ Remove this section if the PR does not change the app (docs, CI, tests).
 
 ## Checklist
 
+<!--
+Work through every item, also those with a condition ("If my change ...", "where appropriate").
+Do what it says, or make sure that it does not apply to your change. Tick it in both cases.
+Only a PR with every item ticked can be merged. You can add a note after an item.
+-->
+
 - [ ] I have read the [Contributing guide](../CONTRIBUTING.md).
 - [ ] I have installed and tested the application for my platform (`just dev`).
 - [ ] The test suite passes locally (`just test`).

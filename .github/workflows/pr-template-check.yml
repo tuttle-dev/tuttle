@@ -8,7 +8,7 @@ jobs:
   check-template:
     runs-on: ubuntu-latest
     steps:
-      - name: Verify PR body contains the full checklist
+      - name: Verify PR body contains the full checklist, with every item ticked
         uses: actions/github-script@v7
         with:
           script: |
@@ -30,12 +30,12 @@ jobs:
               return;
             }
 
-            // Text of every checkbox item, ticked or not, with whitespace collapsed.
+            // Every checkbox item, with whitespace collapsed.
             const checkboxItems = (text) => text
               .split(/\r?\n/)
-              .map((line) => line.match(/^\s*[-*+]\s+\[[ xX]\]\s+(.+)$/))
+              .map((line) => line.match(/^\s*[-*+]\s+\[([ xX])\]\s+(.+)$/))
               .filter(Boolean)
-              .map((match) => match[1].trim().replace(/\s+/g, ' '));
+              .map(([, tick, text]) => ({ ticked: tick !== ' ', text: text.trim().replace(/\s+/g, ' ') }));
 
             const body = (context.payload.pull_request.body || '').replace(/<!--[\s\S]*?-->/g, '');
             const start = body.indexOf('## Checklist');
@@ -54,7 +54,7 @@ jobs:
               path: '.github/PULL_REQUEST_TEMPLATE.md',
               mediaType: { format: 'raw' },
             });
-            const required = checkboxItems(template);
+            const required = checkboxItems(template).map((item) => item.text);
             if (required.length === 0) {
               core.setFailed('No checklist items found in .github/PULL_REQUEST_TEMPLATE.md.');
               return;
@@ -62,12 +62,21 @@ jobs:
 
             // A note may follow the item's text, but the text itself must be unchanged.
             const present = checkboxItems(body.slice(start));
-            const missing = required.filter((item) => !present.some((p) => p.startsWith(item)));
+            const lines = (items) => items.map((item) => `- [ ] ${item}`).join('\n');
+            const missing = required.filter((item) => !present.some((p) => p.text.startsWith(item)));
+            const unticked = required.filter((item) => !missing.includes(item) &&
+              !present.some((p) => p.ticked && p.text.startsWith(item)));
+            const problems = [];
             if (missing.length > 0) {
-              core.setFailed(
+              problems.push(
                 `The checklist in the PR body lacks ${missing.length} of the ${required.length} items ` +
-                'of the PR template. Copy these lines into it unchanged, and leave an item ' +
-                'unticked if it was not done or does not apply:\n' +
-                missing.map((item) => `- [ ] ${item}`).join('\n')
+                `of the PR template. Copy these lines into it unchanged:\n${lines(missing)}`
               );
             }
+            if (unticked.length > 0) {
+              problems.push(
+                'Work through every item of the checklist, also those with a condition. Do what these items say, ' +
+                `or make sure that they do not apply to your change. Tick them in both cases:\n${lines(unticked)}`
+              );
+            }
+            if (problems.length > 0) core.setFailed(problems.join('\n\n'));
