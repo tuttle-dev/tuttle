@@ -8,12 +8,14 @@ from loguru import logger
 from ... import einvoice, invoicing, mail, rendering, timetracking
 from ...app_db import AppDatabase
 from ...data_dir import get_data_dir
+from ...fx import convert, primary_currency, rate
 from ...i18n import SUPPORTED, use_language
 from ...model import Client, Invoice, InvoiceItem, Project, Timesheet, User, round_quantity
 from ...time import ChargeBasis
 from ..auth.data_source import UserDataSource
 from ..core.abstractions import Intent
-from ..core.intent_result import IntentResult
+from ..core.formatting import fmt_currency
+from ..core.intent_result import IntentResult, fails_with
 from ..preferences.intent import PreferencesIntent
 from ..preferences.model import (
     DEFAULT_E_INVOICE_PROFILE,
@@ -87,6 +89,31 @@ class InvoicingIntent(Intent):
 
     def get_all(self) -> IntentResult:
         return self._invoicing_data_source.get_all_invoices()
+
+    @fails_with("The converted total could not be calculated. Details are in the application log.")
+    def get_conversion(self, id) -> IntentResult[Optional[dict]]:
+        """An invoice's total in the user's primary currency, and the exchange rate used, as text.
+
+        None when the invoice is already in the primary currency (the usual
+        case) or no rate is available, so the UI shows nothing.
+        """
+        result = self._invoicing_data_source.get_invoice_by_id(id)
+        if not result.was_intent_successful:
+            return result
+        invoice = result.data
+        user = self._user_data_source.get_user()
+        primary = primary_currency((user.operating_country if user else "") or "")
+        exchange_rate = rate(invoice.currency, primary, invoice.date)
+        if invoice.currency == primary or exchange_rate is None:
+            return IntentResult(was_intent_successful=True, data=None)
+        total = convert(invoice.total, invoice.currency, primary, invoice.date)
+        return IntentResult(
+            was_intent_successful=True,
+            data={
+                "rate": f"1 {invoice.currency} = {exchange_rate:.4f} {primary} (ECB monthly average, {invoice.date:%b %Y})",
+                "total": f"≈ {fmt_currency(total, primary)}",
+            },
+        )
 
     def delete(self, id) -> IntentResult:
         return self.delete_invoice_by_id(id)
