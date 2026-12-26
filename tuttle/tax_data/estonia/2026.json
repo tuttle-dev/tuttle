@@ -19,5 +19,19 @@
 
     "solidarity_surcharge": {"rate": 0.0},
 
-    "vat": {"standard_rate": 0.24, "reduced_rate": 0.09}
+    "vat": {"standard_rate": 0.24, "reduced_rate": 0.09},
+
+    "prepayments": {
+        "source": "§47 Tulumaksuseadus",
+        "comment": "Only for the third and fourth quarter, each a quarter of the tax on the previous year's business income",
+        "schedules": [
+            {
+                "label": "Two instalments",
+                "instalments": [
+                    {"due": "09-15", "share": 0.25},
+                    {"due": "12-15", "share": 0.25}
+                ]
+            }
+        ]
+    }
 }
