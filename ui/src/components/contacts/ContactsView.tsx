@@ -168,6 +168,7 @@ export function ContactsView() {
     const res = await rpc<ParsedContact[]>("contacts.read_system_list", { list_id: listId });
     if (res.ok && res.data) setParsedContacts(res.data);
     else setParseError(res.error || "Your contacts could not be read.");
+    return res.ok;
   }
 
   const { accept, acceptAll } = useAcceptParsed({

@@ -63,3 +63,20 @@ def test_a_helper_without_an_answer_is_an_error(start, exit_code, message, error
     start(exit_code=exit_code, message=message)
 
     assert macos_helper._run_helper("status") == {"error": error}
+
+
+def test_an_answer_after_the_timeout_leaves_nothing_behind(monkeypatch):
+    """It may hold contacts, so it must not stay in the temporary folder."""
+    outputs = []
+
+    def run(command, timeout, **_):
+        """Stand in for ``open`` while macOS waits for the user."""
+        outputs.append(Path(command[command.index("--output") + 1]))
+        raise subprocess.TimeoutExpired(command, timeout)
+
+    monkeypatch.setattr(macos_helper, "helper_app", lambda: Path("Helper.app"))
+    monkeypatch.setattr(macos_helper.subprocess, "run", run)
+
+    assert macos_helper._run_helper("export-contacts") == {"error": macos_helper.TIMEOUT}
+    with pytest.raises(FileNotFoundError):
+        outputs[0].write_text("late")

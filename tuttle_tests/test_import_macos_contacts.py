@@ -59,6 +59,24 @@ def test_an_empty_list_says_so(mac):
     assert "no contacts" in dispatch("contacts.read_system_list", {"list_id": "empty"})["error"]
 
 
+def test_an_empty_contacts_app_does_not_offer_another_list(mac, monkeypatch):
+    """There may be no other list to choose."""
+    monkeypatch.setitem(EXPORTS, (), b"")
+
+    error = dispatch("contacts.read_system_list", {})["error"]
+
+    assert "Contacts app has no contacts" in error
+    assert "Choose another" not in error
+
+
+def test_a_prompt_that_stays_open_is_explained(mac, monkeypatch):
+    """macOS waits for the user's answer, and Tuttle stops waiting before that."""
+    monkeypatch.setattr(macos_helper, "_run_helper", lambda *args: {"error": macos_helper.TIMEOUT})
+
+    for method in ("list_system_lists", "read_system_list"):
+        assert "allow it, then try again" in dispatch(f"contacts.{method}", {})["error"]
+
+
 def test_without_access_the_user_is_sent_to_the_settings(mac):
     """Asking for the lists succeeds with the status, so that the view can offer the settings."""
     mac["auth_status"] = "denied"

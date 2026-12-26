@@ -12,8 +12,8 @@ const LIST_ROW = "w-full text-left px-3 py-2 text-xs hover:bg-bg-hover transitio
 
 /** The lists of the Contacts app on a Mac, to import one of them. macOS asks for access on first use. */
 export function SystemContacts({ onChoose, onError }: {
-  /** Reads the chosen list; without an id, all contacts. */
-  onChoose: (listId: string | null) => Promise<void>;
+  /** Reads the chosen list; without an id, all contacts. Returns whether that worked. */
+  onChoose: (listId: string | null) => Promise<boolean>;
   onError: (error: string | null) => void;
 }) {
   const [found, setFound] = useState<SystemLists | null>(null);
@@ -30,7 +30,11 @@ export function SystemContacts({ onChoose, onError }: {
 
   async function choose(listId: string | null) {
     setBusy(true);
-    await onChoose(listId);
+    if (!(await onChoose(listId))) {
+      // The list may be gone, or the access: show what there is now.
+      const res = await rpc<SystemLists>("contacts.list_system_lists");
+      if (res.ok) setFound(res.data);
+    }
     setBusy(false);
   }
 

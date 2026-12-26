@@ -29,9 +29,15 @@ from .data_dir import get_data_dir
 # What the helper reports when it may not read calendars or contacts.
 NO_ACCESS = {"denied", "restricted", "not_determined", "write_only"}
 
+TIMEOUT = "timeout"
+
 
 class HelperError(RuntimeError):
     """The helper could not do its job; the details are in the log."""
+
+
+class HelperTimeoutError(HelperError):
+    """The helper took too long, most likely because macOS still asks the user for access."""
 
 
 class DeveloperToolsMissingError(HelperError):
@@ -166,7 +172,8 @@ func writeOutput(_ obj: Any, to path: String?) {
     let data = try! JSONSerialization.data(withJSONObject: obj, options: [])
     let json = String(data: data, encoding: .utf8)!
     if let path = path {
-        try! json.write(toFile: path, atomically: true, encoding: .utf8)
+        // Fails if Tuttle has stopped waiting; then nobody needs the answer.
+        try? json.write(toFile: path, atomically: true, encoding: .utf8)
     } else {
         print(json)
     }
@@ -321,27 +328,28 @@ def _run_helper(*args: str) -> dict:
     (required for TCC to check the helper's bundle, not the parent's)."""
     app_path = helper_app()
 
-    with tempfile.NamedTemporaryFile(suffix=".json", delete=False) as tmp:
-        out_path = tmp.name
-
     try:
-        result = subprocess.run(
-            [
-                "open",
-                "--new",  # else a helper that is still quitting would get the request, and drop it
-                "--wait-apps",
-                str(app_path),
-                "--args",
-                *args,
-                "--output",
-                out_path,
-            ],
-            capture_output=True,
-            text=True,
-            timeout=30,
-        )
-        # Not the exit code: open also fails when the helper is done before it starts to wait.
-        answer = Path(out_path).read_text()
+        # In a folder of its own: an answer that comes after the timeout has no place to go,
+        # so no contacts or calendar entries are left behind.
+        with tempfile.TemporaryDirectory() as folder:
+            out_path = Path(folder) / "answer.json"
+            result = subprocess.run(
+                [
+                    "open",
+                    "--new",  # else a helper that is still quitting would get the request, and drop it
+                    "--wait-apps",
+                    str(app_path),
+                    "--args",
+                    *args,
+                    "--output",
+                    str(out_path),
+                ],
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+            # Not the exit code: open also fails when the helper is done before it starts to wait.
+            answer = out_path.read_text() if out_path.exists() else ""
         if not answer:
             logger.error(f"Helper launch failed: {result.stderr}")
             return {"error": result.stderr or "helper produced no output"}
@@ -352,9 +360,7 @@ def _run_helper(*args: str) -> dict:
         return {"error": "invalid helper output"}
     except subprocess.TimeoutExpired:
         logger.error("Helper timed out")
-        return {"error": "timeout"}
-    finally:
-        Path(out_path).unlink(missing_ok=True)
+        return {"error": TIMEOUT}
 
 
 def query_helper(*args: str) -> dict:
@@ -369,5 +375,5 @@ def query_helper(*args: str) -> dict:
     if not isinstance(data, dict) or "error" in data:
         detail = data.get("error") if isinstance(data, dict) else data
         logger.error(f"Helper failed on {args[0]}: {detail}")
-        raise HelperError(str(detail))
+        raise HelperTimeoutError(TIMEOUT) if detail == TIMEOUT else HelperError(str(detail))
     return data

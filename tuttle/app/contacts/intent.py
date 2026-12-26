@@ -4,7 +4,7 @@ from typing import Optional
 from loguru import logger
 
 from ...macos_contacts import export_contacts, list_contact_lists, open_contacts_privacy_settings
-from ...macos_helper import DeveloperToolsMissingError
+from ...macos_helper import DeveloperToolsMissingError, HelperTimeoutError
 from ...model import Address, ClientContact, Contact
 from ...vcard import read_vcard
 from ..core.abstractions import CrudIntent
@@ -20,7 +20,11 @@ _NO_DEVELOPER_TOOLS = (
     "Running from source, Tuttle needs Apple's developer tools to read your contacts. "
     'Run "xcode-select --install" in the Terminal, then try again.'
 )
+_NO_ANSWER = "macOS did not answer in time. If it asks whether Tuttle may access your contacts, allow it, then try again."
 _EMPTY_LIST = "This list has no contacts. Choose another one."
+_EMPTY_CONTACTS_APP = (
+    "The Contacts app has no contacts. If yours are kept elsewhere, export them as a vCard (.vcf) file and import that."
+)
 
 
 def _system_contacts_error(ex: Exception) -> IntentResult:
@@ -29,6 +33,8 @@ def _system_contacts_error(ex: Exception) -> IntentResult:
         message = _NO_CONTACTS_ACCESS
     elif isinstance(ex, DeveloperToolsMissingError):
         message = _NO_DEVELOPER_TOOLS
+    elif isinstance(ex, HelperTimeoutError):
+        message = _NO_ANSWER
     else:
         logger.exception(ex)
         message = _CONTACTS_UNREADABLE
@@ -121,7 +127,7 @@ class ContactsIntent(CrudIntent):
         except Exception as ex:
             return _system_contacts_error(ex)
         if not contacts:
-            return IntentResult(was_intent_successful=False, error_msg=_EMPTY_LIST)
+            return IntentResult(was_intent_successful=False, error_msg=_EMPTY_LIST if list_id else _EMPTY_CONTACTS_APP)
         return IntentResult(was_intent_successful=True, data=contacts)
 
     def open_system_settings(self) -> IntentResult:
