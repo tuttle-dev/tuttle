@@ -1,5 +1,5 @@
 # Contributing features
 
-- **Before you open a pull request, work through every item of its checklist and tick every item**, as [CONTRIBUTING.md](../../CONTRIBUTING.md#pr-template) describes. This also holds for accounts with write access, although the PR Template Check skips them. If you can't do an item, keep the pull request a draft and say in the summary what is missing.
+- **Complete the [pre-flight checklist](../../CONTRIBUTING.md#pre-flight-checklist) before you open a pull request: work through every item, then tick every item.** Without it, the pull request is not accepted. This also holds for accounts with write access, although the PR Template Check skips them. If you can't do an item, keep the pull request a draft and say in the summary what is missing.
 - A feature starts from an issue. Before writing code, read the issue and its comments and follow the design agreed there: where data is entered, what each view shows, which rules apply. If the issue leaves a design question open, settle it in the issue before writing code.
 - Pull requests go to `tuttle-dev/tuttle`. Use the sections of `.github/PULL_REQUEST_TEMPLATE.md`, with `Fixes #<issue>` in the summary.

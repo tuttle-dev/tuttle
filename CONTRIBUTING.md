@@ -86,9 +86,9 @@ Issues and pull requests with this line are labeled `automated`.
 
 Every pull request needs an issue. If there is none, open one first. Link it in the description: `Fixes #123`, or `Part of #123` if work remains.
 
-## PR Template
+## Pre-flight Checklist
 
-Your PR body is pre-filled from the [PR template](/.github/PULL_REQUEST_TEMPLATE.md). The checklist in it is work to do before you request a review. It applies to every PR, also to one that changes only docs or CI:
+The [PR template](/.github/PULL_REQUEST_TEMPLATE.md) contains a **pre-flight checklist**. Complete it **before** you open a PR, or before you mark a draft as ready for review. **A PR is accepted only with a completed checklist.** This applies to every PR, also to one that changes only docs or CI:
 
 1. Work through every item and do what applies. If an item has a condition, such as "If my change touches the schema", find out whether it applies to your change.
 2. Then tick every item, also those whose condition does not apply. By ticking an item, you state that you did this.
@@ -101,8 +101,6 @@ Tuttle is a desktop app, so every PR is tested in the running app, the way a use
 1. Run the app from your branch with `just dev` (see [Development Setup](#development-setup)) and use the demo data.
 2. Go to the view where a user meets your change and use it. If your change does not touch the app, check that it starts and its main views load. You can let AI automation do this if it operates the real app; [this skill](/.ai/skills/verify/SKILL.md) shows how.
 3. In the PR description, fill in **Tested in the app**: the steps you took and what you saw, with a screenshot or video if your change is visible in the app.
-
-Keep the PR a draft until you have done this.
 
 ## CI Checks
 

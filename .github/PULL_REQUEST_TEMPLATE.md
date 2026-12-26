@@ -17,6 +17,7 @@ List your steps and what you saw, with a screenshot or video if your change is v
 ## Checklist
 
 <!--
+This is a pre-flight checklist: complete it before you open the PR. The PR is accepted only with a completed checklist.
 Work through every item and do what applies. Then tick every item, also those whose condition does not apply.
 Change nothing else here. Remarks go in the summary.
 -->
