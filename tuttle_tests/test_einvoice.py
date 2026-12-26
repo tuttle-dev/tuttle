@@ -231,6 +231,53 @@ class TestBuildZugferdDocument:
         assert "Heating system maintenance - January" in xml_str
         assert "Heating system maintenance - February" in xml_str
 
+    def test_invoice_billing_period(self):
+        """BG-14 (BT-73/BT-74) spans the earliest start to the latest end."""
+        user = _make_user()
+        invoice = _make_invoice()
+        xml = etree.fromstring(serialize_zugferd_xml(invoice, user, profile="EN16931"))
+        ns = {
+            "ram": "urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100",
+            "udt": "urn:un:unece:uncefact:data:standard:UnqualifiedDataType:100",
+        }
+
+        periods = xml.xpath(
+            "//ram:ApplicableHeaderTradeSettlement/ram:BillingSpecifiedPeriod", namespaces=ns
+        )
+        assert len(periods) == 1
+        assert periods[0].xpath("string(ram:StartDateTime/udt:DateTimeString)", namespaces=ns) == "20240101"
+        assert periods[0].xpath("string(ram:EndDateTime/udt:DateTimeString)", namespaces=ns) == "20240229"
+
+    def test_each_line_carries_its_billing_period(self):
+        """BG-26 (BT-134/BT-135) on every line matches the line's dates."""
+        user = _make_user()
+        invoice = _make_invoice()
+        xml = etree.fromstring(serialize_zugferd_xml(invoice, user, profile="EN16931"))
+        ns = {
+            "ram": "urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100",
+            "udt": "urn:un:unece:uncefact:data:standard:UnqualifiedDataType:100",
+        }
+
+        lines = xml.xpath("//ram:IncludedSupplyChainTradeLineItem", namespaces=ns)
+        assert len(lines) == 2
+        expected = [("20240101", "20240131"), ("20240201", "20240229")]
+        for line, (start, end) in zip(lines, expected):
+            period = line.xpath(
+                "ram:SpecifiedLineTradeSettlement/ram:BillingSpecifiedPeriod", namespaces=ns
+            )
+            assert len(period) == 1
+            assert period[0].xpath("string(ram:StartDateTime/udt:DateTimeString)", namespaces=ns) == start
+            assert period[0].xpath("string(ram:EndDateTime/udt:DateTimeString)", namespaces=ns) == end
+
+    def test_no_billing_period_without_line_dates(self):
+        user = _make_user()
+        invoice = _make_invoice()
+        for item in invoice.items:
+            item.start_date = None
+            item.end_date = None
+        xml_str = serialize_zugferd_xml(invoice, user, profile="EN16931", validate=True).decode("utf-8")
+        assert "BillingSpecifiedPeriod" not in xml_str
+
     def test_monetary_totals_correct(self):
         user = _make_user()
         invoice = _make_invoice()
