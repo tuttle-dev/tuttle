@@ -45,5 +45,38 @@
     "vat": {
         "standard_rate": 0.23,
         "reduced_rate": 0.08
+    },
+
+    "prepayments": {
+        "source": "Art. 44 ustawy o PIT",
+        "comment": "Each advance is the tax on the income so far less earlier ones; equal parts of the year's tax stand in for that",
+        "schedules": [
+            {
+                "label": "Monthly",
+                "instalments": [
+                    {"due": "02-20"},
+                    {"due": "03-20"},
+                    {"due": "04-20"},
+                    {"due": "05-20"},
+                    {"due": "06-20"},
+                    {"due": "07-20"},
+                    {"due": "08-20"},
+                    {"due": "09-20"},
+                    {"due": "10-20"},
+                    {"due": "11-20"},
+                    {"due": "12-20"},
+                    {"due": "01-20", "next_year": true}
+                ]
+            },
+            {
+                "label": "Quarterly",
+                "instalments": [
+                    {"due": "04-20"},
+                    {"due": "07-20"},
+                    {"due": "10-20"},
+                    {"due": "01-20", "next_year": true}
+                ]
+            }
+        ]
     }
 }

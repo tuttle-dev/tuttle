@@ -152,6 +152,27 @@ def test_what_is_removed_from_an_entry_is_gone(harry_tuttle_db, domain, linked):
     assert stored.get("invoicing_contact_id") is None
 
 
+@pytest.mark.parametrize("nameless", [{}, {"first_name": " ", "last_name": None, "company": " "}])
+def test_a_contact_needs_a_name(harry_tuttle_db, nameless):
+    """Without a person or a company it would be an empty row in the list, new or edited."""
+    contacts = ids("contacts")
+    refusal = "Enter a first name, a last name or a company."
+
+    new = dispatch("contacts.save", {"contact": {"email": "nobody@example.com", **nameless}})
+    emptied = {"first_name": "", "last_name": "", "company": None, **nameless}
+    edited = dispatch("contacts.save", {"contact": {"id": contacts[0], **emptied}})
+
+    assert (new["ok"], new["error"]) == (edited["ok"], edited["error"]) == (False, refusal)
+    assert ids("contacts") == contacts
+    assert all(contact["first_name"] for contact in dispatch("contacts.get_all", {})["data"])
+
+
+@pytest.mark.parametrize("name", [{"first_name": "Sam"}, {"last_name": "Lowry"}, {"company": "Central Services"}])
+def test_one_name_is_enough_for_a_contact(harry_tuttle_db, name):
+    """A company's address has no person, and some people go by one name."""
+    assert save("contacts", name)["id"]
+
+
 @pytest.mark.parametrize("domain", ENTRIES)
 def test_the_entries_above_cover_the_model(harry_tuttle_db, domain):
     """A field added to a model has to be added to its entries here."""

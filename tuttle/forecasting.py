@@ -9,7 +9,8 @@ import pandas
 from pandas import DataFrame
 
 from .fx import convert, primary_currency, rate
-from .model import Contract, Invoice, Project, RecurringExpense
+from .model import Contract, Invoice, Project, RecurringExpense, TaxPrepayment
+from .tax_prepayments import in_currency, prepaid_total, prepayments_for
 from .tax_reserves import (
     _dynamic_lines,
     _fixed_lines,
@@ -565,6 +566,7 @@ def cash_flow_series(
     forecast_months: int = 6,
     country: str = "",
     today: Optional[datetime.date] = None,
+    prepayments: Optional[List[TaxPrepayment]] = None,
 ) -> dict:
     """Project monthly cash inflows, expense outflows, and cumulative balance.
 
@@ -581,6 +583,10 @@ def cash_flow_series(
       Without tax rules there is no rate: ``tax_included`` is False, and the
       income tax and the contributions charged on taxed income (named in
       ``left_out_with_tax``) are left out, never reserved at zero.
+    - Outflows from *prepayments* of income tax still to come, each in full in the
+      month it is due. The reserves then only cover the part of the tax year's
+      income tax that its prepayments leave open, so no tax is counted twice.
+      For a coming year, that is the tax on the income forecast for all of it.
     - Net flow and running cumulative balance across the forecast window.
 
     Empty buckets are included so the time axis stays continuous. Amounts
@@ -596,6 +602,9 @@ def cash_flow_series(
     periods = pandas.period_range(start=forecast_start, periods=forecast_months, freq="M")
     current_period = pandas.Period(today, freq="M")
     window_end = periods[-1].end_time.date()
+    # What prepayments cover of a year's tax depends on the whole year, however short the window.
+    horizon = pandas.period_range(periods[0], f"{window_end.year}-12", freq="M") if prepayments else periods
+    horizon_end = horizon[-1].end_time.date()
     left_out: List[str] = []
 
     buckets = {
@@ -608,11 +617,13 @@ def cash_flow_series(
             "inflow_contracted": 0.0,
             "inflow_total": 0.0,
             "outflow": 0.0,
+            "outflow_prepayments": 0.0,  # the part of outflow that is income tax prepayments
+            "prepayments_assumed": False,  # whether that part repeats an earlier year's amounts
             "net": 0.0,
             "balance": 0.0,
             "is_current": p == current_period,
         }
-        for p in periods
+        for p in horizon
     }
 
     # 1. Inflows from sent, unpaid invoices
@@ -649,7 +660,7 @@ def cash_flow_series(
         min_date = time_data.index.date.min()
         cal_start = min(forecast_start, min_date.replace(day=1))
         cal = monthly_revenue_from_calendar(
-            time_data, projects, cal_start, window_end, invoices=invoices, currency=currency, left_out=left_out
+            time_data, projects, cal_start, horizon_end, invoices=invoices, currency=currency, left_out=left_out
         )
         if not cal.empty:
             for _, row in cal.iterrows():
@@ -675,9 +686,9 @@ def cash_flow_series(
                     target_bucket["inflow_planned"] += max(0.0, float(row["revenue"]))
 
     # 3. Inflows from contracted work, paid like planned work: payment terms after its month ends
-    for s in contracted_revenue(projects, invoices, time_data, window_end, currency=currency, today=today, left_out=left_out):
+    for s in contracted_revenue(projects, invoices, time_data, horizon_end, currency=currency, today=today, left_out=left_out):
         payment_delay = s.contract.term_of_payment if s.contract.term_of_payment is not None else 30
-        for work_period, amount in spread([s], "M", forecast_start, window_end).items():
+        for work_period, amount in spread([s], "M", forecast_start, horizon_end).items():
             inflow_date = work_period.end_time.date() + datetime.timedelta(days=payment_delay)
             target_bucket = buckets.get(max(pandas.Period(inflow_date, freq="M"), current_period))
             if target_bucket is not None:
@@ -686,7 +697,7 @@ def cash_flow_series(
     # 4. Outflows from normalized fixed recurring expenses, dynamic expenses, and tax reserves
     # Precompute inflows, the expenses charged and the taxable profit base per bucket.
     month_data = {}
-    for period in periods:
+    for period in horizon:
         row = buckets[period]
         row["inflow_invoiced"] = round(row["inflow_invoiced"], 2)
         row["inflow_planned"] = round(row["inflow_planned"], 2)
@@ -721,8 +732,35 @@ def cash_flow_series(
     no_tax = spending.tax_unavailable_reason
     if no_tax is None:
         effective_tax_rate = spending.income_tax_reserve / spending.tax_base if spending.tax_base > 0 else Decimal(0)
+    else:
+        # Without tax rules neither the tax nor what is charged on taxed
+        # income is known: both are left out, and the result says so.
+        effective_tax_rate = Decimal(0)
+    month_tax = {p: (data[-1] * effective_tax_rate).quantize(Decimal("0.01")) for p, data in month_data.items()}
 
-    # 5. Net flow, cumulative balance, and summary totals
+    # 5. Outflows from income tax prepayments, in the month each is due. One due before today is paid.
+    entered = prepayments or []
+    for tax_year in {p.tax_year for p in entered} | set(range(forecast_start.year - 1, window_end.year + 1)):
+        for payment in prepayments_for(tax_year, entered, country):
+            if not today <= payment.due_date <= window_end:
+                continue
+            amount = in_currency(payment, currency, left_out)
+            if amount:
+                row = buckets[pandas.Period(payment.due_date, freq="M")]
+                row["outflow_prepayments"] = round(row["outflow_prepayments"] + float(amount), 2)
+                row["prepayments_assumed"] = row["prepayments_assumed"] or payment.assumed
+
+    # The part of each year's tax that its prepayments leave open, still to be reserved.
+    open_part = {}
+    for year in {p.year for p in periods}:
+        if year == today.year:
+            year_tax = spending.income_tax_reserve or Decimal(0)
+        else:
+            year_tax = sum((tax for p, tax in month_tax.items() if p.year == year), Decimal(0))
+        prepaid = prepaid_total(prepayments_for(year, entered, country), currency, left_out)
+        open_part[year] = max(Decimal(0), 1 - prepaid / year_tax) if year_tax else Decimal(1)
+
+    # 6. Net flow, cumulative balance, and summary totals
     running_balance = 0.0
     rows = []
     previous_year = None
@@ -731,17 +769,15 @@ def cash_flow_series(
         row = buckets[period]
         charged, fixed, fixed_deductible, dyn_deductible, month_tax_base = month_data[period]
 
+        dyn_nondeductible = Decimal(0)
         if no_tax is None:
-            monthly_tax = (month_tax_base * effective_tax_rate).quantize(Decimal("0.01"))
-            post_tax = max(Decimal(0), month_tax_base - monthly_tax - (fixed - fixed_deductible))
+            post_tax = max(Decimal(0), month_tax_base - month_tax[period] - (fixed - fixed_deductible))
             dyn_nondeductible = _lines_total(_dynamic_lines(charged, post_tax, deductible=False))
-        else:
-            # Without tax rules neither the tax nor what is charged on taxed
-            # income is known: both are left out, and the result says so.
-            monthly_tax = dyn_nondeductible = Decimal(0)
 
-        total_outflow = fixed + dyn_deductible + monthly_tax + dyn_nondeductible
-        row["outflow"] = round(float(total_outflow), 2)
+        # What the prepayments cover leaves the account on their due dates instead.
+        tax_reserve = (month_tax[period] * open_part[period.year]).quantize(Decimal("0.01"))
+        total_outflow = fixed + dyn_deductible + tax_reserve + dyn_nondeductible
+        row["outflow"] = round(float(total_outflow) + row["outflow_prepayments"], 2)
 
         net = round(row["inflow_total"] - row["outflow"], 2)
         row["net"] = net

@@ -40,5 +40,29 @@
         "standard_rate": 0.0,
         "reduced_rate": 0.0,
         "comment": "CBS (federal VAT) starts in 2027 at a rate the Senate had not fixed by Nov 2026; ICMS/ISS remain; not modeled"
+    },
+
+    "prepayments": {
+        "source": "Receita Federal, carnê-leão",
+        "comment": "Due on the last business day of the month after the income. Each month is taxed on its own income; equal parts of the year's tax stand in for that",
+        "schedules": [
+            {
+                "label": "Monthly",
+                "instalments": [
+                    {"due": "02-28"},
+                    {"due": "03-31"},
+                    {"due": "04-30"},
+                    {"due": "05-31"},
+                    {"due": "06-30"},
+                    {"due": "07-31"},
+                    {"due": "08-31"},
+                    {"due": "09-30"},
+                    {"due": "10-31"},
+                    {"due": "11-30"},
+                    {"due": "12-31"},
+                    {"due": "01-31", "next_year": true}
+                ]
+            }
+        ]
     }
 }
