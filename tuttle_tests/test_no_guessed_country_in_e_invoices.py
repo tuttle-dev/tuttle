@@ -17,7 +17,7 @@ from tuttle.app.core.abstractions import SQLModelDataSourceMixin
 from tuttle.app.invoicing.intent import InvoicingIntent
 from tuttle.data_dir import get_data_dir
 from tuttle.einvoice import country_to_iso, missing_details, serialize_zugferd_xml
-from tuttle.model import Address, Client, Contract, Invoice, InvoiceItem, PaymentMilestone, Project, User
+from tuttle.model import Address, Client, Contact, Contract, Invoice, InvoiceItem, PaymentMilestone, Project, User
 from tuttle.tax import ALL_COUNTRIES
 from tuttle.time import ContractType, Cycle
 
@@ -97,6 +97,15 @@ class TestMissingDetails:
         message = missing_details(_invoice(_contract()), _user(operating_country=""))
 
         assert message == "Add your operating country."
+
+    def test_checks_the_contact_address_when_the_invoice_goes_there(self):
+        """The invoicing contact's address is the one in the XML, so it is the one to correct."""
+        contract = _contract("Schweitz")
+        contract.client.invoicing_contact = Contact(first_name="Sam", last_name="Lowry", address=_address("Atlantis"))
+
+        message = missing_details(_invoice(contract), _user())
+
+        assert message == "Correct the country of Sam Lowry's address: 'Atlantis' is not recognised."
 
     def test_a_client_without_an_address_states_no_country(self):
         contract = _contract()
