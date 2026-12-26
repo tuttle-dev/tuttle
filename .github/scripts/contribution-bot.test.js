@@ -21,18 +21,20 @@ const LINT = [suite('Test', 'FAILURE', [check('test (3.14)', 'FAILURE', 'Lint wi
 /** A pull request of an outside contributor, opened 20 days ago. */
 function pullRequest({ suites = PASSED, reviews = [], labels = [], staleSince, status = 'SUCCESS', ...more } = {}) {
   return {
-    number: 7, state: 'OPEN', isDraft: false, mergeable: 'MERGEABLE', body: 'Fixes #1', createdAt: ago(20), lastEditedAt: null,
+    number: 7, url: 'https://github.com/o/r/pull/7', state: 'OPEN', isDraft: false, mergeable: 'MERGEABLE', baseRefName: 'main', body: 'Fixes #1', createdAt: ago(20), lastEditedAt: null,
     author: { login: 'sam', __typename: 'User' }, maintainers: new Set(['maintainer']), closingIssuesReferences: { totalCount: 1 },
     labels: { nodes: [...labels, ...(staleSince ? ['stale'] : [])].map((name) => ({ name })) },
     reviews: { nodes: reviews },
-    timelineItems: { nodes: staleSince ? [{ createdAt: staleSince, label: { name: 'stale' } }] : [] },
+    timelineItems: { nodes: staleSince ? [{ __typename: 'LabeledEvent', createdAt: staleSince, label: { name: 'stale' } }] : [] },
     commits: { nodes: [{ commit: { committedDate: ago(20), status: { context: { state: status } }, checkSuites: { nodes: suites } } }] },
     ...more,
   };
 }
 const review = (state, days, login = 'maintainer') => ({ state, submittedAt: ago(days), author: { login, __typename: 'User' } });
 const list = (days) => ({ id: 5, user: { login: 'github-actions[bot]' }, body: '<!-- pr-todo -->\n- x', updated_at: ago(days) });
-const reply = (days) => ({ user: { login: 'sam' }, body: 'On it', created_at: ago(days) });
+const reply = (days, login = 'sam') => ({ user: { login, type: 'User' }, body: 'On it', created_at: ago(days) });
+/** The to-do list as the bot has posted it. */
+const posted = (pr, days) => ({ ...list(days), body: todoComment(pr, todoItems(pr, 'https://github.com/o/r/blob/main')) });
 
 test('an automated account is recognized by its line', () => {
   assert.deepEqual(disclosure(`Fixes #1\r\n\r\n${LINE}\r\nMore`), { model: true });
@@ -65,13 +67,15 @@ test('the to-do list names what is left', () => {
   assert.equal(count({ suites: [suite('Test', 'TIMED_OUT', [check('test (3.14)', 'TIMED_OUT')])] }), 1);
   assert.equal(count({ suites: [noTemplate, { ...PASSED[1], createdAt: ago(1) }, PASSED[0]] }), 0, 'only the latest run counts');
   assert.equal(count({ suites: [], mergeable: 'CONFLICTING' }), 1);
+  assert.match(todoItems(pullRequest({ mergeable: 'CONFLICTING', baseRefName: 'other' }), 'docs')[0], /with `other`/, 'it may be stacked');
+  assert.equal(count({ suites: [suite('Test', 'FAILURE', [check('gate', 'SUCCESS')])] }), 1, 'a failure is never taken for a pass');
   assert.equal(count({ mergeable: 'UNKNOWN', status: 'FAILURE' }), 1);
   assert.equal(count({ body: 'Automated account: agent of @sam' }), 1, 'the model is missing');
 });
 
 test('there is no to-do list before the checks have finished', () => {
   for (const suites of [[], [PASSED[1]], [...LINT, suite('Core Smoke Test', null, [], { status: 'IN_PROGRESS' })],
-    [suite('Test', 'ACTION_REQUIRED'), LINT[1]]]) assert.equal(todoItems(pullRequest({ suites }), 'docs'), null);
+    [suite('Test', 'ACTION_REQUIRED'), LINT[1]], [suite('Test', 'CANCELLED'), LINT[1]]]) assert.equal(todoItems(pullRequest({ suites }), 'docs'), null);
 });
 
 test('a pull request needs an issue', () => {
@@ -123,15 +127,25 @@ test('a push starts the time again, and waiting for approval is not the fault of
   assert.equal(deadline(pullRequest({ suites: LINT }), [], NOW), null, 'the author was never told');
 });
 
+test('a maintainer gives more time with a comment or by taking the label off', () => {
+  const late = pullRequest({ suites: LINT, staleSince: ago(8) });
+  assert.equal(deadline(late, [list(19)], NOW), 'close');
+  assert.equal(deadline(late, [list(19), reply(3, 'maintainer')], NOW), 'clear');
+  const unlabeled = pullRequest({ suites: LINT });
+  assert.equal(deadline(unlabeled, [list(19)], NOW), 'stale');
+  unlabeled.timelineItems.nodes = [{ __typename: 'UnlabeledEvent', createdAt: ago(1), label: { name: 'stale' } }];
+  assert.equal(deadline(unlabeled, [list(19)], NOW), null);
+});
+
 /** Run the bot against made-up data and return what it writes. */
-async function runBot({ payload = {}, prs = [], issues = [], comments = [], waiting = [], files = [{ filename: 'tuttle/a.py' }], headNow }) {
+async function runBot({ payload = {}, prs = [], issues = [], comments = [], waiting = [], files = [{ filename: 'tuttle/a.py' }], headNow, broken, failed = [], ...started }) {
   const writes = [];
   const write = (name) => async (args) => void writes.push([name, args.issue_number ?? args.pull_number ?? args.run_id ?? args.comment_id, args]);
   const open = prs.map((pr) => ({ number: pr.number, user: pr.author, head: { sha: 'abc', repo: { id: 1 } } }));
   const rest = {
     issues: {
       listForRepo: ({ labels }) => issues.filter((i) => (labels ? i.labels.some((l) => l.name === labels) : i.state === 'open')),
-      listComments: () => comments, createComment: write('comment'), updateComment: write('edit'),
+      listComments: ({ issue_number: number }) => (typeof comments === 'function' ? comments(number) : comments), createComment: write('comment'), updateComment: write('edit'),
       addLabels: write('label'), removeLabel: write('unlabel'), update: write('close issue'),
     },
     pulls: {
@@ -144,10 +158,13 @@ async function runBot({ payload = {}, prs = [], issues = [], comments = [], wait
   const github = {
     rest,
     paginate: async (method, options) => { const found = method(options); return found.data ?? found; },
-    graphql: async (query, { number }) => ({ repository: number
-      ? { pullRequest: prs.find((pr) => pr.number === number) } : { pullRequests: { nodes: prs } } }),
+    graphql: async (query, { number }) => {
+      if (number && number === broken) throw new Error('GitHub has a problem');
+      return { repository: number ? { pullRequest: prs.find((pr) => pr.number === number) } : { pullRequests: { nodes: prs } } };
+    },
   };
-  await run({ github, context: { repo: { owner: 'o', repo: 'r' }, payload }, core: { info() {} }, now: NOW });
+  const core = { info() {}, error() {}, setFailed: (message) => failed.push(message) };
+  await run({ github, context: { repo: { owner: 'o', repo: 'r' }, payload, ...started }, core, now: NOW });
   return writes;
 }
 const names = (writes) => writes.map(([name, number]) => `${name} ${number}`);
@@ -182,15 +199,46 @@ test('when main has moved, only pull requests with conflicts are told', async ()
 
 test('a review by a maintainer starts the time, one by anybody else does not', async () => {
   const prs = (login) => [pullRequest({ reviews: [review('CHANGES_REQUESTED', 9, login)] })];
-  assert.deepEqual(names(await runBot({ payload: daily, prs: prs('maintainer') })), ['label 7', 'comment 7']);
+  assert.deepEqual(names(await runBot({ payload: daily, prs: prs('maintainer') })), ['comment 7', 'label 7']);
   assert.deepEqual(await runBot({ payload: daily, prs: prs('stranger') }), []);
 });
 
 test('the daily run marks and closes, but not for maintainers', async () => {
-  const late = { suites: LINT, staleSince: ago(8) };
-  assert.deepEqual(names(await runBot({ payload: daily, prs: [pullRequest({ suites: LINT })], comments: [list(9)] })), ['label 7', 'comment 7']);
-  assert.deepEqual(names(await runBot({ payload: daily, prs: [pullRequest(late)], comments: [list(19)] })), ['comment 7', 'close 7']);
-  assert.deepEqual(await runBot({ payload: daily, prs: [pullRequest({ ...late, author: { login: 'maintainer', __typename: 'User' } })], comments: [list(19)] }), []);
+  const waiting = pullRequest({ suites: LINT });
+  const late = pullRequest({ suites: LINT, staleSince: ago(8) });
+  assert.deepEqual(names(await runBot({ payload: daily, prs: [waiting], comments: [posted(waiting, 9)] })), ['comment 7', 'label 7']);
+  assert.deepEqual(names(await runBot({ payload: daily, prs: [late], comments: [posted(late, 19)] })), ['close 7', 'comment 7']);
+  const own = pullRequest({ suites: LINT, staleSince: ago(8), author: { login: 'maintainer', __typename: 'User' } });
+  assert.deepEqual(await runBot({ payload: daily, prs: [own], comments: [posted(own, 19)] }), []);
+});
+
+test('the daily run posts a list that was missed, and the time starts then', async () => {
+  assert.deepEqual(names(await runBot({ payload: daily, prs: [pullRequest({ suites: LINT, staleSince: ago(8) })] })), ['comment 7']);
+});
+
+test('it closes none if suspiciously many are overdue', async () => {
+  const prs = (count) => Array.from({ length: count }, (_, i) => pullRequest({ number: i + 1, suites: LINT, staleSince: ago(8) }));
+  const comments = [posted(pullRequest({ suites: LINT }), 19)];
+  assert.equal((await runBot({ payload: daily, prs: prs(5), comments })).length, 10);
+  await assert.rejects(runBot({ payload: daily, prs: prs(6), comments }), /6 pull requests are overdue, so none was closed/);
+});
+
+test('a problem with one pull request does not stop the others, and is reported', async () => {
+  const failed = [];
+  const prs = [pullRequest({ suites: LINT }), pullRequest({ number: 8, suites: LINT })];
+  assert.deepEqual(names(await runBot({ payload: daily, prs, broken: 7, failed })), ['comment 8']);
+  assert.equal(failed.length, 1);
+});
+
+test('started by hand, it changes nothing unless told so on the default branch', async () => {
+  const start = (dryRun, branch) => runBot({
+    eventName: 'workflow_dispatch', ref: `refs/heads/${branch}`, prs: [pullRequest({ suites: LINT })],
+    payload: { inputs: { 'dry-run': dryRun }, repository: { default_branch: 'main' } },
+  });
+  assert.deepEqual(await start('true', 'main'), []);
+  assert.deepEqual(await start(undefined, 'main'), []);
+  assert.deepEqual(await start('false', 'other'), []);
+  assert.deepEqual(names(await start('false', 'main')), ['comment 7']);
 });
 
 const issue = (number, login, more = {}) =>
@@ -204,7 +252,7 @@ test('who says it is automated gets the label once', async () => {
 test('who hid it gets everything closed, and nobody else', async () => {
   const flag = { labels: [{ name: 'undisclosed automation' }] };
   const issues = [issue(1, 'agent', { ...flag, state: 'closed' }), issue(2, 'agent'), issue(3, 'agent', { pull_request: {} }), issue(4, 'sam')];
-  assert.deepEqual(names(await runBot({ issues })), ['comment 2', 'close issue 2', 'comment 3', 'close 3']);
+  assert.deepEqual(names(await runBot({ issues })), ['close issue 2', 'comment 2', 'close 3', 'comment 3']);
   assert.deepEqual(await runBot({ issues: [issue(5, 'maintainer', flag)] }), []);
 });
 
