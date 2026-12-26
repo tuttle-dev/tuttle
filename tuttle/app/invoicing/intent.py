@@ -446,10 +446,28 @@ class InvoicingIntent(Intent):
         return IntentResult(was_intent_successful=True, data=E_INVOICE_PROFILES)
 
     def delete_invoice_by_id(self, invoice_id) -> IntentResult[None]:
-        """Delete an invoice by id (cascades to timesheets and invoice items)."""
+        """Delete a draft invoice by id (cascades to timesheets and invoice items).
+
+        An invoice the client has already received keeps its number: deleting
+        it would free the number to be given out again. Such an invoice has to
+        be cancelled instead.
+        """
         try:
             result = self._invoicing_data_source.get_invoice_by_id(invoice_id)
             invoice = result.data if result.was_intent_successful else None
+            if invoice is not None and invoice.is_issued:
+                label = invoice.number or f"#{invoice.id}"
+                if invoice.cancelled:
+                    error_msg = (
+                        f"Invoice {label} was already sent to the client or paid, so it cannot be deleted. "
+                        "Its number stays reserved."
+                    )
+                else:
+                    error_msg = (
+                        f"Invoice {label} was already sent to the client or paid, so the client has it. "
+                        "Cancel it instead of deleting it."
+                    )
+                return IntentResult(was_intent_successful=False, error_msg=error_msg)
             self._invoicing_data_source.delete_invoice_by_id(invoice_id)
             if invoice is not None and (invoice.is_deposit or invoice.is_final_invoice):
                 self._invoicing_data_source.reconcile_milestones_invoiced(invoice.contract_id)
