@@ -131,6 +131,18 @@ class TestPayingTheFinalInvoice:
 
         assert [_load(intent, d).paid for d in deposits] == [True, True]
 
+    def test_settles_the_reminders_of_its_deposits(self, settlement):
+        intent, (deposit, _), final = settlement
+        _ok(intent.toggle_sent(deposit.id))
+        reminder = _ok(intent.create_reminder(deposit.id, "2026-03-01", "2026-03-15"))
+
+        _ok(intent.toggle_paid(final.id))
+
+        settled = _load(intent, reminder)
+        assert settled.paid
+        assert settled.paid_date == datetime.date.today()
+        assert settled.status != "overdue"
+
     def test_leaves_a_cancelled_deposit_unpaid(self, in_memory_db, settlement):
         intent, (cancelled, live), final = settlement
         _cancel_behind_the_final(in_memory_db, cancelled)

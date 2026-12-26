@@ -994,26 +994,33 @@ class InvoicingIntent(Intent):
         """Toggle paid status; a newly paid invoice is paid on *paid_date*, default today."""
         return self._set_paid(invoice, not invoice.paid, paid_date or date.today())
 
+    def _set_paid_on_chain(self, invoice: Invoice, new_paid: bool, paid_date: date) -> None:
+        """Set paid status and payment date on an invoice and its whole reminder chain."""
+        on = paid_date if new_paid else None
+        chain_result = self._invoicing_data_source.get_reminder_chain(invoice.id)
+        chain = chain_result.data if chain_result.was_intent_successful and chain_result.data else []
+        if chain:
+            for inv in chain:
+                fresh = self._invoicing_data_source.get_invoice_by_id(inv.id)
+                if fresh.was_intent_successful and fresh.data:
+                    fresh.data.paid, fresh.data.paid_date = new_paid, on
+                    self._invoicing_data_source.save_invoice(fresh.data)
+        else:
+            invoice.paid, invoice.paid_date = new_paid, on
+            self._invoicing_data_source.save_invoice(invoice)
+
     def _set_paid(self, invoice: Invoice, new_paid: bool, paid_date: date) -> IntentResult[Invoice]:
         """Set paid status and payment date. Propagates across reminder and deposit chains."""
         try:
-            on = paid_date if new_paid else None
+            self._set_paid_on_chain(invoice, new_paid, paid_date)
             chain_result = self._invoicing_data_source.get_reminder_chain(invoice.id)
             chain = chain_result.data if chain_result.was_intent_successful and chain_result.data else []
-            if chain:
-                for inv in chain:
-                    fresh = self._invoicing_data_source.get_invoice_by_id(inv.id)
-                    if fresh.was_intent_successful and fresh.data:
-                        fresh.data.paid, fresh.data.paid_date = new_paid, on
-                        self._invoicing_data_source.save_invoice(fresh.data)
-            else:
-                invoice.paid, invoice.paid_date = new_paid, on
-                self._invoicing_data_source.save_invoice(invoice)
 
             # Settling the Schlussrechnung settles the whole contract: its
             # remaining balance is what is left after the deposits, so a paid
             # final invoice means every deposit in the chain was paid too, also
-            # when the payment came in on a reminder for it.
+            # when the payment came in on a reminder for it. Each deposit is
+            # settled with its own reminders, which would otherwise stay overdue.
             # A cancelled deposit was never charged, so it stays unpaid.
             head = chain[0] if chain else invoice
             if head.is_final_invoice and new_paid:
@@ -1024,8 +1031,7 @@ class InvoicingIntent(Intent):
                         continue
                     dep_fresh = self._invoicing_data_source.get_invoice_by_id(dep.id)
                     if dep_fresh.was_intent_successful and dep_fresh.data and not dep_fresh.data.paid:
-                        dep_fresh.data.paid, dep_fresh.data.paid_date = True, paid_date
-                        self._invoicing_data_source.save_invoice(dep_fresh.data)
+                        self._set_paid_on_chain(dep_fresh.data, True, paid_date)
 
             result = self._invoicing_data_source.get_invoice_by_id(invoice.id)
             return IntentResult(
