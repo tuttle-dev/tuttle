@@ -462,7 +462,7 @@ def create_demo_user() -> User:
         # Taxed in Germany: the tax model behind Tax & Reserves and Salary,
         # and the 19% VAT on his contracts.
         operating_country="Germany",
-        VAT_number="27B-6",
+        VAT_number="DE027000006",
         tax_number="27B/6-1985",
         signature=_load_demo_signature(),
         address=Address(
@@ -578,7 +578,12 @@ def create_demo_business(user: User, today: date) -> tuple[Dict[str, Project], L
         address=somewhere("Shangri-La Towers", "1"),
         invoicing_contact=veronica_buttle,
     )
-    ministry = Client(name="Ministry of Information", vat_number="BR34567890123", invoicing_contact=jack_lint)
+    ministry = Client(
+        name="Ministry of Information",
+        vat_number="BR34567890123",
+        buyer_reference="27B/6",
+        invoicing_contact=jack_lint,
+    )
     ductwork_security = Client(name="Ductwork Security Inc.", invoicing_contact=harvey_lime)
 
     # A contact can work for several clients, in a role at each.

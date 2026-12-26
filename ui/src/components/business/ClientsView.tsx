@@ -305,9 +305,12 @@ function ClientDetail({ client, contacts, languages, onEdit, onDelete, deleteErr
         <div className="p-3 rounded-lg bg-status-danger/10 border border-status-danger/30 text-sm text-status-danger">{deleteError}</div>
       )}
 
-      {(str(client, "vat_number") || language || clientAddrParts.length > 0) && (
+      {(str(client, "vat_number") || str(client, "buyer_reference") || language || clientAddrParts.length > 0) && (
         <DetailFields>
           {str(client, "vat_number") && <DetailField label="VAT Number">{str(client, "vat_number")}</DetailField>}
+          {str(client, "buyer_reference") && (
+            <DetailField label="Buyer Reference (Leitweg-ID)">{str(client, "buyer_reference")}</DetailField>
+          )}
           {language && <DetailField label="Document Language">{languages.names[language] ?? language}</DetailField>}
           {clientAddrParts.length > 0 && (
             <DetailField label="Address">
@@ -424,6 +427,7 @@ function ClientForm({ client, contacts, languages, onSave, onCancel, error }: {
   const [postalCode, setPostalCode] = useState(addr ? str(addr, "postal_code") : "");
   const [country, setCountry] = useState(addr ? str(addr, "country") : "");
   const [vatNumber, setVatNumber] = useState(client ? str(client, "vat_number") : "");
+  const [buyerReference, setBuyerReference] = useState(client ? str(client, "buyer_reference") : "");
   const [language, setLanguage] = useState(client ? str(client, "language") : "");
   const [saving, setSaving] = useState(false);
   const isNew = !client;
@@ -433,7 +437,7 @@ function ClientForm({ client, contacts, languages, onSave, onCancel, error }: {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setSaving(true);
-    await onSave({ name, contactId, street, number, city, postalCode, country, vatNumber, language });
+    await onSave({ name, contactId, street, number, city, postalCode, country, vatNumber, buyerReference, language });
     setSaving(false);
   }
 
@@ -451,6 +455,9 @@ function ClientForm({ client, contacts, languages, onSave, onCancel, error }: {
         <FormField label="Name" value={name} onChange={setName} autoFocus required={isRequired("name")} />
         <div className="mt-3">
           <FormField label="VAT Number" value={vatNumber} onChange={setVatNumber} />
+        </div>
+        <div className="mt-3">
+          <FormField label="Buyer Reference (Leitweg-ID)" value={buyerReference} onChange={setBuyerReference} />
         </div>
         <div className="mt-3">
           <label className="block text-xs text-tertiary mb-1">Document Language</label>

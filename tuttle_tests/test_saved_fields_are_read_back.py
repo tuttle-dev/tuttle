@@ -72,8 +72,20 @@ ENTRIES = {
     ),
     "clients": (
         Client,
-        {"name": "Information Retrieval", "vat_number": "GB123456789", "language": "en", "address": ADDRESS},
-        {"name": "Information Adjustments", "vat_number": "FR12345678901", "language": "de", "address": OTHER_ADDRESS},
+        {
+            "name": "Information Retrieval",
+            "vat_number": "GB123456789",
+            "buyer_reference": "27B/6",
+            "language": "en",
+            "address": ADDRESS,
+        },
+        {
+            "name": "Information Adjustments",
+            "vat_number": "FR12345678901",
+            "buyer_reference": "04011000-12345-34",
+            "language": "de",
+            "address": OTHER_ADDRESS,
+        },
     ),
     "contracts": (Contract, TIME_BASED, FIXED_PRICE),
     "projects": (

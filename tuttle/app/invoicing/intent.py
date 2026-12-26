@@ -50,10 +50,10 @@ def _pdf_failure(document: str, ex: Exception) -> str:
 
 
 def _e_invoice_gap(invoice: Invoice, user: Optional[User], profile: Optional[str]) -> Optional[str]:
-    """The warning for an invoice saved without e-invoice XML, which would have to guess a detail, else None."""
+    """The warning for an invoice saved without e-invoice XML because a detail is missing or wrong, else None."""
     if not profile or user is None or einvoice.unsupported_reason(invoice):
         return None
-    missing = einvoice.missing_details(invoice, user)
+    missing = einvoice.missing_details(invoice, user, profile)
     return f"Saved without e-invoice data. {missing}" if missing else None
 
 

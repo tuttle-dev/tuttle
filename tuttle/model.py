@@ -326,6 +326,10 @@ class Client(RpcMixin, SQLModel, table=True):
         default=None,
         description="VAT identification number of the client (for e-invoicing).",
     )
+    buyer_reference: Optional[str] = Field(
+        default=None,
+        description="Reference the client wants on e-invoices, such as the Leitweg-ID of a German authority.",
+    )
     language: Optional[str] = Field(
         default=None,
         description="Language of invoices, timesheets and emails for this client. None means the app-wide default.",
