@@ -13,7 +13,20 @@ app      := electron / "release/mac-arm64/Tuttle.app"
 dev:
     #!/usr/bin/env bash
     set -euo pipefail
-    export TUTTLE_DATA_DIR="${TUTTLE_DATA_DIR:-$HOME/.tuttle-dev}"
+    data="$HOME/.tuttle-dev"
+    # The integration branch has migrations that main doesn't know, and main can't open a
+    # database that has seen them. So each state of that branch works on a fresh copy.
+    if [[ -z "${TUTTLE_DATA_DIR:-}" && "$(git branch --show-current)" == integration ]]; then
+        data="$HOME/.tuttle-integration"
+        state="$(git rev-parse HEAD)"
+        if [[ "$(cat "$data/.branch-state" 2>/dev/null)" != "$state" ]]; then
+            rm -rf "$data"
+            mkdir -p "$HOME/.tuttle-dev"
+            cp -R "$HOME/.tuttle-dev" "$data"
+            echo "$state" > "$data/.branch-state"
+        fi
+    fi
+    export TUTTLE_DATA_DIR="${TUTTLE_DATA_DIR:-$data}"
     cd "{{electron}}"
     npm run build
     VITE_DEV_SERVER_URL=http://localhost:5173 npx vite
