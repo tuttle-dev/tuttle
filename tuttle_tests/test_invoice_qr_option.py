@@ -6,9 +6,7 @@ from tuttle.app.invoicing.intent import InvoicingIntent
 
 def test_resolved_render_options_includes_qr_code_preference():
     prefs = MagicMock()
-    prefs.get_preferred_invoice_template.return_value = SimpleNamespace(
-        was_intent_successful=True, data="classic"
-    )
+    prefs.get_preferred_invoice_template.return_value = SimpleNamespace(was_intent_successful=True, data="classic")
     prefs.get_include_logo.return_value = SimpleNamespace(was_intent_successful=True, data=True)
     prefs.get_include_due_date.return_value = SimpleNamespace(was_intent_successful=True, data=True)
     prefs.get_include_signature.return_value = SimpleNamespace(was_intent_successful=True, data=True)
