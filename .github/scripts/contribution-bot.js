@@ -56,8 +56,9 @@ function advice(docs) {
       `Put the whole checklist of the [template](${docs}/.github/PULL_REQUEST_TEMPLATE.md?plain=1) in the ` +
       'description, with every item\'s text unchanged. Tick only what you did.',
     'check-app-tested':
-      'Test the change in the running app. Add your steps, what you saw, and a screenshot or video to the ' +
-      `description, as explained in [Test in the App](${docs}/CONTRIBUTING.md#test-in-the-app).`,
+      'Show in the description that you tested the change in the running app: under the heading ' +
+      '`## Tested in the app`, your steps and what you saw, with a screenshot or video ' +
+      `([how](${docs}/CONTRIBUTING.md#test-in-the-app)).`,
     'Lint with ruff':
       `Fix the code style: run \`uv run ruff check --fix .\` and \`uv run ruff format .\`, and commit the result. ${later}`,
     'TypeScript type-check': `Fix the type errors that \`cd ui && npx tsc --noEmit\` shows. ${later}`,
@@ -108,7 +109,7 @@ function todoComment(pr, items) {
     TODO_MARKER,
     `@${pr.author.login}, to get this pull request ready to merge:`,
     '',
-    ...items.map((item) => `- [ ] ${item}`),
+    ...items.map((item) => `- ${item}`),
     '',
     'This list is updated when the checks have run again.' +
       (byMaintainer(pr) ? '' : ` Please push or reply within ${limitFor(pr).text}.`),

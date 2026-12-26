@@ -31,7 +31,7 @@ function pullRequest({ suites = PASSED, reviews = [], labels = [], staleSince, s
   };
 }
 const review = (state, days, login = 'maintainer') => ({ state, submittedAt: ago(days), author: { login, __typename: 'User' } });
-const list = (days) => ({ id: 5, user: { login: 'github-actions[bot]' }, body: '<!-- pr-todo -->\n- [ ] x', updated_at: ago(days) });
+const list = (days) => ({ id: 5, user: { login: 'github-actions[bot]' }, body: '<!-- pr-todo -->\n- x', updated_at: ago(days) });
 const reply = (days) => ({ user: { login: 'sam' }, body: 'On it', created_at: ago(days) });
 
 test('an automated account is recognized by its line', () => {
