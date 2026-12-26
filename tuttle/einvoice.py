@@ -5,6 +5,7 @@ import gettext
 import os
 from datetime import date, datetime, timedelta, timezone
 from decimal import ROUND_HALF_UP, Decimal
+from io import BytesIO
 from typing import Optional
 
 import pycountry
@@ -15,6 +16,8 @@ from drafthorse.models.payment import PaymentMeans, PaymentTerms
 from drafthorse.models.tradelines import LineItem
 from drafthorse.pdf import attach_xml
 from loguru import logger
+from pypdf import PdfWriter
+from pypdf.generic import NameObject, create_string_object
 
 from .fx import convert, default_currency
 from .i18n import _, ngettext
@@ -556,6 +559,29 @@ def serialize_zugferd_xml(
     return doc.serialize(schema=schema)
 
 
+def _attach(pdf: bytes, xml: bytes, profile: str) -> bytes:
+    """Attach *xml* to *pdf* under the file name that ZUGFeRD sets for the profile.
+
+    That is "xrechnung.xml" for XRechnung and "factur-x.xml" for all others.
+    drafthorse always writes the latter, so it is replaced in the three places
+    that state it: the list of files, the file's entry and the PDF's metadata.
+    """
+    result = attach_xml(pdf, xml)
+    if profile != "XRECHNUNG":
+        return result
+    name = "xrechnung.xml"
+    writer = PdfWriter(clone_from=BytesIO(result), keep_initial_header=True)
+    root = writer.root_object
+    root["/Names"]["/EmbeddedFiles"]["/Names"][0] = create_string_object(name)
+    entry = root["/AF"][0].get_object()
+    entry[NameObject("/F")] = entry[NameObject("/UF")] = create_string_object(name)
+    metadata = root["/Metadata"]
+    metadata.set_data(metadata.get_data().replace(b"factur-x.xml", name.encode()))
+    output = BytesIO()
+    writer.write(output)
+    return output.getvalue()
+
+
 def embed_zugferd_in_pdf(
     pdf_path: str,
     invoice: Invoice,
@@ -580,7 +606,7 @@ def embed_zugferd_in_pdf(
     xml = serialize_zugferd_xml(invoice, user, profile=profile)
     with open(pdf_path, "rb") as f:
         original_pdf = f.read()
-    result_pdf = attach_xml(original_pdf, xml)
+    result_pdf = _attach(original_pdf, xml, profile)
     with open(pdf_path, "wb") as f:
         f.write(result_pdf)
     logger.info(f"Embedded ZUGFeRD ({profile}) XML into {pdf_path}")
