@@ -24,6 +24,7 @@ import tuttle.app_db as app_db_mod
 from tuttle import rendering, timetracking
 from tuttle.app.core.dispatch import _intents, dispatch
 from tuttle.app.core.rpc_utils import reset_all
+from tuttle.app.core.user_db import delete_user_db
 from tuttle.app.invoicing.intent import _document_language
 from tuttle.app.projects.intent import ProjectsIntent
 from tuttle.app.timetracking.aggregation import merge_dataframes
@@ -171,7 +172,7 @@ class TestDemoStartPath:
         # Wipe the database contents but keep the file
         from tuttle.db_schema import ensure_schema
 
-        db_path.unlink(missing_ok=True)
+        delete_user_db(db_path)
         ensure_schema(f"sqlite:///{db_path}")
 
         assert not UsersIntent._demo_db_is_populated(db_path)
@@ -190,7 +191,7 @@ class TestDemoStartPath:
 
         users_intent = UsersIntent()
         db_path = users_intent._app_db.get_user_db_path("harry-tuttle.db")
-        db_path.unlink(missing_ok=True)
+        delete_user_db(db_path)
 
         result = dispatch("users.ensure_demo", {})
         assert_ok(result)
@@ -208,7 +209,7 @@ class TestDemoStartPath:
 
         # Remove existing demo so ensure_demo attempts a fresh install
         users_intent._app_db.remove_user("harry-tuttle.db")
-        db_path.unlink(missing_ok=True)
+        delete_user_db(db_path)
         reset_all()
         _intents.clear()
 
