@@ -1,6 +1,10 @@
 ## Summary
 
-<!-- What does this PR do and why? Link any related issue: Fixes #123 -->
+<!--
+What does this PR do and why? Link its issue: Fixes #123, or Part of #123.
+Automated accounts add this line, see CONTRIBUTING.md:
+Automated account: <what it does and who runs it>, model: <name and version, or none>
+-->
 
 ## Tested in the app
 
