@@ -215,7 +215,14 @@ class TestRenderOutsideScopeInvoice:
     @pytest.mark.parametrize("template_name", ALL_INVOICE_TEMPLATES)
     def test_shows_legal_note(self, fake, template_name):
         html = _render(demo.create_fake_user(fake), _outside_scope_invoice(fake), template_name)
-        assert "Not subject to German VAT" in html
+        assert "Not subject to VAT" in html
+
+    @pytest.mark.parametrize("template_name", ALL_INVOICE_TEMPLATES)
+    def test_legal_note_names_no_national_law(self, fake, template_name):
+        """The note is the same for every operating country: no German VAT, no UStG citation."""
+        html = _render(demo.create_fake_user(fake), _outside_scope_invoice(fake), template_name)
+        assert "German VAT" not in html
+        assert "UStG" not in html
 
     @pytest.mark.parametrize("template_name", ALL_INVOICE_TEMPLATES)
     def test_vat_rate_is_replaced_by_a_dash(self, fake, template_name):
@@ -231,16 +238,16 @@ class TestRenderOutsideScopeInvoice:
         """Regression guard: the ordinary invoice must be untouched."""
         invoice = demo.create_fake_invoice(fake)
         html = _render(demo.create_fake_user(fake), invoice, template_name)
-        assert "Not subject to German VAT" not in html
+        assert "Not subject to VAT" not in html
         assert "&mdash;" not in html
 
     @pytest.mark.parametrize(
         "language,needle",
         [
-            ("en", "§ 3a (2) UStG"),
-            ("de", "Nicht steuerbare sonstige Leistung"),
-            ("es", "No sujeto al IVA alemán"),
-            ("it", "Non soggetto all'IVA tedesca"),
+            ("en", "Not subject to VAT"),
+            ("de", "Nicht steuerbar"),
+            ("es", "No sujeto al IVA"),
+            ("it", "Non soggetto a IVA"),
         ],
     )
     def test_note_is_localized(self, fake, language, needle):
