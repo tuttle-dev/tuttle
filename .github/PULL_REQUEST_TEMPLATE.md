@@ -9,12 +9,18 @@ Automated account: <what it does and who runs it>, model: <name and version, or 
 ## Tested in the app
 
 <!--
-Run the desktop app (`just dev`) and use your change as a user would, by hand or with automation that operates the real app. Unit tests are not enough.
-List the steps you took and what you saw, and add a screenshot or video from that run. Use the demo data only.
-Remove this section if the PR does not change the app (docs, CI, tests).
+Run the app (`just dev`) with the demo data and use your change as a user would.
+If your change does not touch the app, check that it starts and its main views load.
+List your steps and what you saw, with a screenshot or video if your change is visible in the app.
 -->
 
 ## Checklist
+
+<!--
+This is a pre-flight checklist: complete it before you open the PR. The PR is accepted only with a completed checklist.
+It is not a menu: do every item. Only a condition in the item itself ("If my change ...") can exempt you from its work.
+Tick every item, also those whose condition does not apply. Change nothing else here. Remarks go in the summary.
+-->
 
 - [ ] I have read the [Contributing guide](../CONTRIBUTING.md).
 - [ ] I have installed and tested the application for my platform (`just dev`).
