@@ -1,18 +1,14 @@
 name: PR App Test Check
 
-# pull_request_target has the token to comment on pull requests from forks.
-# Never check out or run code of the pull request in this workflow.
+# On pull requests from forks this workflow can only read. When it fails,
+# pr-app-test-comment.yml posts the comment that asks for the test.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, edited, synchronize, reopened, ready_for_review, labeled, unlabeled]
   merge_group:
 
 permissions:
-  pull-requests: write
-
-# One run at a time per pull request, so the request is posted only once.
-concurrency:
-  group: pr-app-test-check-${{ github.event.pull_request.number || github.run_id }}
+  pull-requests: read
 
 jobs:
   check-app-tested:
@@ -24,7 +20,6 @@ jobs:
           script: |
             const EXEMPT_LABEL = 'no app test needed';
             const SECTION = 'Tested in the app';
-            const MARKER = '<!-- pr-app-test-check -->';
 
             if (context.eventName === 'merge_group') {
               core.info('Merge group event — app test already checked on the PR');
@@ -83,40 +78,9 @@ jobs:
             if (!hasMedia) missing.push('a screenshot or video from that run');
             if (missing.length === 0) return;
 
+            // pr-app-test-comment.yml looks for the start of this message.
             core.setFailed(
               'This PR changes the app, but its description does not show a test in the running app. ' +
-              `Missing: ${missing.join('; ')}.`
+              `Missing: ${missing.join('; ')}. If a user cannot notice the change, ` +
+              `a maintainer can set the label "${EXEMPT_LABEL}".`
             );
-
-            const comments = await github.paginate(github.rest.issues.listComments, {
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              issue_number: number,
-              per_page: 100,
-            });
-            const alreadyAsked = comments.some(
-              (comment) => comment.user?.type === 'Bot' && comment.body?.includes(MARKER)
-            );
-            if (alreadyAsked) return;
-            await github.rest.issues.createComment({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              issue_number: number,
-              body: [
-                MARKER,
-                'This pull request changes the app, but its description does not show a test in the ' +
-                  'running app. Passing unit tests are not enough.',
-                '',
-                '1. Run the desktop app from this branch with `just dev`.',
-                '2. Use the change as a user would. AI automation is fine if it operates the real app, ' +
-                  'for example as described in `.ai/skills/verify/SKILL.md`.',
-                '3. Add to the **description** of this pull request:',
-                ...missing.map((item) => `   - ${item}`),
-                '',
-                'Use the demo data, so that no real business data becomes public. If a user cannot ' +
-                  'notice the change anywhere in the app, say why in the description. A maintainer can ' +
-                  `then set the label \`${EXEMPT_LABEL}\`.`,
-                '',
-                'The check runs again when the description is edited.',
-              ].join('\n'),
-            });
