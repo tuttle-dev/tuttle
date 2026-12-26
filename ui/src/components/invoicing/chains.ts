@@ -35,13 +35,6 @@ export function buildChains(invoices: Entity[]): InvoiceChain[] {
     depositMap.set(root.id, []);
   }
 
-  for (const rem of reminders) {
-    const headId = rem.reminder_chain_head_id as number | undefined;
-    if (headId != null && reminderMap.has(headId)) {
-      reminderMap.get(headId)!.push(rem);
-    }
-  }
-
   for (const dep of linkedDeposits) {
     const headId = depositChainHeadId(dep);
     if (headId != null && depositMap.has(headId)) {
@@ -71,6 +64,18 @@ export function buildChains(invoices: Entity[]): InvoiceChain[] {
     roots.push(head);
     reminderMap.set(head.id, []);
     depositMap.set(head.id, rest);
+  }
+
+  const rootByDocument = new Map<number, number>();
+  for (const root of roots) {
+    rootByDocument.set(root.id, root.id);
+    for (const dep of depositMap.get(root.id) || []) rootByDocument.set(dep.id, root.id);
+  }
+
+  for (const rem of reminders) {
+    const headId = rem.reminder_chain_head_id as number | undefined;
+    const rootId = headId != null ? rootByDocument.get(headId) : undefined;
+    if (rootId != null) reminderMap.get(rootId)!.push(rem);
   }
 
   return roots.map((root) => {
