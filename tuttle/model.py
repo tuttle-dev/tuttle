@@ -16,7 +16,7 @@ new table, new relationship) is a schema change. You MUST follow up with:
 DO NOT edit user databases manually. DO NOT add ALTER TABLE strings here
 or elsewhere — Alembic derives all DDL from SQLModel.metadata.
 
-See tuttle/migrations/README.md and .cursor/rules/schema-migrations.mdc
+See tuttle/migrations/README.md and .ai/rules/schema-migrations.md
 for the full rationale.
 """
 
@@ -29,7 +29,7 @@ from typing import List, Literal, NamedTuple, Optional, Type
 
 import pandas
 import sqlalchemy
-from pydantic import BaseModel, NaiveDatetime, condecimal, validator
+from pydantic import BaseModel, NaiveDatetime, condecimal, model_validator, validator
 from sqlalchemy.orm.attributes import set_committed_value
 from sqlmodel import Field, Relationship, SQLModel
 
@@ -258,6 +258,13 @@ class Contact(RpcMixin, SQLModel, table=True):
         if not re.match(r"[^@]+@[^@]+\.[^@]+", v):
             raise ValueError("Not a valid email address")
         return v
+
+    @model_validator(mode="after")
+    def has_name(self):
+        """Require something that tells the contact apart from others."""
+        if not (self.name or "").strip():
+            raise ValueError("Enter a first name, a last name or a company.")
+        return self
 
     @property
     def name(self):
@@ -1822,6 +1829,36 @@ class RecurringExpense(RpcMixin, SQLModel, table=True):
         """Reject an expense that ends before it starts. Raises ``ValueError`` with a message for the user."""
         if self.start_date and self.end_date and self.end_date < self.start_date:
             raise ValueError("The end date is before the start date. Choose a later end date, or leave it empty.")
+
+
+class TaxPrepayment(RpcMixin, SQLModel, table=True):
+    """One payment towards a year's income tax, made before that year's tax is assessed.
+
+    In Germany, one line of the notice that sets the Einkommensteuer-Vorauszahlungen.
+    """
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    tax_year: int = Field(
+        description="The year whose income tax it is paid towards. The last payment for a year can be due in the next one.",
+    )
+    due_date: datetime.date = Field(description="The day the payment is due.")
+    amount: Decimal = Field(
+        description="Amount due on that day, in the given currency.",
+        sa_column=sqlalchemy.Column(sqlalchemy.Numeric(12, 2), nullable=False),
+    )
+    currency: str = Field(default="EUR", description="ISO 4217 currency code.")
+
+    def validate_payment(self) -> None:
+        """Reject an impossible amount and a due date far from the tax year. Raises ``ValueError`` with a message for the user."""
+        if self.amount < 0:
+            raise ValueError("A prepayment cannot be negative. Enter 0 if nothing is due on that date.")
+        if self.amount >= 10**10:  # what the column holds
+            raise ValueError("A prepayment cannot have more than 10 digits before the decimal point. Check the amount.")
+        if not self.tax_year <= self.due_date.year <= self.tax_year + 2:
+            raise ValueError(
+                f"{self.due_date.year} is not a year in which tax for {self.tax_year} is prepaid. "
+                f"Enter a due date between {self.tax_year} and {self.tax_year + 2}."
+            )
 
 
 def _share_of_month_before(day: datetime.date) -> Decimal:
