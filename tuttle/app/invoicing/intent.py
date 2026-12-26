@@ -361,6 +361,8 @@ class InvoicingIntent(Intent):
             return invoice, warnings
 
         options = self._resolved_render_options(invoice)
+        if invoice.is_reminder:
+            options["include_qr_code"] = self._preferences_intent.get_include_qr_code().data
         user = self._user_data_source.get_user()
         gap = _e_invoice_gap(invoice, user, options["e_invoice_profile"])
         if gap:
@@ -380,6 +382,18 @@ class InvoicingIntent(Intent):
             logger.exception(ex)
             warnings.append(_pdf_failure("Invoice", ex))
         return invoice, warnings
+
+    def _render_settlement_again(self, final_id: int) -> list[str]:
+        """Render a final invoice and its reminders anew after one of its deposits was cancelled or restored.
+
+        Their PDFs state the deductions and the balance due. Returns any warnings.
+        """
+        chain = self._invoicing_data_source.get_reminder_chain(final_id).data or []
+        warnings: list[str] = []
+        for inv in chain:
+            if inv.rendered:
+                warnings += self._render_saved_invoice(inv.id, "reminder" if inv.is_reminder else "final invoice")[1]
+        return warnings
 
     def _resolved_render_options(self, invoice: Invoice) -> dict:
         """Template, language and layout preferences for rendering ``invoice``."""
@@ -1080,10 +1094,14 @@ class InvoicingIntent(Intent):
                     self._invoicing_data_source.save_invoice(fresh.data)
             if invoice.is_deposit or invoice.is_final_invoice:
                 self._invoicing_data_source.reconcile_milestones_invoiced(invoice.contract_id)
+            warnings = []
+            if invoice.is_deposit and invoice.deposit_for_id is not None:
+                warnings = self._render_settlement_again(invoice.deposit_for_id)
             result = self._invoicing_data_source.get_invoice_by_id(invoice.id)
             return IntentResult(
                 was_intent_successful=True,
                 data=result.data if result.was_intent_successful and result.data else invoice,
+                warning="; ".join(warnings),
             )
         except Exception as ex:
             logger.error(f"Error toggling invoice cancelled status: {ex}")
