@@ -308,6 +308,10 @@ def build_zugferd_document(
         # No USt-IdNr yet: §14 UStG still needs an identifier, and FC (Steuernummer)
         # is legal on any invoice — unlike VA (BR-O-02).
         doc.trade.agreement.seller.tax_registrations.add(TaxRegistration(id=("FC", user.tax_number)))
+    # BR-CO-26: a tax number under FC does not identify the seller. Without a VAT
+    # number in the XML, it is the seller identifier (BT-29) as well.
+    if user.tax_number and not is_minimum and (outside_scope or not user.VAT_number):
+        doc.trade.agreement.seller.id = user.tax_number
     if user.email and not is_minimum:
         doc.trade.agreement.seller.electronic_address.uri_ID = ("EM", user.email)
 
