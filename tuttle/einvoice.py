@@ -186,7 +186,8 @@ ZUGFERD_SCHEMAS = {
     "EXTENDED": "FACTUR-X_EXTENDED",
     "BASIC": "FACTUR-X_BASIC",
     "MINIMUM": "FACTUR-X_MINIMUM",
-    "XRECHNUNG": "urn:cen.eu:en16931:2017#compliant#urn:xeink:spec:XRechnung:3.0",
+    # XRechnung 3.0 is a CIUS of EN16931, so the bundled EN16931 schema validates it.
+    "XRECHNUNG": "FACTUR-X_EN16931",
 }
 
 GUIDELINE_IDS = {
@@ -194,7 +195,7 @@ GUIDELINE_IDS = {
     "EXTENDED": "urn:cen.eu:en16931:2017#conformant#urn:factur-x.eu:1p0:extended",
     "BASIC": "urn:cen.eu:en16931:2017#compliant#urn:factur-x.eu:1p0:basic",
     "MINIMUM": "urn:factur-x.eu:1p0:minimum",
-    "XRECHNUNG": "urn:cen.eu:en16931:2017#compliant#urn:xeink:spec:XRechnung:3.0",
+    "XRECHNUNG": "urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0",
 }
 
 
@@ -213,12 +214,13 @@ def unsupported_reason(invoice: Invoice) -> Optional[str]:
     return None
 
 
-def missing_details(invoice: Invoice, user: User) -> Optional[str]:
+def missing_details(invoice: Invoice, user: User, profile: Optional[str] = None) -> Optional[str]:
     """What to correct before *invoice* can carry e-invoice XML, or None.
 
     The XML states each party's country as an ISO code (BT-40, BT-55) and the
     currency VAT is accounted in, which is the operating country's (BT-6).
-    Tuttle guesses none of them.
+    Tuttle guesses none of them. XRechnung additionally requires the buyer
+    reference (BT-10) and a seller contact with a phone number (BG-6).
     """
     corrections = []
     if not user.operating_country:
@@ -233,6 +235,11 @@ def missing_details(invoice: Invoice, user: User) -> Optional[str]:
             corrections.append(f"Add the country of {whose} address.")
         elif country_to_iso(country) is None:
             corrections.append(f"Correct the country of {whose} address: '{country}' is not recognised.")
+    if profile == "XRECHNUNG":
+        if not (getattr(client, "buyer_reference", None) or "").strip():
+            corrections.append("Add the buyer reference (Leitweg-ID) to the client.")
+        if not (user.phone_number or "").strip():
+            corrections.append("Add your phone number.")
     return " ".join(corrections) or None
 
 
@@ -298,11 +305,24 @@ def build_zugferd_document(
         # No USt-IdNr yet: §14 UStG still needs an identifier, and FC (Steuernummer)
         # is legal on any invoice — unlike VA (BR-O-02).
         doc.trade.agreement.seller.tax_registrations.add(TaxRegistration(id=("FC", user.tax_number)))
+    # The BASIC schema has no DefinedTradeContact; XRechnung (validated as
+    # EN16931) requires the seller contact (BG-6).
+    if not is_minimum and profile != "BASIC":
+        contact = doc.trade.agreement.seller.contact
+        if user.name:
+            contact.person_name = user.name
+        if user.phone_number:
+            contact.telephone.number = user.phone_number
+        if user.email:
+            contact.email.address = user.email
     if user.email and not is_minimum:
         doc.trade.agreement.seller.electronic_address.uri_ID = ("EM", user.email)
 
     # -- Buyer (Client) -------------------------------------------------------
     doc.trade.agreement.buyer.name = client.invoice_recipient_name
+    buyer_reference = (getattr(client, "buyer_reference", None) or "").strip()
+    if buyer_reference:
+        doc.trade.agreement.buyer_reference = buyer_reference
     buyer_address = client.address
     if buyer_address:
         if not is_minimum:

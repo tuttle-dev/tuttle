@@ -10,6 +10,7 @@ from lxml import etree
 from tuttle.einvoice import (
     build_zugferd_document,
     country_to_iso,
+    missing_details,
     serialize_zugferd_xml,
     unit_to_unece,
 )
@@ -271,12 +272,35 @@ class TestBuildZugferdDocument:
         assert len(xml_bytes) > 0
 
     def test_xrechnung_profile_serializes(self):
-        """XRECHNUNG has no bundled schema; verify it serializes without error."""
+        """XRECHNUNG validates against the bundled EN16931 schema and carries the XRechnung guideline ID."""
         user = _make_user()
         invoice = _make_invoice()
-        xml_bytes = serialize_zugferd_xml(invoice, user, profile="XRECHNUNG", validate=False)
+        xml_bytes = serialize_zugferd_xml(invoice, user, profile="XRECHNUNG", validate=True)
         assert len(xml_bytes) > 0
-        assert b"XRechnung" in xml_bytes
+        assert b"urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0" in xml_bytes
+
+    def test_xrechnung_includes_buyer_reference_and_seller_contact(self):
+        user = _make_user()
+        user.phone_number = "+49 30 123456"
+        invoice = _make_invoice()
+        invoice.contract.client.buyer_reference = "04011000-12345-03"
+        xml_str = serialize_zugferd_xml(invoice, user, profile="XRECHNUNG", validate=True).decode("utf-8")
+
+        assert "<ram:BuyerReference>04011000-12345-03</ram:BuyerReference>" in xml_str
+        seller = self._seller_party(xml_str)
+        assert "<ram:PersonName>Harry Tuttle</ram:PersonName>" in seller
+        assert "<ram:CompleteNumber>+49 30 123456</ram:CompleteNumber>" in seller
+        assert "<ram:URIID>mail@tuttle.example</ram:URIID>" in seller
+
+    def test_xrechnung_warns_when_buyer_reference_or_phone_is_missing(self):
+        user = _make_user()
+        invoice = _make_invoice()
+        message = missing_details(invoice, user, profile="XRECHNUNG")
+        assert message == "Add the buyer reference (Leitweg-ID) to the client. Add your phone number."
+
+        invoice.contract.client.buyer_reference = "04011000-12345-03"
+        user.phone_number = "+49 30 123456"
+        assert missing_details(invoice, user, profile="XRECHNUNG") is None
 
     def test_basic_profile_excludes_bic(self):
         """BASIC profile must not include BIC (issue #283 follow-up)."""
