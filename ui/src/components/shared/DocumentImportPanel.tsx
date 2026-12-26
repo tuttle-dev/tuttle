@@ -3,13 +3,18 @@ import { Sparkles, Loader2, X, CheckCheck } from "lucide-react";
 import { DocumentDropzone } from "./DocumentDropzone";
 
 /**
- * Detail-pane panel for importing one entity type from a document with AI.
+ * Detail-pane panel for importing one entity type from a document with AI,
+ * or from another file that is dropped on the view's own `fileDropzone`.
  * `children` are the approval cards for the `count` parsed items.
  */
-export function DocumentImportPanel({ title, noun, count, parsing, parseError, onFileSelected, onAcceptAll, onClose, children }: {
+export function DocumentImportPanel({ title, icon = <Sparkles size={18} className="text-status-purple" />, noun, fileDropzone, readByAI = true, count, parsing, parseError, onFileSelected, onAcceptAll, onClose, children }: {
   title: string;
+  icon?: ReactNode;
   /** Singular, lower-case entity name, e.g. "client". */
   noun: string;
+  fileDropzone?: ReactNode;
+  /** Whether the parsed items come from AI, which their colour shows. */
+  readByAI?: boolean;
   count: number;
   parsing: boolean;
   parseError: string | null;
@@ -26,7 +31,7 @@ export function DocumentImportPanel({ title, noun, count, parsing, parseError, o
     <div className="p-5 space-y-5">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <Sparkles size={18} className="text-status-purple" />
+          {icon}
           <h2 className="text-lg font-semibold">{title}</h2>
         </div>
         <button onClick={onClose}
@@ -36,7 +41,10 @@ export function DocumentImportPanel({ title, noun, count, parsing, parseError, o
       </div>
 
       {count === 0 && !parsing && (
-        <DocumentDropzone hint={`PDF, TXT, or Markdown — AI will extract ${noun}s`} onFileSelected={onFileSelected} />
+        <div className="grid auto-cols-fr grid-flow-col gap-4">
+          {fileDropzone && <div className="import-without-ai grid">{fileDropzone}</div>}
+          <DocumentDropzone hint={`PDF, TXT, or Markdown — AI will extract ${noun}s`} onFileSelected={onFileSelected} />
+        </div>
       )}
 
       {parsing && (
@@ -51,13 +59,13 @@ export function DocumentImportPanel({ title, noun, count, parsing, parseError, o
       )}
 
       {count > 0 && (
-        <div className="space-y-4">
+        <div className={`space-y-4 ${readByAI ? "" : "import-without-ai"}`}>
           <div className="flex items-center justify-between">
             <p className="text-sm text-secondary">
-              <span className="font-medium text-status-purple">{count}</span> {noun}{count !== 1 ? "s" : ""} found
+              <span className="font-medium text-import">{count}</span> {noun}{count !== 1 ? "s" : ""} found
             </p>
             <button onClick={onAcceptAll}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium text-status-purple hover:bg-status-purple/10 border border-status-purple/30 transition-colors">
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium text-import hover:bg-import/10 border border-import/30 transition-colors">
               <CheckCheck size={14} /> Accept All
             </button>
           </div>
