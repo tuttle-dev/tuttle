@@ -32,7 +32,7 @@ implement it.
 Before you start, check that the issue describes the design: where
 data is entered and what the UI shows. If it doesn't, settle that in
 the issue first. Open the PR with the template; the PR Template Check
-fails without its Checklist section.
+fails unless its full checklist is there.
 
 ## Claiming Issues
 
@@ -80,7 +80,7 @@ If you use AI to help draft a reply, quote the AI-generated parts clearly (e.g. 
 
 When you open a pull request, your PR body will be pre-filled from the [PR template](/.github/PULL_REQUEST_TEMPLATE.md). It contains a **Summary** section and a **Checklist** of items to complete before requesting review. Please work through each checklist item — it covers testing, pre-commit hooks, documentation, schema migrations, and screenshots where applicable.
 
-Outside contributors are required to keep the checklist in their PR body. Org members may omit it.
+Outside contributors are required to keep the full checklist in their PR body: every item, with its text unchanged. Leave an item unticked if it was not done or does not apply; you can add a note after it. Org members may omit the checklist.
 
 ### Screenshots
 
@@ -93,7 +93,7 @@ Your PR must pass the following automated checks before it can be merged:
 | Check | What it verifies |
 |---|---|
 | `build (3.x)` | The test suite passes on each supported Python version |
-| `check-template` | PR body includes the Checklist section (outside contributors only) |
+| `check-template` | PR body includes every checklist item of the PR template (outside contributors only) |
 | `conflict-check` | The branch has no merge conflicts with `main` |
 | `check-screenshots` | PR body shows a screenshot or video if the PR changes user interface files |
 
