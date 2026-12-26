@@ -103,6 +103,8 @@ Your PR must pass the following automated checks before it can be merged:
 | `conflict-check` | The branch has no merge conflicts with `main` |
 | `check-app-tested` | PR body describes a test in the running app, with a screenshot or video, if the PR changes the app |
 
+If a check fails, a bot comments on your PR with what is left to do, and updates the comment when the checks have run again.
+
 In addition, the following rules are enforced on the `main` branch:
 
 -   **At least one approving review** is required (the maintainer can bypass this for their own PRs).

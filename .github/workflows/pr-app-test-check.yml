@@ -1,7 +1,7 @@
 name: PR App Test Check
 
 # On pull requests from forks this workflow can only read. When it fails,
-# pr-app-test-comment.yml posts the comment that asks for the test.
+# pr-todo-comment.yml asks for the test.
 on:
   pull_request:
     types: [opened, edited, synchronize, reopened, ready_for_review, labeled, unlabeled]
@@ -78,7 +78,6 @@ jobs:
             if (!hasMedia) missing.push('a screenshot or video from that run');
             if (missing.length === 0) return;
 
-            // pr-app-test-comment.yml looks for the start of this message.
             core.setFailed(
               'This PR changes the app, but its description does not show a test in the running app. ' +
               `Missing: ${missing.join('; ')}. If a user cannot notice the change, ` +
