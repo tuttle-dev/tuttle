@@ -19,6 +19,7 @@ from pydantic import NaiveDatetime
 from sqlalchemy import event
 from sqlmodel import Field, Session, SQLModel, create_engine, select
 
+from .app.core.user_db import delete_user_db
 from .data_dir import get_data_dir
 
 # ---------------------------------------------------------------------------
@@ -152,7 +153,7 @@ class AppDatabase:
             s.commit()
         db_path = self.app_dir / db_file
         if db_path.exists():
-            db_path.unlink()
+            delete_user_db(db_path)
             logger.info(f"Deleted user database: {db_path}")
         return True
 
