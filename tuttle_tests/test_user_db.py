@@ -4,12 +4,14 @@ import sqlite3
 import threading
 
 import pytest
+import sqlmodel
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import SQLModel, pool, select
 
 import tuttle.app.core.abstractions as abstractions
 from tuttle.app.core.abstractions import SQLModelDataSourceMixin
-from tuttle.app.core.user_db import create_user_db_engine, user_db_session
+from tuttle.app.core.user_db import create_user_db_engine, delete_user_db, user_db_session
+from tuttle.app_db import AppDatabase
 from tuttle.model import Address, ClientContact
 
 
@@ -99,6 +101,42 @@ def test_every_data_source_builds_its_own_engine(db_path, monkeypatch):
     first, second = SQLModelDataSourceMixin(), SQLModelDataSourceMixin()
 
     assert first.db_engine is not second.db_engine
-    assert str(first.db_engine.url) == f"sqlite:///{db_path}"
+    assert first.db_engine.url.database == str(db_path)
     assert isinstance(first.db_engine.pool, pool.StaticPool)
     assert _foreign_keys_on(first.db_engine)
+
+
+def test_deleting_a_database_closes_only_its_own_engines(db_path, tmp_path):
+    """Windows refuses to delete a file that a data source still has open."""
+    other_path = tmp_path / "other.db"
+    engine, other_engine = create_user_db_engine(db_path), create_user_db_engine(other_path)
+    with sqlmodel.Session(engine) as session, sqlmodel.Session(other_engine) as other_session:
+        connection, other_connection = _raw_connection(session), _raw_connection(other_session)
+
+    delete_user_db(db_path)
+
+    assert not db_path.exists()
+    with pytest.raises(sqlite3.ProgrammingError, match="closed"):
+        connection.execute("SELECT 1")
+    other_connection.execute("SELECT 1")
+    other_engine.dispose()
+
+
+def test_deleting_a_missing_database_does_nothing(tmp_path):
+    delete_user_db(tmp_path / "missing.db")
+
+
+def test_removing_a_user_closes_their_database(tmp_path):
+    app_db = AppDatabase(tmp_path)
+    user = app_db.add_user(name="Harry Tuttle")
+    db_path = app_db.get_user_db_path(user.db_file)
+    engine = create_user_db_engine(db_path)
+    with sqlmodel.Session(engine) as session:
+        connection = _raw_connection(session)
+        connection.execute("CREATE TABLE t (id INTEGER)")
+
+    assert app_db.remove_user(user.db_file)
+
+    assert not db_path.exists()
+    with pytest.raises(sqlite3.ProgrammingError, match="closed"):
+        connection.execute("SELECT 1")

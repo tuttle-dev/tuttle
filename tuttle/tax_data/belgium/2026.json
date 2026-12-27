@@ -45,5 +45,21 @@
     "vat": {
         "standard_rate": 0.21,
         "reduced_rate": 0.06
+    },
+
+    "prepayments": {
+        "source": "Voorafbetalingen, Law of 15 July 2026",
+        "comment": "Voluntary since income year 2026. The fifth period, until 20 February of the next year, is left out",
+        "schedules": [
+            {
+                "label": "Quarterly",
+                "instalments": [
+                    {"due": "04-10"},
+                    {"due": "07-10"},
+                    {"due": "10-10"},
+                    {"due": "12-20"}
+                ]
+            }
+        ]
     }
 }

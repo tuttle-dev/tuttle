@@ -3,21 +3,26 @@
 import datetime
 from decimal import Decimal
 
+import sqlmodel
+from pydantic import ValidationError
+
 from ...forecasting import contracted_this_year
-from ...fx import primary_currency
-from ...model import Invoice, Project, RecurringExpense
+from ...fx import convert, default_currency, primary_currency, validate_currency_code
+from ...model import Invoice, Project, RecurringExpense, TaxPrepayment
 from ...tax import (
     all_operating_countries,
     get_tax_system,
     has_tax_model,
+    prepayment_schedules,
     supported_countries,
 )
+from ...tax_prepayments import prepaid_total, prepayments_for
 from ...tax_reserves import (
     compute_spendable_income,
     distinct,
     monthly_vat_breakdown,
 )
-from ..core.abstractions import Intent, SQLModelDataSourceMixin
+from ..core.abstractions import Intent, SQLModelDataSourceMixin, coerce_dates, validation_error_message
 from ..core.intent_result import IntentResult, fails_with
 from ..core.operating_country import OperatingCountryMixin
 from ..timetracking.data_source import TimeTrackingDataFrameSource
@@ -104,8 +109,11 @@ class TaxIntent(OperatingCountryMixin, SQLModelDataSourceMixin, Intent):
             ref_date = datetime.date(year, 7, 1) if year else today
             bracket_data = self._compute_bracket_data(get_tax_system(country, date=ref_date), total_income)
 
+        prepayments = prepayments_for(year or today.year, self.query(TaxPrepayment), country)
         data = {
             "tax_reserve": tax_reserve,
+            # What is prepaid towards this tax over the year; None when nothing is.
+            "prepaid": prepaid_total(prepayments, currency) if prepayments else None,
             "income_basis": total_income,
             "received_net": spending.received_net,
             "outstanding_net": spending.outstanding_net,
@@ -119,6 +127,82 @@ class TaxIntent(OperatingCountryMixin, SQLModelDataSourceMixin, Intent):
             "currency": currency,
         }
         return IntentResult(was_intent_successful=True, data=data)
+
+    @fails_with("Failed to load tax prepayments", append_exception=True)
+    def get_prepayments(self, year: int | None = None) -> IntentResult:
+        """The income tax prepayments of *year*, and of the next year too if *year* is the current one.
+
+        Per tax year: the payments, entered or assumed from an earlier year,
+        their total, and the schedules prepayments can follow in the user's
+        country, each due date with the amount the tax estimate suggests. The
+        coming year has no estimate yet, so this year's stands in for it.
+        A year's amounts are in the currency they were entered in, else in the country's.
+        """
+        today = datetime.date.today()
+        year = year or today.year
+        entered = self.query(TaxPrepayment)
+        spending, country, primary = self._spending(year, include_planned=True, include_contracted=True)
+        left_out: list = []
+        years = []
+        for tax_year in (year, year + 1) if year == today.year else (year,):
+            payments = prepayments_for(tax_year, entered, country)
+            currency = payments[0].currency if payments else default_currency(country)
+            prepaid_total(payments, primary, left_out)  # names what the estimate and the forecast leave out
+            estimate = spending.income_tax_reserve
+            if estimate is not None:
+                estimate = convert(estimate, primary, currency, today)
+            years.append(
+                {
+                    "tax_year": tax_year,
+                    "currency": currency,
+                    "payments": payments,
+                    "assumed": any(p.assumed for p in payments),
+                    "total": prepaid_total(payments, currency),
+                    "schedules": [
+                        {
+                            "label": schedule.label,
+                            "instalments": [
+                                {
+                                    "due_date": instalment.due_date,
+                                    "share": instalment.share,
+                                    "suggested": None if estimate is None else round(estimate * instalment.share, 2),
+                                }
+                                for instalment in schedule.instalments
+                            ],
+                        }
+                        for schedule in prepayment_schedules(country, tax_year)
+                    ],
+                }
+            )
+        data = {"years": years, "unconverted": distinct(left_out)}
+        return IntentResult(was_intent_successful=True, data=data)
+
+    @fails_with("Failed to save tax prepayments")
+    def save_prepayments(self, tax_year: int, payments: list, currency: str | None = None) -> IntentResult:
+        """Replace the prepayments of *tax_year* by *payments*, a list of ``due_date`` and ``amount`` each.
+
+        *currency* is that of the amounts, by default the one of the user's country.
+        """
+        try:
+            currency = validate_currency_code(currency or default_currency(self._get_country()))
+            rows = [
+                TaxPrepayment.model_validate(
+                    coerce_dates({"due_date": p.get("due_date"), "amount": p.get("amount")})
+                    | {"tax_year": tax_year, "currency": currency}
+                )
+                for p in payments
+            ]
+            for row in rows:
+                row.validate_payment()
+        except ValidationError as exc:
+            return IntentResult(was_intent_successful=False, error_msg=validation_error_message(exc), exception=exc)
+        except ValueError as exc:
+            return IntentResult(was_intent_successful=False, error_msg=str(exc))
+        with self.create_session() as session:
+            session.exec(sqlmodel.delete(TaxPrepayment).where(TaxPrepayment.tax_year == tax_year))
+            session.add_all(rows)
+            session.commit()
+        return IntentResult(was_intent_successful=True, data=None)
 
     @staticmethod
     def _compute_bracket_data(tax_system, income: Decimal) -> list:

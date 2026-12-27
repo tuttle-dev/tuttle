@@ -55,5 +55,20 @@
     "vat": {
         "standard_rate": 0.20,
         "reduced_rate": 0.10
+    },
+
+    "prepayments": {
+        "source": "§45 EStG 1988",
+        "schedules": [
+            {
+                "label": "Quarterly",
+                "instalments": [
+                    {"due": "02-15"},
+                    {"due": "05-15"},
+                    {"due": "08-15"},
+                    {"due": "11-15"}
+                ]
+            }
+        ]
     }
 }
