@@ -108,7 +108,7 @@ def default_currency(country: str) -> str:
     return "EUR"
 
 
-def primary_currency(country: str = "Germany") -> str:
+def primary_currency(country: str) -> str:
     """The currency all aggregates are expressed in: the setting, else the country's."""
     setting = AppDatabase().get_setting("currency.primary")
     if setting:
