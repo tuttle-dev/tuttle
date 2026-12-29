@@ -154,7 +154,7 @@ const job = (name, conclusion, { step, isRequired = false, message } = {}) => ({
   ...check(name, conclusion, step), url: `https://github.com/x/${name}`, isRequired, annotations: { nodes: message ? [{ message }] : [] },
 });
 const NO_RUNNER = { message: 'The job was not acquired by Runner of type hosted even after multiple attempts' };
-const GATE = job('gate', 'FAILURE', { isRequired: true, step: 'Verify all smoke jobs passed' });
+const GATE = job('Core smoke gate', 'FAILURE', { isRequired: true, step: 'Verify all smoke jobs passed' });
 const MAC = job('mac', 'CANCELLED', NO_RUNNER);
 /** A pull request that the maintainer added to the merge queue, and that was removed again yesterday. */
 const removed = (workflows, { reason = 'failed_checks', by = 'Bot', events = [], ...more } = {}) => pullRequest({
@@ -171,7 +171,7 @@ test('without a free runner, whoever used the merge queue is told to try again',
   const comment = queueComment(removed([[job('linux', 'SUCCESS'), MAC, GATE]]), 'docs');
   assert.match(comment, /@maintainer, the merge queue removed/);
   assert.match(comment, /queue again\. The change is not the cause: .*\(\[log\]\(https:\/\/github\.com\/x\/mac\)\)/);
-  assert.doesNotMatch(comment, /@sam|x\/gate|x\/linux/);
+  assert.doesNotMatch(comment, /@sam|x\/Core|x\/linux/);
 });
 
 test('if the change fails in the merge queue, the author is told what to fix', () => {
@@ -184,7 +184,22 @@ test('if the change fails in the merge queue, the author is told what to fix', (
   const own = { author: { login: 'maintainer', __typename: 'User' } };
   assert.match(queueComment(removed([[pytest]], own), 'docs'), /Then add the pull request/);
   const smoke = job('linux', 'FAILURE', { step: 'Smoke-test core (every domain bundled)' });
-  assert.match(queueComment(removed([[smoke, GATE]]), 'docs'), /just build-core smoke-core.*x\/linux/);
+  const windows = job('windows', 'FAILURE', { step: 'Smoke-test core (every domain bundled)' });
+  const both = queueComment(removed([[smoke, windows, GATE]]), 'docs');
+  assert.match(both, /just build-core smoke-core.*x\/linux\), .*x\/windows/);
+  assert.equal(both.split('smoke-core').length, 2, 'the same advice is given once');
+  assert.match(queueComment(removed([[job('test', 'TIMED_OUT', { isRequired: true })]]), 'docs'), /@sam.*\n\n- Find out why/);
+  const app = { author: { login: 'dependabot', __typename: 'Bot' } };
+  assert.match(queueComment(removed([[pytest]], app), 'docs'), /@maintainer, the merge queue/, 'nobody reads what an app is told');
+});
+
+test('a stacked pull request is compared with main, as the merge queue does', () => {
+  const pytest = job('test', 'FAILURE', { isRequired: true, step: 'Test with pytest' });
+  for (const more of [{ reason: 'merge_conflict' }, {}]) {
+    const comment = queueComment(removed([[pytest]], { ...more, baseRefName: 'other' }), 'docs');
+    assert.match(comment, /`main`/);
+    assert.doesNotMatch(comment, /other/);
+  }
 });
 
 test('if only packaging fails in the merge queue, it is up to the maintainer', () => {
@@ -201,6 +216,8 @@ test('if only packaging fails in the merge queue, it is up to the maintainer', (
 test('checks that did not stop the merge queue are not blamed', () => {
   const optional = job('pack', 'FAILURE', { step: 'Package' });
   assert.doesNotMatch(queueComment(removed([[optional], [MAC, GATE]]), 'docs'), /x\/pack/);
+  const pytest = job('test', 'FAILURE', { isRequired: true, step: 'Test with pytest' });
+  assert.doesNotMatch(queueComment(removed([[optional, pytest]]), 'docs'), /x\/pack/, 'also not in the same workflow');
 });
 
 test('other reasons of the merge queue are named, too', () => {
