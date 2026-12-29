@@ -1,0 +1,31 @@
+name: Cache Dependencies
+
+# Pull requests and the merge queue can only reuse caches that were saved on main.
+# plutoprint has no Linux arm64 wheel, and building it from source takes over 2
+# minutes, so this saves the built one whenever the dependencies change. The other
+# platforms install within seconds without a cache.
+
+on:
+  push:
+    branches: [main]
+    paths: [uv.lock, pyproject.toml, .github/workflows/cache-dependencies.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  linux-arm64:
+    runs-on: ubuntu-24.04-arm
+    steps:
+    - uses: actions/checkout@v6
+    # Same steps as in pack-electron.yml, so that the key of the cache is the same.
+    - name: Install uv
+      uses: astral-sh/setup-uv@v7
+      with:
+        version: "latest"
+    - name: Set up Python
+      run: uv python install 3.14
+    - name: Install Brotli for building plutoprint
+      run: sudo apt-get update && sudo apt-get install -y libbrotli-dev
+    - name: Install Python dependencies
+      run: uv sync --group build

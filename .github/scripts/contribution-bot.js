@@ -102,7 +102,8 @@ function todoItems(pr, docs) {
   if (conflicts) items.push(`Resolve the merge conflicts with \`${pr.baseRefName}\`.`);
   const known = advice(docs);
   for (const suite of suites.filter((s) => failed(s.conclusion))) {
-    const checks = suite.checkRuns.nodes.filter((check) => failed(check.conclusion));
+    // The gate only sums up the other jobs of its workflow.
+    const checks = suite.checkRuns.nodes.filter((check) => failed(check.conclusion) && check.name !== 'Core smoke gate');
     if (checks.length === 0) items.push(`Find out why a check fails. ([checks](${pr.url}/checks))`);
     items.push(...checks.map((check) => checkItem(check, known)));
   }

@@ -69,6 +69,8 @@ test('the to-do list names what is left', () => {
   assert.equal(count({ suites: [], mergeable: 'CONFLICTING' }), 1);
   assert.match(todoItems(pullRequest({ mergeable: 'CONFLICTING', baseRefName: 'other' }), 'docs')[0], /with `other`/, 'it may be stacked');
   assert.equal(count({ suites: [suite('Test', 'FAILURE', [check('gate', 'SUCCESS')])] }), 1, 'a failure is never taken for a pass');
+  assert.equal(count({ suites: [PASSED[0], suite('Core Smoke Test', 'FAILURE',
+    [check('smoke (windows)', 'FAILURE', 'Smoke-test core (every domain bundled)'), check('Core smoke gate', 'FAILURE')])] }), 1, 'the gate is no item of its own');
   assert.equal(count({ mergeable: 'UNKNOWN', status: 'FAILURE' }), 1);
   assert.equal(count({ body: 'Automated account: agent of @sam' }), 1, 'the model is missing');
 });

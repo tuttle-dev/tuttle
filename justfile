@@ -247,7 +247,7 @@ upgrade-pr:
     {
         echo "Upgrade of both lockfiles to the newest versions the declared ranges allow, opened by \`just upgrade-pr\`. \`just release\` runs it after every release, so the upgrade is tested and used for a whole cycle before it ships."
         echo
-        echo "The checks on this pull request test the result. Packaging is not built here: the core smoke test runs in the merge queue, and Pack Electron App runs on \`main\`."
+        echo "The checks on this pull request test the result. The app is not packaged here, but in the merge queue, on every platform."
         echo
         echo "This stays a draft until the checklist is completed with the new versions."
         echo

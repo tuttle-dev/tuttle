@@ -109,9 +109,12 @@ Your PR must pass the following automated checks before it can be merged:
 
 | Check | What it verifies |
 |---|---|
-| `build (3.x)` | The test suite passes on each supported Python version |
+| `test (3.14)` | The test suite passes |
+| `Core smoke gate` | The bundled Python core builds and starts on Linux and Windows |
 | `check-template` | Every item of the PR template's checklist is there, unchanged and ticked, whoever opened the PR |
 | `conflict-check` | The branch has no merge conflicts with `main` |
+
+The merge queue then packages the app on macOS, Windows and Linux. A change that breaks this is not merged.
 
 In addition, the following rules are enforced on the `main` branch:
 
