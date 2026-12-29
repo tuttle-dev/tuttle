@@ -58,8 +58,12 @@ jobs:
     - name: Smoke-test core (every domain bundled)
       run: uv run python scripts/smoke_core.py
 
+  # Switched off while GitHub is short of macOS machines, so that a pull request
+  # can be queued without waiting for one. The merge queue still tests macOS.
+  # To switch it on again, delete the line "if: false".
   smoke-macos:
     name: smoke (macos-arm64)
+    if: false
     runs-on: macos-latest
     steps: *smoke-steps
 
@@ -91,4 +95,5 @@ jobs:
           MACOS="$MACOS_SECOND"
         fi
         echo "macOS: $MACOS, other platforms: $OTHERS"
-        [ "$MACOS" = "success" ] && [ "$OTHERS" = "success" ]
+        # skipped: switched off above
+        [[ "$MACOS" = "success" || "$MACOS" = "skipped" ]] && [ "$OTHERS" = "success" ]
