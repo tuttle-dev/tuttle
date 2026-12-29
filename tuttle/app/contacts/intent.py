@@ -7,8 +7,8 @@ from ...contacts.macos import export_contacts, list_contact_lists, open_contacts
 from ...contacts.vcard import read_vcard
 from ...macos_helper import DeveloperToolsMissingError, HelperTimeoutError
 from ...model import Address, ClientContact, Contact
-from ..core.abstractions import CrudIntent
 from ..core.intent_result import IntentResult, fails_with
+from ..core.intents import CrudIntent
 
 _NO_CONTACTS_IN_VCARD = (
     "No contacts could be read from {name}. Export them again from your address book as a vCard (.vcf) file and import that."

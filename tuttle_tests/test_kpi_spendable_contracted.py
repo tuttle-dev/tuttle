@@ -7,7 +7,7 @@ import pytest
 
 from tuttle.app.tax.intent import TaxIntent
 from tuttle.finance.kpi import compute_kpis
-from tuttle.finance.tax_reserves import compute_spendable_income
+from tuttle.finance.spendable_income import compute_spendable_income
 from tuttle.model import Address, Client, Contract, Cycle, Project, RecurringExpense, TimeUnit
 
 TODAY = datetime.date.today()

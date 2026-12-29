@@ -11,9 +11,9 @@ from decimal import Decimal
 import pytest
 from sqlmodel import Session, SQLModel, create_engine
 
-from tuttle.app.core.abstractions import SQLModelDataSourceMixin
 from tuttle.app.invoicing.intent import InvoicingIntent
 from tuttle.model import Address, Client, Contract, ContractType, Cycle, Invoice, PaymentMilestone, Project, User
+from tuttle.storage.data_source import SQLModelDataSourceMixin
 
 DATE = datetime.date(2026, 2, 1)
 

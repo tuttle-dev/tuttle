@@ -11,7 +11,6 @@ import base64
 import pandas
 import pytest
 
-import tuttle.app.core.abstractions as abstractions
 import tuttle.app.timetracking.data_source as data_source
 import tuttle.app.timetracking.intent as timetracking_intent
 import tuttle.calendar.macos as calendar_macos
@@ -80,7 +79,7 @@ def user(tmp_path, monkeypatch):
         _ORIGINAL_APP_DB_INIT(self, app_dir=tmp_path)
 
     monkeypatch.setattr(app_db_mod.AppDatabase, "__init__", _patched_init)
-    monkeypatch.setattr(abstractions, "_active_db_path", tmp_path / "tuttle.db")
+    monkeypatch.setattr("tuttle.storage.data_source._active_db_path", tmp_path / "tuttle.db")
     monkeypatch.setattr(calendar_macos, "_IS_DARWIN", True)
     monkeypatch.setattr(timetracking_intent, "is_available", lambda: True)
     reset_all()

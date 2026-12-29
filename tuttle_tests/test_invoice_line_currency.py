@@ -6,12 +6,11 @@ from decimal import Decimal
 import pytest
 from sqlmodel import Session, SQLModel, create_engine
 
-from tuttle.app.core.abstractions import SQLModelDataSourceMixin
 from tuttle.app.core.rpc_utils import dump
 from tuttle.app.invoicing.data_source import InvoicingDataSource
 from tuttle.app.invoicing.intent import InvoicingIntent
 from tuttle.app.preferences.options import INVOICE_TEMPLATES
-from tuttle.documents import rendering
+from tuttle.documents.invoice import render_invoice
 from tuttle.model import (
     Address,
     Client,
@@ -26,6 +25,7 @@ from tuttle.model import (
     TimeUnit,
     User,
 )
+from tuttle.storage.data_source import SQLModelDataSourceMixin
 
 
 def _user() -> User:
@@ -154,7 +154,7 @@ class TestInvoicesReadBackFromTheDatabase:
 
 @pytest.mark.parametrize("template_name", list(INVOICE_TEMPLATES))
 def test_no_template_prints_euro_on_a_dollar_invoice(template_name):
-    html = rendering.render_invoice(
+    html = render_invoice(
         user=_user(), invoice=_usd_invoice(), out_dir=None, document_format="html", template_name=template_name
     )
     assert "$240.00" in html

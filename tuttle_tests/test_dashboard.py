@@ -1,4 +1,4 @@
-"""Tests for tuttle.finance.forecasting and tuttle.finance.kpi."""
+"""Tests for the revenue, the cash flow and the key figures in tuttle.finance."""
 
 import datetime
 from decimal import Decimal
@@ -6,14 +6,10 @@ from decimal import Decimal
 import pandas
 import pytest
 
-from tuttle.finance.forecasting import (
-    cash_flow_series,
-    contracted_revenue,
-    monthly_revenue_from_calendar,
-    revenue_series,
-    revenue_window,
-)
+from tuttle.finance.cash_flow import cash_flow_series
 from tuttle.finance.kpi import compute_kpis, project_budget_status
+from tuttle.finance.revenue import contracted_revenue, monthly_revenue_from_calendar
+from tuttle.finance.revenue_series import revenue_series, revenue_window
 from tuttle.model import (
     Address,
     Client,

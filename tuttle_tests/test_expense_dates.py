@@ -5,8 +5,9 @@ from decimal import Decimal
 
 import pytest
 
-from tuttle.finance.forecasting import cash_flow_series
-from tuttle.finance.tax_reserves import compute_effective_salary, compute_spendable_income
+from tuttle.finance.cash_flow import cash_flow_series
+from tuttle.finance.salary import compute_effective_salary
+from tuttle.finance.spendable_income import compute_spendable_income
 from tuttle.model import Cycle, RecurringExpense
 
 from .test_tax import _make_invoice
@@ -113,7 +114,7 @@ def test_the_cash_flow_charges_an_expense_only_in_its_own_months():
 
 
 def test_an_ended_expense_without_an_exchange_rate_is_not_reported_missing(monkeypatch):
-    monkeypatch.setattr("tuttle.finance.tax_reserves.convert", lambda *args: None)
+    monkeypatch.setattr("tuttle.finance.expenses.convert", lambda *args: None)
     dollars = {"currency": "USD", "end": YESTERDAY.replace(year=TODAY.year - 2, day=1)}
     expenses = [_rent("Old software", **dollars), _rent("Software", currency="USD")]
     invoice = _make_invoice(TODAY, [(1, 10000, 0.19)])

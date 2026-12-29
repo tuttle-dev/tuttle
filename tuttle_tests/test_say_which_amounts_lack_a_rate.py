@@ -12,15 +12,13 @@ from loguru import logger
 from tuttle import currency as currency_mod
 from tuttle.app.dashboard.intent import DashboardIntent
 from tuttle.app.system import log_sink
-from tuttle.finance.forecasting import cash_flow_series, contracted_this_year, revenue_series
+from tuttle.finance.cash_flow import cash_flow_series
 from tuttle.finance.kpi import compute_kpis
-from tuttle.finance.tax_reserves import (
-    compute_effective_salary,
-    compute_income_tax_reserve,
-    compute_planned_revenue,
-    compute_spendable_income,
-    monthly_vat_breakdown,
-)
+from tuttle.finance.revenue import compute_planned_revenue, contracted_this_year
+from tuttle.finance.revenue_series import revenue_series
+from tuttle.finance.salary import compute_effective_salary
+from tuttle.finance.spendable_income import compute_spendable_income
+from tuttle.finance.tax_reserves import compute_income_tax_reserve, monthly_vat_breakdown
 from tuttle.model import Address, Client, Contract, Cycle, Invoice, InvoiceItem, Project, RecurringExpense, TimeUnit
 from tuttle.tax import TaxUnavailable
 

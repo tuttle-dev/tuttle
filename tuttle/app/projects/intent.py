@@ -2,8 +2,8 @@ from typing import Optional
 
 from ...model import Project
 from ..contracts.intent import ContractsIntent
-from ..core.abstractions import CrudIntent
 from ..core.intent_result import IntentResult
+from ..core.intents import CrudIntent
 
 
 class ProjectsIntent(CrudIntent):

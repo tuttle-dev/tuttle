@@ -7,8 +7,8 @@ from ...currency import default_currency
 from ...model import ChargeBasis, Contract, ContractCharge, PaymentMilestone, User
 from ...tax import NoTaxRules, get_tax_system
 from ..clients.intent import ClientsIntent
-from ..core.abstractions import CrudIntent
 from ..core.intent_result import IntentResult
+from ..core.intents import CrudIntent
 
 # Distinguishes "the payload said charges: []" (clear them) from "the payload
 # had no charges key at all" (leave them alone).

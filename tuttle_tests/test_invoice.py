@@ -10,8 +10,9 @@ from sqlmodel import Session, SQLModel, create_engine, select
 
 from tuttle import timetracking
 from tuttle.calendar.ics import get_month_start_end
-from tuttle.documents import rendering
+from tuttle.documents.invoice import generate_payment_qr, render_invoice
 from tuttle.invoicing import generation
+from tuttle.invoicing.email_text import generate_invoice_email
 from tuttle.model import (
     Address,
     BankAccount,
@@ -92,7 +93,7 @@ def test_invoice_email_goes_to_the_invoicing_contact_whatever_its_role():
     client = Client(name="Central Services", invoicing_contact=jill)
     ClientContact(client=client, contact=jill, role="accountant")
 
-    email = generation.generate_invoice_email(_invoice_to(client), User(first_name="Harry", last_name="Tuttle"))
+    email = generate_invoice_email(_invoice_to(client), User(first_name="Harry", last_name="Tuttle"))
 
     assert email["recipient"] == "layton@example.com"
     assert "Dear Jill Layton" in email["body"]
@@ -105,14 +106,14 @@ def test_a_role_does_not_make_a_contact_the_invoicing_contact():
         client=client, contact=Contact(first_name="Jill", last_name="Layton", email="l@example.com"), role="invoicing"
     )
 
-    assert generation.generate_invoice_email(_invoice_to(client), User(first_name="Harry", last_name="Tuttle")) is None
+    assert generate_invoice_email(_invoice_to(client), User(first_name="Harry", last_name="Tuttle")) is None
     assert client.missing_invoice_email() == "Choose an invoicing contact for Central Services."
 
 
 def test_an_invoicing_contact_without_email_says_what_to_add():
     client = Client(name="Central Services", invoicing_contact=Contact(first_name="Sam", last_name="Lowry"))
 
-    assert generation.generate_invoice_email(_invoice_to(client), User(first_name="Harry", last_name="Tuttle")) is None
+    assert generate_invoice_email(_invoice_to(client), User(first_name="Harry", last_name="Tuttle")) is None
     assert client.missing_invoice_email() == "Add an email address to Sam Lowry, the invoicing contact of Central Services."
 
 
@@ -664,11 +665,11 @@ class TestInvoiceNotesField:
 @pytest.fixture()
 def notes_intent(tmp_path, monkeypatch):
     """Provide an InvoiceNotesIntent wired to a throwaway SQLite DB."""
-    import tuttle.app.core.abstractions as _abs
     from tuttle.app.invoice_notes.intent import InvoiceNotesIntent
+    from tuttle.storage import data_source
 
     db_path = tmp_path / "test.db"
-    monkeypatch.setattr(_abs, "_active_db_path", db_path)
+    monkeypatch.setattr(data_source, "_active_db_path", db_path)
 
     engine = create_engine(f"sqlite:///{db_path}")
     SQLModel.metadata.create_all(engine)
@@ -737,7 +738,7 @@ class TestInvoiceNotesRendering:
         invoice = factories.create_fake_invoice(fake)
         invoice.notes = "Custom closing note for this client."
 
-        html = rendering.render_invoice(
+        html = render_invoice(
             user=user,
             invoice=invoice,
             out_dir=None,
@@ -752,7 +753,7 @@ class TestInvoiceNotesRendering:
         invoice = factories.create_fake_invoice(fake)
         invoice.notes = None
 
-        html = rendering.render_invoice(
+        html = render_invoice(
             user=user,
             invoice=invoice,
             out_dir=None,
@@ -768,7 +769,7 @@ class TestInvoiceNotesRendering:
         invoice = factories.create_fake_invoice(fake)
         invoice.notes = "See you next quarter!"
 
-        html = rendering.render_invoice(
+        html = render_invoice(
             user=user,
             invoice=invoice,
             out_dir=None,
@@ -825,7 +826,7 @@ class TestInvoicePaymentQR:
         user.bank_accounts = [BankAccount(name=user.name, IBAN=self.VALID_IBAN, BIC="COBADEFFXXX", is_default=True)]
         invoice = factories.create_fake_invoice(fake)
 
-        html = rendering.render_invoice(
+        html = render_invoice(
             user=user,
             invoice=invoice,
             out_dir=None,
@@ -842,7 +843,7 @@ class TestInvoicePaymentQR:
         user.bank_accounts = [BankAccount(name=user.name, IBAN=self.VALID_IBAN, BIC="COBADEFFXXX", is_default=True)]
         invoice = factories.create_fake_invoice(fake)
 
-        html = rendering.render_invoice(
+        html = render_invoice(
             user=user,
             invoice=invoice,
             out_dir=None,
@@ -857,7 +858,7 @@ class TestInvoicePaymentQR:
         user = factories.create_fake_user(fake)
         invoice = factories.create_fake_invoice(fake)
 
-        html = rendering.render_invoice(
+        html = render_invoice(
             user=user,
             invoice=invoice,
             out_dir=None,
@@ -876,7 +877,7 @@ class TestInvoicePaymentQR:
         project = factories.create_fake_project(fake, contract=contract)
         invoice = factories.create_fake_invoice(fake, project=project, user=user)
 
-        html = rendering.render_invoice(
+        html = render_invoice(
             user=user,
             invoice=invoice,
             out_dir=None,
@@ -889,13 +890,13 @@ class TestInvoicePaymentQR:
 
 
 class TestGeneratePaymentQR:
-    """Direct tests of rendering.generate_payment_qr(), independent of full HTML rendering."""
+    """Direct tests of generate_payment_qr(), independent of full HTML rendering."""
 
     VALID_IBAN = "DE89370400440532013000"
 
     def test_returns_none_without_bank_account(self, fake):
         invoice = factories.create_fake_invoice(fake)
-        assert rendering.generate_payment_qr(None, invoice) is None
+        assert generate_payment_qr(None, invoice) is None
 
     def test_returns_none_for_non_eur_currency(self, fake):
         user = factories.create_fake_user(fake)
@@ -904,14 +905,14 @@ class TestGeneratePaymentQR:
         contract.currency = "USD"
         project = factories.create_fake_project(fake, contract=contract)
         invoice = factories.create_fake_invoice(fake, project=project, user=user)
-        assert rendering.generate_payment_qr(user.bank_account, invoice) is None
+        assert generate_payment_qr(user.bank_account, invoice) is None
 
     def test_returns_svg_data_uri_when_eligible(self, fake):
         user = factories.create_fake_user(fake)
         user.bank_accounts = [BankAccount(name=user.name, IBAN=self.VALID_IBAN, BIC="COBADEFFXXX", is_default=True)]
         invoice = factories.create_fake_invoice(fake)
 
-        result = rendering.generate_payment_qr(user.bank_account, invoice)
+        result = generate_payment_qr(user.bank_account, invoice)
 
         assert result is not None
         assert result.startswith("data:image/svg+xml")

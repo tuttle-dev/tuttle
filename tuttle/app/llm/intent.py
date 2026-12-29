@@ -2,6 +2,7 @@
 
 import tuttle.llm as _llm
 
+from ...document_import.extraction import parse_document, parse_document_for_import
 from ..core import progress
 from ..core.intent_result import IntentResult
 
@@ -35,7 +36,7 @@ class LlmIntent:
         file_name: str,
         entity_type: str = "contact",
     ) -> IntentResult:
-        items = _llm.parse_document(
+        items = parse_document(
             file_base64,
             file_name,
             entity_type,
@@ -48,7 +49,7 @@ class LlmIntent:
         file_base64: str,
         file_name: str,
     ) -> IntentResult:
-        result = _llm.parse_document_for_import(
+        result = parse_document_for_import(
             file_base64,
             file_name,
             on_progress=lambda event: progress.emit("import", **event),

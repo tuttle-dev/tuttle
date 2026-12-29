@@ -19,7 +19,6 @@ import pytest
 import sqlmodel
 
 import tuttle.app
-import tuttle.app.core.abstractions as abstractions
 import tuttle.storage.app_db as app_db_mod
 from tuttle import currency, timetracking
 from tuttle.app.core.dispatch import _intents, dispatch
@@ -29,7 +28,7 @@ from tuttle.app.projects.intent import ProjectsIntent
 from tuttle.app.timetracking.aggregation import merge_dataframes
 from tuttle.app.timetracking.data_source import TimeTrackingDataFrameSource
 from tuttle.app.timetracking.intent import TimeTrackingIntent
-from tuttle.documents import rendering
+from tuttle.documents import pdf
 from tuttle.model import (
     Client,
     Contact,
@@ -40,7 +39,9 @@ from tuttle.model import (
     TaxCategory,
     User,
 )
+from tuttle.storage import data_source
 from tuttle.storage.data_dir import get_data_dir
+from tuttle.storage.data_source import get_active_db
 from tuttle.storage.user_db import delete_user_db
 
 # ---------------------------------------------------------------------------
@@ -78,9 +79,9 @@ def rpc_env(tmp_path_factory):
     def _patched_init(self, app_dir=None):
         orig_app_init(self, app_dir=tmp)
 
-    previous_db = abstractions._active_db_path
+    previous_db = data_source._active_db_path
     app_db_mod.AppDatabase.__init__ = _patched_init
-    abstractions._active_db_path = tmp / "tuttle.db"
+    data_source._active_db_path = tmp / "tuttle.db"
 
     try:
         result = dispatch("db.ensure", {})
@@ -90,7 +91,7 @@ def rpc_env(tmp_path_factory):
         yield tmp
     finally:
         app_db_mod.AppDatabase.__init__ = orig_app_init
-        abstractions._active_db_path = previous_db
+        data_source._active_db_path = previous_db
         reset_all()
         _intents.clear()
 
@@ -448,7 +449,7 @@ class TestSerialization:
         """
         dispatch("db.ensure", {})
 
-        engine = sqlmodel.create_engine(f"sqlite:///{abstractions._active_db_path}")
+        engine = sqlmodel.create_engine(f"sqlite:///{data_source._active_db_path}")
         with sqlmodel.Session(engine) as sess:
             # A contract that does not already carry a schedule from the demo
             # data, so this test owns the whole milestone lifecycle.
@@ -719,8 +720,8 @@ class TestCrudSaveBehavior:
         assert result["error"] == "Enter a valid invoice date."
 
     def test_invoice_create_on_old_macos_saves_invoice_and_asks_for_macos_14(self, rpc_env, monkeypatch):
-        monkeypatch.setattr(rendering, "plutoprint", None)
-        monkeypatch.setattr(rendering.platform, "mac_ver", lambda: ("13.6.1", ("", "", ""), "arm64"))
+        monkeypatch.setattr(pdf, "plutoprint", None)
+        monkeypatch.setattr(pdf.platform, "mac_ver", lambda: ("13.6.1", ("", "", ""), "arm64"))
         project_id = assert_ok(dispatch("projects.get_all", {}))["data"][0]["id"]
         result = assert_ok(
             dispatch(
@@ -1518,7 +1519,7 @@ class TestManualTimeTracking:
             ],
             index=pandas.DatetimeIndex([pandas.Timestamp("2026-09-16T09:00", tz="CET")], name="begin"),
         )
-        path = calendar_cache_path(abstractions.get_active_db())
+        path = calendar_cache_path(get_active_db())
         original = path.read_bytes() if path.exists() else None
         ds = TimeTrackingDataFrameSource()
         try:

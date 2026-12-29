@@ -1,7 +1,7 @@
 from ...model import Address, Client, ClientContact
 from ..contacts.intent import ContactsIntent
-from ..core.abstractions import CrudIntent
 from ..core.intent_result import IntentResult, fails_with
+from ..core.intents import CrudIntent
 
 
 class ClientsIntent(CrudIntent):

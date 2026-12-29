@@ -10,8 +10,8 @@ from loguru import logger
 from pandas import DataFrame
 
 from ...model import TimeTrackingItem, TimeTrackingSettings
+from ...storage.data_source import SQLModelDataSourceMixin, get_active_db
 from ...storage.user_db import user_db_session
-from ..core.abstractions import SQLModelDataSourceMixin, get_active_db
 from ..core.rpc_utils import register_reset
 from .aggregation import merge_dataframes
 

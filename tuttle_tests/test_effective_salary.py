@@ -10,8 +10,8 @@ from types import SimpleNamespace
 import pytest
 
 from tuttle import tax
-from tuttle.finance import tax_reserves
-from tuttle.finance.tax_reserves import compute_effective_salary, compute_spendable_income
+from tuttle.finance.salary import compute_effective_salary
+from tuttle.finance.spendable_income import compute_spendable_income
 from tuttle.model import Cycle, RecurringExpense
 
 from .test_tax import _make_invoice
@@ -19,7 +19,7 @@ from .test_tax import _make_invoice
 
 @pytest.fixture
 def today(monkeypatch):
-    """Pin the date tax_reserves sees as today."""
+    """Pin the date the calculations of reserves and salary see as today."""
 
     def pin(day: datetime.date):
         class _Date(datetime.date):
@@ -27,11 +27,9 @@ def today(monkeypatch):
             def today(cls):
                 return day
 
-        monkeypatch.setattr(
-            tax_reserves,
-            "datetime",
-            SimpleNamespace(date=_Date, datetime=datetime.datetime, timedelta=datetime.timedelta),
-        )
+        pinned = SimpleNamespace(date=_Date, datetime=datetime.datetime, timedelta=datetime.timedelta)
+        for module in ("expenses", "revenue", "salary", "spendable_income", "tax_reserves"):
+            monkeypatch.setattr(f"tuttle.finance.{module}.datetime", pinned)
 
     return pin
 

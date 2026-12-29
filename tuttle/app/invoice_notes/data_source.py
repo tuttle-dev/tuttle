@@ -4,7 +4,7 @@ import sqlmodel
 from loguru import logger
 
 from ...model import InvoiceNote
-from ..core.abstractions import SQLModelDataSourceMixin
+from ...storage.data_source import SQLModelDataSourceMixin
 from ..core.intent_result import IntentResult
 
 

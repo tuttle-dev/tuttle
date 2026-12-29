@@ -7,13 +7,15 @@ from types import SimpleNamespace
 import pytest
 from sqlmodel import Session, SQLModel, create_engine
 
-from tuttle.app.core.abstractions import SQLModelDataSourceMixin
 from tuttle.app.tax.intent import TaxIntent
-from tuttle.finance.forecasting import cash_flow_series
+from tuttle.finance.cash_flow import cash_flow_series
 from tuttle.finance.kpi import compute_kpis
-from tuttle.finance.tax_reserves import compute_effective_salary, compute_income_tax_reserve, compute_spendable_income
+from tuttle.finance.salary import compute_effective_salary
+from tuttle.finance.spendable_income import compute_spendable_income
+from tuttle.finance.tax_reserves import compute_income_tax_reserve
 from tuttle.model import Address, Client, Contract, Cycle, Invoice, InvoiceItem, Project, RecurringExpense, TimeUnit
 from tuttle.storage.app_db import AppDatabase
+from tuttle.storage.data_source import SQLModelDataSourceMixin
 from tuttle.tax import NoTaxRules
 
 TODAY = datetime.date.today()

@@ -6,8 +6,8 @@ from decimal import Decimal
 import pytest
 from sqlmodel import Session, SQLModel, create_engine, select
 
-from tuttle.app.core.abstractions import SQLModelDataSourceMixin
 from tuttle.app.imports.intent import ImportsIntent, _model_fields
+from tuttle.document_import.extraction import DocumentExtractionResult, parse_document_for_import
 from tuttle.model import (
     Address,
     Client,
@@ -17,6 +17,7 @@ from tuttle.model import (
     InvoiceItem,
     Project,
 )
+from tuttle.storage.data_source import SQLModelDataSourceMixin
 
 
 @pytest.fixture
@@ -583,13 +584,13 @@ class TestContractPricingInvariant:
 class TestLlmInvoiceSchema:
     def test_extraction_schema_includes_invoices(self):
         """Verify the extraction schema has an invoices field."""
-        from tuttle.llm import DocumentExtractionResult
+        from tuttle.document_import.extraction import DocumentExtractionResult
 
         assert "invoices" in DocumentExtractionResult.model_fields
 
     def test_invoice_extract_model_fields(self):
         """Verify the invoice extraction model has the right fields."""
-        from tuttle.llm import _RefInvoice, _RefInvoiceItem
+        from tuttle.document_import.extraction import _RefInvoice, _RefInvoiceItem
 
         inv_fields = set(_RefInvoice.model_fields.keys())
         assert "number" in inv_fields
@@ -610,7 +611,7 @@ class TestLlmInvoiceSchema:
 
     def test_map_invoices(self):
         """Test invoice mapping from extraction result to dict."""
-        from tuttle.llm import _map_invoices, _RefInvoice, _RefInvoiceItem
+        from tuttle.document_import.extraction import _map_invoices, _RefInvoice, _RefInvoiceItem
 
         inv = _RefInvoice(
             ref="invoice_1",
@@ -642,7 +643,7 @@ class TestLlmInvoiceSchema:
 
     def test_map_invoices_normalizes_vat_rate_percent(self):
         """LLM returning VAT_rate as percent (e.g. 19) must be normalized to fraction."""
-        from tuttle.llm import _map_invoices, _RefInvoice, _RefInvoiceItem
+        from tuttle.document_import.extraction import _map_invoices, _RefInvoice, _RefInvoiceItem
 
         inv = _RefInvoice(
             ref="inv_1",
@@ -665,25 +666,25 @@ class TestLlmInvoiceSchema:
 
     def test_summary_prompt_includes_invoices(self):
         """Verify the generated summary prompt mentions invoices."""
-        from tuttle.llm import _DOC_SUMMARY_PROMPT
+        from tuttle.document_import.extraction import _DOC_SUMMARY_PROMPT
 
         assert "INVOICES" in _DOC_SUMMARY_PROMPT
 
     def test_summary_prompt_mentions_fixed_price(self):
         """The summary prompt must guide the LLM on fixed-price invoices."""
-        from tuttle.llm import _DOC_SUMMARY_PROMPT
+        from tuttle.document_import.extraction import _DOC_SUMMARY_PROMPT
 
         assert "fixed_price" in _DOC_SUMMARY_PROMPT or "fixed-price" in _DOC_SUMMARY_PROMPT
 
     def test_extract_prompt_mentions_fixed_price(self):
         """The extraction prompt must guide the LLM on fixed-price line items."""
-        from tuttle.llm import _DOC_EXTRACT_PROMPT
+        from tuttle.document_import.extraction import _DOC_EXTRACT_PROMPT
 
         assert "fixed_price" in _DOC_EXTRACT_PROMPT
 
     def test_invoice_item_schema_has_unit_description(self):
         """The LLM schema for invoice items must describe the unit field."""
-        from tuttle.llm import _RefInvoiceItem
+        from tuttle.document_import.extraction import _RefInvoiceItem
 
         unit_info = _RefInvoiceItem.model_fields["unit"]
         assert unit_info.description is not None
@@ -704,13 +705,13 @@ class TestLlmInvoiceSchema:
         ],
     )
     def test_normalize_unit(self, raw, expected):
-        from tuttle.llm import _normalize_unit
+        from tuttle.document_import.extraction import _normalize_unit
 
         assert _normalize_unit(raw) == expected
 
     def test_map_invoices_normalizes_unit(self):
         """_map_invoices must normalise trivial unit variations."""
-        from tuttle.llm import _map_invoices, _RefInvoice, _RefInvoiceItem
+        from tuttle.document_import.extraction import _map_invoices, _RefInvoice, _RefInvoiceItem
 
         inv = _RefInvoice(
             ref="inv_fp",
@@ -751,24 +752,25 @@ class TestImportProgress:
     def _run(self, monkeypatch, summary_chunks, extract_chunks):
         import base64
 
-        import tuttle.llm as llm
+        from tuttle.document_import import extraction
+        from tuttle.llm import LLMConfig
 
         class FakeLlm:
             def stream_complete(self, prompt):
                 yield from summary_chunks
 
             def stream_chat(self, messages, **kwargs):
-                assert kwargs["format"] == llm.DocumentExtractionResult.model_json_schema()
+                assert kwargs["format"] == DocumentExtractionResult.model_json_schema()
                 yield from extract_chunks
 
-        monkeypatch.setattr(llm, "_get_llm", lambda config: FakeLlm())
-        monkeypatch.setattr(llm, "_TEXT_EMIT_INTERVAL", 0)
-        monkeypatch.setattr(llm, "_ITEMS_EMIT_INTERVAL", 0)
+        monkeypatch.setattr(extraction, "get_llm", lambda config: FakeLlm())
+        monkeypatch.setattr(extraction, "_TEXT_EMIT_INTERVAL", 0)
+        monkeypatch.setattr(extraction, "_ITEMS_EMIT_INTERVAL", 0)
         events = []
-        result = llm.parse_document_for_import(
+        result = parse_document_for_import(
             base64.b64encode(b"Contract between ACME GmbH and Jane Doe").decode(),
             "contract.txt",
-            config=llm.LLMConfig(provider="ollama", model="test-model"),
+            config=LLMConfig(provider="ollama", model="test-model"),
             on_progress=events.append,
         )
         return result, events
@@ -776,7 +778,7 @@ class TestImportProgress:
     def test_streams_steps_reasoning_and_items(self, monkeypatch):
         import json
 
-        from tuttle.llm import DocumentExtractionResult, _map_document_extraction
+        from tuttle.document_import.extraction import DocumentExtractionResult, _map_document_extraction
 
         summary_chunks = [
             self._chunk(thinking="The document is "),

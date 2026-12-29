@@ -1,6 +1,6 @@
 """Database lifecycle — ensure, existence check."""
 
-from ..core.abstractions import get_active_db
+from ...storage.data_source import get_active_db
 from ..core.intent_result import IntentResult
 from ..users.intent import UsersIntent
 

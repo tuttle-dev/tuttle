@@ -5,9 +5,11 @@ from decimal import Decimal
 
 import pytest
 
-from tuttle.finance.forecasting import revenue_series
 from tuttle.finance.kpi import compute_kpis
-from tuttle.finance.tax_reserves import compute_effective_salary, compute_spendable_income, compute_vat_reserves
+from tuttle.finance.revenue_series import revenue_series
+from tuttle.finance.salary import compute_effective_salary
+from tuttle.finance.spendable_income import compute_spendable_income
+from tuttle.finance.tax_reserves import compute_vat_reserves
 from tuttle.invoicing import generation
 from tuttle.model import Invoice, InvoiceItem
 

@@ -5,7 +5,7 @@ from typing import List, Optional
 import sqlmodel
 
 from ...model import RecurringExpense, SalaryTarget
-from ..core.abstractions import SQLModelDataSourceMixin
+from ...storage.data_source import SQLModelDataSourceMixin
 from ..core.intent_result import IntentResult, fails_with
 
 

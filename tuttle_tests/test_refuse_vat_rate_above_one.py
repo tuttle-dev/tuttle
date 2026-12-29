@@ -11,7 +11,6 @@ from decimal import Decimal
 import pytest
 from sqlmodel import Session, SQLModel, create_engine, select
 
-from tuttle.app.core.abstractions import SQLModelDataSourceMixin
 from tuttle.app.invoicing.intent import InvoicingIntent
 from tuttle.invoicing import generation
 from tuttle.model import (
@@ -27,6 +26,7 @@ from tuttle.model import (
     TimeUnit,
     User,
 )
+from tuttle.storage.data_source import SQLModelDataSourceMixin
 
 DATE = datetime.date(2026, 2, 1)
 

@@ -1,5 +1,5 @@
 from ...model import User
-from ..core.abstractions import SQLModelDataSourceMixin
+from ...storage.data_source import SQLModelDataSourceMixin
 
 
 class UserDataSource(SQLModelDataSourceMixin):

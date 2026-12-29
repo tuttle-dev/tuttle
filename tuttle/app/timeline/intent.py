@@ -13,8 +13,9 @@ from typing import List, Optional
 
 from ...i18n import fmt_currency
 from ...model import Contract, FinancialGoal, Invoice, Project
-from ..core.abstractions import Intent, SQLModelDataSourceMixin
+from ...storage.data_source import SQLModelDataSourceMixin
 from ..core.intent_result import IntentResult, fails_with
+from ..core.intents import Intent
 from . import colors
 
 # ── Category constants ────────────────────────────────────────

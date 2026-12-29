@@ -6,8 +6,9 @@ from decimal import Decimal
 import pandas
 import pytest
 
-from tuttle.finance.forecasting import cash_flow_series, contracted_this_year
-from tuttle.finance.tax_reserves import compute_spendable_income
+from tuttle.finance.cash_flow import cash_flow_series
+from tuttle.finance.revenue import contracted_this_year
+from tuttle.finance.spendable_income import compute_spendable_income
 from tuttle.model import Address, Client, Contract, Cycle, Project, RecurringExpense, TimeUnit
 
 TODAY = datetime.date.today()

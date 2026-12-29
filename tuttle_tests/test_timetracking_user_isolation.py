@@ -10,13 +10,14 @@ from pathlib import Path
 import pandas
 import pytest
 
-import tuttle.app.core.abstractions as abstractions
 import tuttle.app.timetracking.intent as timetracking_intent
 import tuttle.storage.app_db as app_db_mod
 from tuttle.app.core.dispatch import _intents, dispatch
 from tuttle.app.core.rpc_utils import reset_all
 from tuttle.app.timetracking.data_source import calendar_cache_path, user_cache_dir
+from tuttle.storage import data_source
 from tuttle.storage.app_db import AppDatabase
+from tuttle.storage.data_source import get_active_db
 
 DEMO = "harry-tuttle.db"
 SECRET_TAG = "#secretclient"
@@ -56,7 +57,7 @@ def app_env(tmp_path, monkeypatch):
         _ORIGINAL_APP_DB_INIT(self, app_dir=tmp_path)
 
     monkeypatch.setattr(app_db_mod.AppDatabase, "__init__", _patched_init)
-    monkeypatch.setattr(abstractions, "_active_db_path", tmp_path / "tuttle.db")
+    monkeypatch.setattr(data_source, "_active_db_path", tmp_path / "tuttle.db")
     monkeypatch.setattr(timetracking_intent, "is_available", lambda: True)
     monkeypatch.setattr(timetracking_intent, "fetch_events", lambda *a, **kw: _secret_calendar())
     reset_all()
@@ -86,7 +87,7 @@ def test_demo_user_never_sees_the_real_users_calendar_or_timer(app_env):
     assert all(ev["tag"] != SECRET_TAG for ev in _events())
     assert _ok(dispatch("timetracking.get_source_config", {}))["source_type"] == "demo"
     assert _ok(dispatch("timetracking.get_timer_state", {}))["running"] is False
-    cached = pandas.read_parquet(calendar_cache_path(abstractions.get_active_db()))
+    cached = pandas.read_parquet(calendar_cache_path(get_active_db()))
     assert SECRET_TAG not in set(cached["tag"])
 
 

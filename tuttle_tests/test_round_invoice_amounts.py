@@ -15,12 +15,11 @@ from lxml import etree
 from sqlmodel import Session, SQLModel, create_engine
 
 from tuttle import timetracking
-from tuttle.app.core.abstractions import SQLModelDataSourceMixin
 from tuttle.app.invoicing.data_source import InvoicingDataSource
 from tuttle.app.invoicing.intent import InvoicingIntent
 from tuttle.app.preferences.options import INVOICE_TEMPLATES
-from tuttle.documents import rendering
 from tuttle.documents.einvoice import serialize_zugferd_xml
+from tuttle.documents.invoice import render_invoice
 from tuttle.invoicing import generation
 from tuttle.model import (
     Address,
@@ -38,6 +37,7 @@ from tuttle.model import (
     TimeUnit,
     User,
 )
+from tuttle.storage.data_source import SQLModelDataSourceMixin
 
 #: 1 h 20 min as an hour quantity, the way invoices created before rounding stored it.
 LONG_QUANTITY = 1.3333333333333333
@@ -234,7 +234,7 @@ class TestTrackedTimeIsBilledToTwoDecimals:
 
 
 def _render(invoice: Invoice, template_name: str = "invoice-modern", language: str = "en") -> str:
-    return rendering.render_invoice(
+    return render_invoice(
         user=_user(),
         invoice=invoice,
         out_dir=None,

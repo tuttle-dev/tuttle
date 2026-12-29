@@ -13,7 +13,6 @@ from decimal import Decimal
 import pytest
 from sqlmodel import Session, SQLModel, create_engine, select
 
-from tuttle.app.core.abstractions import SQLModelDataSourceMixin
 from tuttle.app.invoicing.intent import InvoicingIntent
 from tuttle.documents.einvoice import country_to_iso, missing_details, serialize_zugferd_xml
 from tuttle.model import (
@@ -30,6 +29,7 @@ from tuttle.model import (
     User,
 )
 from tuttle.storage.data_dir import get_data_dir
+from tuttle.storage.data_source import SQLModelDataSourceMixin
 from tuttle.tax import ALL_COUNTRIES
 
 DATE = datetime.date(2026, 2, 1)

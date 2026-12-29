@@ -8,9 +8,9 @@ import pandas
 import pytest
 from sqlmodel import Session, SQLModel, create_engine
 
-from tuttle.app.core.abstractions import SQLModelDataSourceMixin
 from tuttle.app.tax.intent import TaxIntent
 from tuttle.model import Address, Client, Contract, Cycle, Invoice, InvoiceItem, Project, TimeUnit
+from tuttle.storage.data_source import SQLModelDataSourceMixin
 
 TODAY = datetime.date.today()
 CONTRACTED = Decimal("5000")

@@ -8,10 +8,10 @@ import sqlmodel
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import SQLModel, pool, select
 
-import tuttle.app.core.abstractions as abstractions
-from tuttle.app.core.abstractions import SQLModelDataSourceMixin
 from tuttle.model import Address, ClientContact
+from tuttle.storage import data_source
 from tuttle.storage.app_db import AppDatabase
+from tuttle.storage.data_source import SQLModelDataSourceMixin
 from tuttle.storage.user_db import create_user_db_engine, delete_user_db, user_db_session
 
 
@@ -96,7 +96,7 @@ def test_engine_is_disposed_when_the_block_raises(db_path):
 
 def test_every_data_source_builds_its_own_engine(db_path, monkeypatch):
     """Sharing one would put them all on a single connection and in each other's transactions."""
-    monkeypatch.setattr(abstractions, "_active_db_path", db_path)
+    monkeypatch.setattr(data_source, "_active_db_path", db_path)
 
     first, second = SQLModelDataSourceMixin(), SQLModelDataSourceMixin()
 

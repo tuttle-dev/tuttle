@@ -3,8 +3,10 @@ from datetime import date
 import faker
 import pytest
 
-from tuttle import demo
 from tuttle.calendar.ics import ICSCalendar
+from tuttle.demo.business import create_demo_business, create_demo_user
+from tuttle.demo.calendar import create_fake_calendar
+from tuttle.demo.invoices import create_demo_invoices
 from tuttle.model import ChargeBasis, Client, Contact, Contract, Project
 from tuttle.timetracking import invoiced_ranges_by_tag, manual_billing_period
 from tuttle_tests import factories
@@ -87,9 +89,9 @@ class TestHarryTuttle:
 
     @pytest.fixture
     def demo_data(self, today):
-        projects, _ = demo.create_demo_business(demo.create_demo_user(), today)
-        calendar = ICSCalendar(name="Demo calendar", ics_calendar=demo.create_fake_calendar(list(projects.values()), today))
-        return projects, demo.create_demo_invoices(projects, calendar.to_data(), today)
+        projects, _ = create_demo_business(create_demo_user(), today)
+        calendar = ICSCalendar(name="Demo calendar", ics_calendar=create_fake_calendar(list(projects.values()), today))
+        return projects, create_demo_invoices(projects, calendar.to_data(), today)
 
     def test_every_stage_of_the_project_board_has_a_project(self, demo_data, today):
         projects, _ = demo_data

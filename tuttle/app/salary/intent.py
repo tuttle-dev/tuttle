@@ -6,10 +6,11 @@ from decimal import Decimal
 from pydantic import ValidationError
 
 from ...currency import convert, primary_currency, validate_currency_code
-from ...finance.tax_reserves import compute_effective_salary, salary_in_currency
+from ...finance.salary import compute_effective_salary, salary_in_currency
 from ...model import Invoice, RecurringExpense, SalaryTarget
-from ..core.abstractions import Intent, SQLModelDataSourceMixin, coerce_dates, validation_error_message
+from ...storage.data_source import SQLModelDataSourceMixin
 from ..core.intent_result import IntentResult, fails_with
+from ..core.intents import Intent, coerce_dates, validation_error_message
 from ..core.operating_country import OperatingCountryMixin
 from .data_source import SalaryDataSource
 
