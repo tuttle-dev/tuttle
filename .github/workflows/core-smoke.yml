@@ -70,12 +70,13 @@ jobs:
     runs-on: macos-latest
     steps: *smoke-steps
 
-  # Only if the first attempt was cancelled: a build that fails is not repeated.
+  # Only if the first attempt had no result: a build that fails is not repeated.
+  # Without a machine, GitHub reports "abandoned", which it does not document.
   # On macos-15, which has machines of its own and builds the released app.
   smoke-macos-second:
     name: smoke (macos-arm64, second attempt)
     needs: smoke-macos
-    if: always() && github.event_name == 'merge_group' && needs.smoke-macos.result == 'cancelled'
+    if: always() && github.event_name == 'merge_group' && !contains(fromJSON('["success", "failure"]'), needs.smoke-macos.result)
     runs-on: macos-15
     steps: *smoke-steps
 
@@ -94,7 +95,7 @@ jobs:
           exit 0
         fi
         macos="${{ needs.smoke-macos.result }}"
-        if [ "$macos" = "cancelled" ]; then
+        if [ "$macos" != "success" ] && [ "$macos" != "failure" ]; then
           macos="${{ needs.smoke-macos-second.result }}"
         fi
         echo "macOS: $macos, other platforms: ${{ needs.smoke.result }}"
