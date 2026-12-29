@@ -3,10 +3,10 @@ from typing import Optional
 
 from loguru import logger
 
-from ...macos_contacts import export_contacts, list_contact_lists, open_contacts_privacy_settings
+from ...contacts.macos import export_contacts, list_contact_lists, open_contacts_privacy_settings
+from ...contacts.vcard import read_vcard
 from ...macos_helper import DeveloperToolsMissingError, HelperTimeoutError
 from ...model import Address, ClientContact, Contact
-from ...vcard import read_vcard
 from ..core.abstractions import CrudIntent
 from ..core.intent_result import IntentResult, fails_with
 

@@ -5,11 +5,11 @@ from decimal import Decimal
 
 import pytest
 
-from tuttle import fx
-from tuttle.einvoice import _tax_currency
+from tuttle import currency as currency_mod
+from tuttle.documents.einvoice import _tax_currency
+from tuttle.finance.tax_reserves import compute_income_tax_reserve, compute_spendable_income
 from tuttle.model import Address, Client, Contract, Cycle, Invoice, InvoiceItem, Project, TimeUnit, User
 from tuttle.tax import NoTaxRules, available_years, get_tax_system, tax_currency
-from tuttle.tax_reserves import compute_income_tax_reserve, compute_spendable_income
 
 FIRST = available_years("Germany")[0]
 LAST = available_years("Germany")[-1]
@@ -70,8 +70,8 @@ def test_the_currency_does_not_depend_on_the_year():
     assert tax_currency("Deutschland") == "EUR"
     with pytest.raises(NoTaxRules):
         tax_currency("Norway")
-    assert fx.default_currency("United States") == "USD"
-    assert fx.default_currency("Norway") == "NOK"
+    assert currency_mod.default_currency("United States") == "USD"
+    assert currency_mod.default_currency("Norway") == "NOK"
     assert _tax_currency(User(operating_country="United States")) == "USD"
 
 

@@ -2,8 +2,8 @@
 
 from loguru import logger
 
-from ...app_db import AppDatabase
-from ...fx import default_currency, fx_haircut, primary_currency, supported_currencies
+from ...currency import default_currency, fx_haircut, primary_currency, supported_currencies
+from ...storage.app_db import AppDatabase
 from ..core.intent_result import IntentResult
 from ..users.data_source import UserDataSource
 

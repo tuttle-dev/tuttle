@@ -13,8 +13,8 @@ from decimal import Decimal
 from operator import attrgetter, itemgetter
 from typing import Any, Optional
 
-from ...i18n import fmt_currency
-from ...model import Address, Client, Contract, Invoice, RecurringExpense, round_money
+from ..i18n import fmt_currency
+from ..model import Address, Client, Contract, Invoice, RecurringExpense, round_money
 
 
 class Kind(enum.Enum):

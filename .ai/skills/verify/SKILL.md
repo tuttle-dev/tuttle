@@ -58,7 +58,7 @@ just check-migrations                                # if model.py or migrations
   revision in the same change. No existing `versions/*.py` was edited. No
   `drop_column` + `add_column` pair that is really a rename. No
   `from tuttle.model import` in a revision. `downgrade()` raises
-  `NotImplementedError`. No DDL in `db_schema.py`.
+  `NotImplementedError`. No DDL in `schema_upgrade.py`.
 - **i18n** (`i18n.md`): client-facing text is in `_()`, one message per
   sentence, no f-string inside `_()`. Dates and amounts go through Babel. New or
   changed text comes with its entries in `tuttle/locales/*/LC_MESSAGES/messages.po`,

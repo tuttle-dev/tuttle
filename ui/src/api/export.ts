@@ -1,7 +1,7 @@
 import { rpc } from "./rpc";
 import { localDateIso } from "./entity";
 
-/** The app's lists, as the core names them (tuttle/app/export/listings.py). */
+/** The app's lists, as the core names them (tuttle/export/listings.py). */
 export type ListKind =
   | "contacts" | "clients" | "contracts" | "projects" | "invoices"
   | "expenses" | "time_entries" | "tasks" | "timeline";

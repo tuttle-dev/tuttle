@@ -7,12 +7,7 @@ from decimal import Decimal
 import pytest
 from lxml import etree
 
-from tuttle.einvoice import (
-    build_zugferd_document,
-    country_to_iso,
-    serialize_zugferd_xml,
-    unit_to_unece,
-)
+from tuttle.documents.einvoice import build_zugferd_document, country_to_iso, serialize_zugferd_xml, unit_to_unece
 from tuttle.i18n import use_language
 from tuttle.model import (
     Address,
@@ -293,7 +288,7 @@ class TestBuildZugferdDocument:
         """Full round-trip: generate a PDF, embed ZUGFeRD XML, verify output."""
         from pypdf import PdfWriter
 
-        from tuttle.einvoice import embed_zugferd_in_pdf
+        from tuttle.documents.einvoice import embed_zugferd_in_pdf
 
         user = _make_user()
         invoice = _make_invoice()

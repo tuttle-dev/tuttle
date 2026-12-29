@@ -5,12 +5,14 @@ from typing import Optional
 
 from loguru import logger
 
-from ... import einvoice, invoicing, mail, rendering, timetracking
-from ...app_db import AppDatabase
-from ...data_dir import get_data_dir
-from ...fx import convert, primary_currency, rate
+from ... import mail, timetracking
+from ...currency import convert, primary_currency, rate
+from ...documents import einvoice, rendering
 from ...i18n import SUPPORTED, fmt_currency, use_language
+from ...invoicing import generation
 from ...model import ChargeBasis, Client, Invoice, InvoiceItem, Project, Timesheet, User, round_quantity
+from ...storage.app_db import AppDatabase
+from ...storage.data_dir import get_data_dir
 from ..core.abstractions import Intent
 from ..core.intent_result import IntentResult, fails_with
 from ..preferences.intent import PreferencesIntent
@@ -249,7 +251,7 @@ class InvoicingIntent(Intent):
             return self.create_final(project_id, invoice_date)
 
         try:
-            invoice = invoicing.generate_deposit_invoice(
+            invoice = generation.generate_deposit_invoice(
                 contract=contract,
                 project=project,
                 milestone=milestone,
@@ -314,7 +316,7 @@ class InvoicingIntent(Intent):
             return refusal
 
         try:
-            invoice = invoicing.generate_final_invoice(
+            invoice = generation.generate_final_invoice(
                 contract=contract,
                 project=project,
                 deposit_invoices=deposit_invoices,
@@ -626,7 +628,7 @@ class InvoicingIntent(Intent):
                 )
             elif project.contract.is_fixed_price:
                 # ── Fixed-price path ──────────────────────────────
-                invoice: Invoice = invoicing.generate_fixed_price_invoice(
+                invoice: Invoice = generation.generate_fixed_price_invoice(
                     date=invoice_date,
                     number=invoice_number,
                     contract=project.contract,
@@ -651,7 +653,7 @@ class InvoicingIntent(Intent):
                             "Track or import time for this period, or create a manual invoice instead."
                         ),
                     )
-                invoice: Invoice = invoicing.generate_invoice(
+                invoice: Invoice = generation.generate_invoice(
                     date=invoice_date,
                     number=invoice_number,
                     timesheets=[timesheet],
@@ -935,7 +937,7 @@ class InvoicingIntent(Intent):
         try:
             user = self._user_data_source.get_user()
             with use_language(_document_language(invoice.client)):
-                email = invoicing.generate_invoice_email(invoice, user)
+                email = generation.generate_invoice_email(invoice, user)
             if email is None:
                 return IntentResult(
                     was_intent_successful=False,
@@ -974,7 +976,7 @@ class InvoicingIntent(Intent):
         try:
             user = self._user_data_source.get_user()
             with use_language(_document_language(invoice.client)):
-                email = invoicing.generate_invoice_email(invoice, user)
+                email = generation.generate_invoice_email(invoice, user)
             if email is None:
                 return IntentResult(
                     was_intent_successful=False,

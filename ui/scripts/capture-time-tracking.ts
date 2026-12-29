@@ -101,7 +101,7 @@ async function main() {
   const backdateTimer = (hours: number, minutes: number, seconds: number) => {
     const py = [
       "import datetime",
-      "from tuttle.app_db import AppDatabase",
+      "from tuttle.storage.app_db import AppDatabase",
       `delta = datetime.timedelta(hours=${hours}, minutes=${minutes}, seconds=${seconds})`,
       "start = datetime.datetime.now(tz=datetime.timezone.utc) - delta",
       'AppDatabase().set_setting("timetracking.timer_start", start.isoformat())',

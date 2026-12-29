@@ -6,8 +6,8 @@ import pandas
 from loguru import logger
 from pandas import DataFrame
 
-from ...calendar import ICSCalendar
-from ...eventkit_bridge import (
+from ...calendar.ics import ICSCalendar
+from ...calendar.macos import (
     CalendarAccessError,
     CalendarNotFoundError,
     fetch_events,

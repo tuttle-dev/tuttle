@@ -2,7 +2,7 @@
 
 Each user has their own SQLite file. This is the one place that knows how an
 engine on such a file is built. (``app.db``, the registry of users, is opened
-by ``tuttle.app_db``.)
+by ``tuttle.storage.app_db``.)
 """
 
 from contextlib import contextmanager

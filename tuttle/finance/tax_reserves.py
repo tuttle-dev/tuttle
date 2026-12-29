@@ -12,11 +12,11 @@ from typing import List, NamedTuple, Optional
 from loguru import logger
 from pandas import DataFrame
 
-from .fx import convert, default_currency, fx_haircut
-from .fx import rate as fx_rate
-from .model import Cycle, Invoice, Project, RecurringExpense, SalaryTarget, TimeUnit
-from .tax import TaxUnavailable, get_tax_system
-from .timetracking import drop_completed, drop_invoiced, sum_hours_by_tag
+from ..currency import convert, default_currency, fx_haircut
+from ..currency import rate as fx_rate
+from ..model import Cycle, Invoice, Project, RecurringExpense, SalaryTarget, TimeUnit
+from ..tax import TaxUnavailable, get_tax_system
+from ..timetracking import drop_completed, drop_invoiced, sum_hours_by_tag
 
 
 class VATReserve(NamedTuple):

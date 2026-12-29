@@ -6,8 +6,8 @@ from decimal import Decimal
 import pandas
 import pytest
 
+from tuttle.finance.tax_reserves import compute_spendable_income
 from tuttle.model import Address, Client, Contract, Cycle, Invoice, InvoiceItem, Project, RecurringExpense, Timesheet, TimeUnit
-from tuttle.tax_reserves import compute_spendable_income
 
 TODAY = datetime.date.today()
 DECEMBER = datetime.date(TODAY.year, 12, 1)

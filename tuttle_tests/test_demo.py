@@ -4,7 +4,7 @@ import faker
 import pytest
 
 from tuttle import demo
-from tuttle.calendar import ICSCalendar
+from tuttle.calendar.ics import ICSCalendar
 from tuttle.model import ChargeBasis, Client, Contact, Contract, Project
 from tuttle.timetracking import invoiced_ranges_by_tag, manual_billing_period
 from tuttle_tests import factories

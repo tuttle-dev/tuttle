@@ -23,7 +23,7 @@ export const TASKS_CHANGED_EVENT = "tuttle:tasks-changed";
 /** The getting-started task that starts the tour instead of opening a view. */
 const TOUR_TASK = "tutorial:take_tour";
 
-// Where each getting-started task gets done, by task key (see tuttle/app/tasks/generator.py).
+// Where each getting-started task gets done, by task key (see tuttle/tasks/generator.py).
 const DESTINATIONS: Record<string, Destination> = {
   "tutorial:first_contact": { view: "contacts" },
   "tutorial:first_client": { view: "clients" },

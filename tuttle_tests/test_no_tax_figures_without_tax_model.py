@@ -9,12 +9,12 @@ from sqlmodel import Session, SQLModel, create_engine
 
 from tuttle.app.core.abstractions import SQLModelDataSourceMixin
 from tuttle.app.tax.intent import TaxIntent
-from tuttle.app_db import AppDatabase
-from tuttle.forecasting import cash_flow_series
-from tuttle.kpi import compute_kpis
+from tuttle.finance.forecasting import cash_flow_series
+from tuttle.finance.kpi import compute_kpis
+from tuttle.finance.tax_reserves import compute_effective_salary, compute_income_tax_reserve, compute_spendable_income
 from tuttle.model import Address, Client, Contract, Cycle, Invoice, InvoiceItem, Project, RecurringExpense, TimeUnit
+from tuttle.storage.app_db import AppDatabase
 from tuttle.tax import NoTaxRules
-from tuttle.tax_reserves import compute_effective_salary, compute_income_tax_reserve, compute_spendable_income
 
 TODAY = datetime.date.today()
 LAST_MONTH = TODAY.replace(day=1) - datetime.timedelta(days=1)

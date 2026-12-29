@@ -1,6 +1,6 @@
 """An event without a title is imported untagged, instead of failing the whole calendar."""
 
-from tuttle.calendar import ICSCalendar
+from tuttle.calendar.ics import ICSCalendar
 
 ICS = b"""BEGIN:VCALENDAR
 VERSION:2.0

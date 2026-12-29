@@ -99,7 +99,7 @@ If a test fails, your migration is incorrect — do not silence it.
 
 ## Runtime invocation
 
-`tuttle/db_schema.py::ensure_schema(db_url)` is the only entry point.
+`tuttle/storage/schema_upgrade.py::ensure_schema(db_url)` is the only entry point.
 It is called when:
 
 - A user is switched (`tuttle/app/users/intent.py::_switch_to_user_db`)
@@ -135,8 +135,8 @@ insert a row that touches the new column and SQLite raises
 | `env.py` binds `target_metadata = SQLModel.metadata` | One source of truth |
 | `render_as_batch=True` in `env.py` | SQLite cannot `ALTER` columns in place |
 | `script.py.mako` carries a review checklist | Every new revision is born self-documenting |
-| `db_schema.py` is a thin caller | Avoids mixing schema definition and orchestration |
+| `schema_upgrade.py` is a thin caller | Avoids mixing schema definition and orchestration |
 | Backup → upgrade → restore-on-fail in `ensure_schema` | First user must never lose data |
 
 See also: `.ai/rules/schema-migrations.md` (agent-facing rule),
-`tuttle/model.py` (source of truth), `tuttle/db_schema.py` (orchestration).
+`tuttle/model.py` (source of truth), `tuttle/storage/schema_upgrade.py` (orchestration).

@@ -1,4 +1,4 @@
-"""Tests for tuttle.db_schema — ensure_schema safety guarantees.
+"""Tests for tuttle.storage.schema_upgrade — ensure_schema safety guarantees.
 
 These tests verify that the backup/restore mechanism in ensure_schema:
 
@@ -20,12 +20,7 @@ from alembic import command
 from sqlalchemy import create_engine, text
 
 import tuttle.model  # noqa: F401
-from tuttle.db_schema import (
-    SchemaMigrationError,
-    _alembic_config_for,
-    _get_current_revision,
-    ensure_schema,
-)
+from tuttle.storage.schema_upgrade import SchemaMigrationError, _alembic_config_for, _get_current_revision, ensure_schema
 
 
 @pytest.fixture

@@ -1,5 +1,5 @@
 /**
- * Task rules as the UI sees them (see tuttle/app/tasks/rules.py): the
+ * Task rules as the UI sees them (see tuttle/tasks/rules.py): the
  * rule's fields, what the composer offers, and the sentence a rule reads as.
  */
 

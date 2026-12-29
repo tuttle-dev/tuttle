@@ -7,8 +7,8 @@ import pandas
 import pytest
 
 from tuttle.app.dashboard.intent import DashboardIntent
-from tuttle.forecasting import revenue_series
-from tuttle.kpi import compute_kpis
+from tuttle.finance.forecasting import revenue_series
+from tuttle.finance.kpi import compute_kpis
 from tuttle.model import Address, Client, Contract, Cycle, Invoice, InvoiceItem, Project, Timesheet, TimeUnit
 
 TODAY = datetime.date.today()

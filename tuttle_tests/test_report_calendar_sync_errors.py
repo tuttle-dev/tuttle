@@ -14,9 +14,9 @@ import pytest
 import tuttle.app.core.abstractions as abstractions
 import tuttle.app.timetracking.data_source as data_source
 import tuttle.app.timetracking.intent as timetracking_intent
-import tuttle.app_db as app_db_mod
-import tuttle.eventkit_bridge as eventkit_bridge
+import tuttle.calendar.macos as calendar_macos
 import tuttle.macos_helper as macos_helper
+import tuttle.storage.app_db as app_db_mod
 from tuttle.app.core.dispatch import _intents, dispatch
 from tuttle.app.core.rpc_utils import reset_all
 from tuttle.app.timetracking.data_source import calendar_cache_path
@@ -81,7 +81,7 @@ def user(tmp_path, monkeypatch):
 
     monkeypatch.setattr(app_db_mod.AppDatabase, "__init__", _patched_init)
     monkeypatch.setattr(abstractions, "_active_db_path", tmp_path / "tuttle.db")
-    monkeypatch.setattr(eventkit_bridge, "_IS_DARWIN", True)
+    monkeypatch.setattr(calendar_macos, "_IS_DARWIN", True)
     monkeypatch.setattr(timetracking_intent, "is_available", lambda: True)
     reset_all()
     _intents.clear()

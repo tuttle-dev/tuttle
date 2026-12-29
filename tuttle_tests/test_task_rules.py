@@ -1,4 +1,4 @@
-"""Tests for task rules (tuttle/app/tasks/rules.py) and the tasks the generator makes from them."""
+"""Tests for task rules (tuttle/tasks/rules.py) and the tasks the generator makes from them."""
 
 import datetime
 from decimal import Decimal
@@ -7,20 +7,6 @@ import pytest
 import sqlmodel
 from sqlmodel import select
 
-from tuttle.app.tasks.generator import generate_tasks
-from tuttle.app.tasks.rules import (
-    EVENTS,
-    RECORDS,
-    add_months,
-    evaluate,
-    occurrences,
-    period_before,
-    render,
-    rule_options,
-    shift,
-    start_watching,
-    validate_rule,
-)
 from tuttle.model import (
     Client,
     Contract,
@@ -33,6 +19,20 @@ from tuttle.model import (
     TaskRule,
     TaskRuleNotice,
     TimeUnit,
+)
+from tuttle.tasks.generator import generate_tasks
+from tuttle.tasks.rules import (
+    EVENTS,
+    RECORDS,
+    add_months,
+    evaluate,
+    occurrences,
+    period_before,
+    render,
+    rule_options,
+    shift,
+    start_watching,
+    validate_rule,
 )
 
 # Statuses (an invoice being overdue, a project's board stage) are read off the

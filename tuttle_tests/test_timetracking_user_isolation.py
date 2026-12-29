@@ -12,11 +12,11 @@ import pytest
 
 import tuttle.app.core.abstractions as abstractions
 import tuttle.app.timetracking.intent as timetracking_intent
-import tuttle.app_db as app_db_mod
+import tuttle.storage.app_db as app_db_mod
 from tuttle.app.core.dispatch import _intents, dispatch
 from tuttle.app.core.rpc_utils import reset_all
 from tuttle.app.timetracking.data_source import calendar_cache_path, user_cache_dir
-from tuttle.app_db import AppDatabase
+from tuttle.storage.app_db import AppDatabase
 
 DEMO = "harry-tuttle.db"
 SECRET_TAG = "#secretclient"

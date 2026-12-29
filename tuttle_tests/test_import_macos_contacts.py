@@ -6,8 +6,9 @@ from pathlib import Path
 
 import pytest
 
-from tuttle import macos_contacts, macos_helper
+from tuttle import macos_helper
 from tuttle.app.core.dispatch import dispatch
+from tuttle.contacts import macos
 
 REPO = Path(__file__).resolve().parent.parent
 
@@ -31,7 +32,7 @@ def mac(monkeypatch):
         assert command == "export-contacts"
         return {"vcard": base64.b64encode(EXPORTS[args]).decode(), **state} if args in EXPORTS else {"error": "gone"}
 
-    monkeypatch.setattr(macos_contacts.platform, "system", lambda: "Darwin")
+    monkeypatch.setattr(macos.platform, "system", lambda: "Darwin")
     monkeypatch.setattr(macos_helper, "_run_helper", run)
     return state
 
@@ -108,7 +109,7 @@ def test_without_developer_tools_the_error_says_what_to_install(mac, monkeypatch
 
 def test_other_systems_have_no_contacts_app(monkeypatch):
     """The view does not offer it there; the method answers all the same."""
-    monkeypatch.setattr(macos_contacts.platform, "system", lambda: "Linux")
+    monkeypatch.setattr(macos.platform, "system", lambda: "Linux")
 
     assert dispatch("contacts.list_system_lists", {})["data"] == {"lists": [], "auth_status": "not_available"}
 

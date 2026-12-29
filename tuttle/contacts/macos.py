@@ -5,7 +5,7 @@ import platform
 import subprocess
 from typing import Any, Dict, Optional
 
-from .macos_helper import NO_ACCESS, query_helper
+from ..macos_helper import NO_ACCESS, query_helper
 
 
 def list_contact_lists() -> Dict[str, Any]:

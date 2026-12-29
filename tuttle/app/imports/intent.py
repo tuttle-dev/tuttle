@@ -9,7 +9,6 @@ from typing import Any, Dict, List, Optional
 import sqlmodel
 from loguru import logger
 
-from ...data_dir import get_data_dir
 from ...model import (
     Address,
     Client,
@@ -23,6 +22,7 @@ from ...model import (
     normalize_tax_category,
     normalize_vat_rate,
 )
+from ...storage.data_dir import get_data_dir
 from ..core.abstractions import SQLModelDataSourceMixin
 from ..core.intent_result import IntentResult, fails_with
 

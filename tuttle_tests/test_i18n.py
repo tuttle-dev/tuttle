@@ -14,8 +14,10 @@ from babel.messages.extract import extract_from_dir
 from babel.messages.frontend import parse_mapping_cfg
 from babel.messages.pofile import read_po
 
-from tuttle import i18n, invoicing, rendering
+from tuttle import i18n
+from tuttle.documents import rendering
 from tuttle.i18n import _, ngettext, use_language
+from tuttle.invoicing import generation
 from tuttle.model import Client, Contact, Contract, Cycle, Invoice, Project, TimeUnit, User
 from tuttle_tests import factories
 
@@ -102,7 +104,7 @@ def _invoice_to_jill(reminder_level: int = 0) -> Invoice:
 class TestEmail:
     def test_is_written_in_the_document_language(self):
         with use_language("de"):
-            email = invoicing.generate_invoice_email(_invoice_to_jill(), User(name="Harry Tuttle"))
+            email = generation.generate_invoice_email(_invoice_to_jill(), User(name="Harry Tuttle"))
         assert email["subject"] == "Rechnung 2026-07"
         assert email["body"].startswith("Guten Tag Jill Layton,")
         assert "Rechnung für Ducts" in email["body"]
@@ -112,7 +114,7 @@ class TestEmail:
         "level,phrase", [(1, "This is a reminder"), (2, "2nd reminder"), (3, "3rd reminder"), (4, "3rd reminder")]
     )
     def test_reminder_names_its_level(self, level, phrase):
-        email = invoicing.generate_invoice_email(_invoice_to_jill(level), User(name="Harry Tuttle"))
+        email = generation.generate_invoice_email(_invoice_to_jill(level), User(name="Harry Tuttle"))
         assert email["subject"] == "Payment Reminder: Invoice 2026-07"
         assert phrase in email["body"]
 

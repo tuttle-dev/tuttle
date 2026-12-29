@@ -6,11 +6,11 @@ from decimal import Decimal
 import pytest
 from sqlmodel import Session
 
-from tuttle import fx
+from tuttle import currency as currency_mod
 from tuttle.app.core.dispatch import dispatch
 from tuttle.app.users.data_source import UserDataSource
-from tuttle.app_db import AppDatabase
 from tuttle.model import Invoice, InvoiceItem, Project
+from tuttle.storage.app_db import AppDatabase
 
 
 @pytest.fixture
@@ -96,6 +96,6 @@ def test_shows_nothing_without_an_exchange_rate(new_invoice, operating_country, 
         """Fail as the rate source does without a network."""
         raise OSError("offline")
 
-    monkeypatch.setattr(fx, "_fetch_monthly_average", offline)
+    monkeypatch.setattr(currency_mod, "_fetch_monthly_average", offline)
     # A month of its own: the rate of March is already stored by the tests above.
     assert conversion(new_invoice("EUR", datetime.date(2026, 4, 10))) is None

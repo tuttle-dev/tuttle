@@ -11,7 +11,7 @@ import pandas
 from pandas import DataFrame
 from pandera import check_io
 
-from . import schema
+from . import events
 
 
 def extract_hashtag(string) -> str:
@@ -29,7 +29,7 @@ class Calendar:
     def __init__(self, name: str):
         self.name = name
 
-    @check_io(out=schema.time_tracking)
+    @check_io(out=events.time_tracking)
     def to_data(self) -> DataFrame:
         """Convert events to dataframe."""
         raise NotImplementedError("Abstract base class")
@@ -59,7 +59,7 @@ class ICSCalendar(Calendar):
         else:
             raise ValueError("Either a path to or the content of an .ics file must be passed.")
 
-    @check_io(out=schema.time_tracking)
+    @check_io(out=events.time_tracking)
     def to_data(self) -> DataFrame:
         """Convert ics.Calendar to pandas.DataFrame"""
         rows = []

@@ -12,8 +12,8 @@ from openpyxl.styles import Font
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.worksheet import Worksheet
 
-from ...i18n import fmt_date
-from ...rendering import convert_html_to_pdf, get_template_path
+from ..documents.rendering import convert_html_to_pdf, get_template_path
+from ..i18n import fmt_date
 from .listings import Column, Kind, Table
 
 _NUMBER_FORMATS = {Kind.money: "#,##0.00", Kind.date: "yyyy-mm-dd", Kind.time: "hh:mm"}

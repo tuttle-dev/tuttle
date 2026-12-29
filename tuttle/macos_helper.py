@@ -24,7 +24,7 @@ from pathlib import Path
 
 from loguru import logger
 
-from .data_dir import get_data_dir
+from .storage.data_dir import get_data_dir
 
 # What the helper reports when it may not read calendars or contacts.
 NO_ACCESS = {"denied", "restricted", "not_determined", "write_only"}

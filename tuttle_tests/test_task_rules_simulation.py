@@ -12,9 +12,9 @@ from collections import Counter
 import sqlmodel
 from sqlmodel import select
 
-from tuttle.app.tasks.generator import generate_tasks
-from tuttle.app.tasks.rules import EVENTS, shift, start_watching, validate_rule
 from tuttle.model import Task, TaskRule
+from tuttle.tasks.generator import generate_tasks
+from tuttle.tasks.rules import EVENTS, shift, start_watching, validate_rule
 
 TODAY = datetime.date.today()
 

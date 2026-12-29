@@ -12,10 +12,11 @@ from pathlib import Path
 import pytest
 from sqlmodel import Session, SQLModel, create_engine
 
-from tuttle import invoicing, rendering
 from tuttle.app.core.abstractions import SQLModelDataSourceMixin
 from tuttle.app.core.rpc_utils import dump
 from tuttle.app.invoicing.intent import InvoicingIntent
+from tuttle.documents import rendering
+from tuttle.invoicing import generation
 from tuttle.model import Address, BankAccount, Client, Contract, ContractType, Cycle, Invoice, PaymentMilestone, Project, User
 
 DATE = datetime.date(2026, 2, 1)
@@ -169,10 +170,10 @@ def test_a_settled_final_invoice_gets_no_payment_qr_code():
     project = Project(title="Heating Overhaul", description="", tag="#overhaul", contract=_contract())
     contract = project.contract
     deposits = [
-        invoicing.generate_deposit_invoice(contract, project, milestone, number=f"2026-0{position}", date=DATE)
+        generation.generate_deposit_invoice(contract, project, milestone, number=f"2026-0{position}", date=DATE)
         for position, milestone in enumerate(contract.payment_milestones)
     ]
-    final = invoicing.generate_final_invoice(contract, project, deposits, number="2026-09", date=DATE)
+    final = generation.generate_final_invoice(contract, project, deposits, number="2026-09", date=DATE)
 
     assert final.remaining_balance == 0
     assert rendering.generate_payment_qr(_user().bank_account, final) is None

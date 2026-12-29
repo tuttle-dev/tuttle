@@ -20,9 +20,9 @@ from unittest.mock import patch
 import pandas
 import pytest
 
-from tuttle.kpi import compute_kpis
+from tuttle.finance.kpi import compute_kpis
+from tuttle.finance.tax_reserves import compute_effective_salary, compute_spendable_income, dynamic_monthly
 from tuttle.model import Cycle, RecurringExpense
-from tuttle.tax_reserves import compute_effective_salary, compute_spendable_income, dynamic_monthly
 
 from .test_tax import _make_invoice
 
@@ -135,7 +135,7 @@ class TestSpendableIncome:
         from unittest.mock import patch
 
         expenses = [_health()]
-        with patch("tuttle.tax_reserves.compute_planned_revenue", return_value=Decimal("50000")):
+        with patch("tuttle.finance.tax_reserves.compute_planned_revenue", return_value=Decimal("50000")):
             import pandas
 
             with_planned = compute_spendable_income(
@@ -161,7 +161,7 @@ class TestSpendableIncome:
     def test_planned_revenue_does_not_raise_post_tax_expenses(self, invoices):
         """Like deductible ones, post-tax contributions are charged on earned income."""
         expenses = [_health(deductible=False)]
-        with patch("tuttle.tax_reserves.compute_planned_revenue", return_value=Decimal("50000")):
+        with patch("tuttle.finance.tax_reserves.compute_planned_revenue", return_value=Decimal("50000")):
             with_planned = compute_spendable_income(
                 invoices,
                 "Germany",

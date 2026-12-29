@@ -13,11 +13,11 @@ from loguru import logger
 from pandas import DataFrame
 from sqlmodel import Session, create_engine, select
 
-from tuttle import invoicing, rendering, timetracking
-from tuttle.calendar import ICSCalendar
-from tuttle.data_dir import get_data_dir
-from tuttle.db_schema import ensure_schema
+from tuttle import timetracking
+from tuttle.calendar.ics import ICSCalendar
+from tuttle.documents import rendering
 from tuttle.documents.images import normalize_signature
+from tuttle.invoicing import generation
 from tuttle.model import (
     Address,
     BankAccount,
@@ -45,6 +45,8 @@ from tuttle.model import (
     TimeUnit,
     User,
 )
+from tuttle.storage.data_dir import get_data_dir
+from tuttle.storage.schema_upgrade import ensure_schema
 
 # ---------------------------------------------------------------------------
 # Harry Tuttle, the demo user
@@ -640,7 +642,7 @@ def _bill_tracked_time(
         timesheet = timetracking.generate_timesheet(time_data, project, start, end, date=invoice_date)
     except ValueError:
         return None  # nothing tracked in that period
-    invoice = invoicing.generate_invoice(
+    invoice = generation.generate_invoice(
         timesheets=[timesheet],
         contract=project.contract,
         project=project,
@@ -830,7 +832,7 @@ def create_demo_invoices(projects: Dict[str, Project], time_data: DataFrame, tod
     modernisation = projects["#modernisation"]
     first = modernisation.contract.payment_milestones[0]
     deposit_date = modernisation.start_date + timedelta(days=10)
-    deposit = invoicing.generate_deposit_invoice(
+    deposit = generation.generate_deposit_invoice(
         contract=modernisation.contract,
         project=modernisation,
         milestone=first,
@@ -846,7 +848,7 @@ def create_demo_invoices(projects: Dict[str, Project], time_data: DataFrame, tod
     # for one.
     repair = projects["#heatingrepair"]
     deposit_date = repair.start_date + timedelta(days=3)
-    deposit = invoicing.generate_deposit_invoice(
+    deposit = generation.generate_deposit_invoice(
         contract=repair.contract,
         project=repair,
         milestone=repair.contract.payment_milestones[0],
@@ -855,7 +857,7 @@ def create_demo_invoices(projects: Dict[str, Project], time_data: DataFrame, tod
     )
     deposit.milestone = repair.contract.payment_milestones[0]
     final_date = today - timedelta(days=21)
-    final = invoicing.generate_final_invoice(
+    final = generation.generate_final_invoice(
         contract=repair.contract,
         project=repair,
         deposit_invoices=[deposit],

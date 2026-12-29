@@ -63,7 +63,7 @@ hiddenimports = collect_submodules("tuttle.app") + [
     # Supporting modules
     "tuttle.model",
     "tuttle.demo",
-    "tuttle.db_schema",
+    "tuttle.storage.schema_upgrade",
     # LLM providers
     "llama_index.llms.ollama",
     "llama_index.llms.openai_like",

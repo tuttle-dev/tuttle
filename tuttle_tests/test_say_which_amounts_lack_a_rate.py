@@ -9,20 +9,20 @@ import pandas
 import pytest
 from loguru import logger
 
-from tuttle import fx
+from tuttle import currency as currency_mod
 from tuttle.app.dashboard.intent import DashboardIntent
 from tuttle.app.system import log_sink
-from tuttle.forecasting import cash_flow_series, contracted_this_year, revenue_series
-from tuttle.kpi import compute_kpis
-from tuttle.model import Address, Client, Contract, Cycle, Invoice, InvoiceItem, Project, RecurringExpense, TimeUnit
-from tuttle.tax import TaxUnavailable
-from tuttle.tax_reserves import (
+from tuttle.finance.forecasting import cash_flow_series, contracted_this_year, revenue_series
+from tuttle.finance.kpi import compute_kpis
+from tuttle.finance.tax_reserves import (
     compute_effective_salary,
     compute_income_tax_reserve,
     compute_planned_revenue,
     compute_spendable_income,
     monthly_vat_breakdown,
 )
+from tuttle.model import Address, Client, Contract, Cycle, Invoice, InvoiceItem, Project, RecurringExpense, TimeUnit
+from tuttle.tax import TaxUnavailable
 
 from .conftest import STUB_FX_RATE
 
@@ -43,7 +43,7 @@ def offline(monkeypatch):
                 raise urllib.error.URLError("offline")
             return STUB_FX_RATE
 
-        monkeypatch.setattr(fx, "_fetch_monthly_average", fetch)
+        monkeypatch.setattr(currency_mod, "_fetch_monthly_average", fetch)
 
     return cut
 
@@ -226,13 +226,13 @@ def test_no_tax_estimate_without_a_rate_into_the_tax_currency(offline):
 def test_a_failed_lookup_is_tried_again(offline, monkeypatch):
     """Back online, the rate is found: an offline moment does not last the session."""
     clock = [1000.0]
-    monkeypatch.setattr(fx, "time", SimpleNamespace(monotonic=lambda: clock[0]))
+    monkeypatch.setattr(currency_mod, "time", SimpleNamespace(monotonic=lambda: clock[0]))
     offline(THIS_MONTH)
-    assert fx.rate("USD", "EUR", THIS_MONTH) is None
+    assert currency_mod.rate("USD", "EUR", THIS_MONTH) is None
 
     offline()
-    clock[0] += fx._RETRY_AFTER
-    assert fx.rate("USD", "EUR", THIS_MONTH) == STUB_FX_RATE
+    clock[0] += currency_mod._RETRY_AFTER
+    assert currency_mod.rate("USD", "EUR", THIS_MONTH) == STUB_FX_RATE
     spending = compute_spendable_income([_invoice(THIS_MONTH, "2000", currency="USD")], "Germany", currency="EUR")
     assert spending.net_revenue_ytd == 1800
     assert spending.unconverted == []
@@ -242,8 +242,8 @@ def test_a_failed_lookup_is_not_repeated_for_every_amount(offline, monkeypatch):
     """Within a minute of a failure the network is not asked again, so a page does not wait on it per amount."""
     calls = []
     offline(THIS_MONTH)
-    failing = fx._fetch_monthly_average
-    monkeypatch.setattr(fx, "_fetch_monthly_average", lambda *args: calls.append(args) or failing(*args))
+    failing = currency_mod._fetch_monthly_average
+    monkeypatch.setattr(currency_mod, "_fetch_monthly_average", lambda *args: calls.append(args) or failing(*args))
 
     invoices = [_invoice(THIS_MONTH, "1000", currency="USD"), _invoice(THIS_MONTH, "2000", currency="USD")]
     compute_spendable_income(invoices, "Germany", currency="EUR")
@@ -257,7 +257,7 @@ def test_a_missing_rate_shows_in_the_app_log(offline):
     log_sink.clear()
     handler = logger.add(log_sink.sink, level="WARNING")
     try:
-        assert fx.convert(Decimal("100"), "USD", "EUR", LAST_MONTH) is None
+        assert currency_mod.convert(Decimal("100"), "USD", "EUR", LAST_MONTH) is None
     finally:
         logger.remove(handler)
 

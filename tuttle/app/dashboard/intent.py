@@ -3,17 +3,11 @@
 import datetime
 from decimal import Decimal
 
-from ...forecasting import (
-    cash_flow_series,
-    revenue_series,
-)
-from ...fx import primary_currency
-from ...kpi import (
-    compute_kpis,
-    project_budget_status,
-)
+from ...currency import primary_currency
+from ...finance.forecasting import cash_flow_series, revenue_series
+from ...finance.kpi import compute_kpis, project_budget_status
+from ...finance.tax_reserves import convert_invoice, distinct
 from ...model import Contract, FinancialGoal, Invoice, Project, RecurringExpense, SalaryTarget, TaxPrepayment
-from ...tax_reserves import convert_invoice, distinct
 from ..core.abstractions import Intent, SQLModelDataSourceMixin
 from ..core.intent_result import IntentResult, fails_with
 from ..core.operating_country import OperatingCountryMixin

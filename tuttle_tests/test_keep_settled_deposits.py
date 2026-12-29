@@ -11,10 +11,10 @@ from decimal import Decimal
 import pytest
 from sqlmodel import Session, SQLModel, create_engine
 
-from tuttle import rendering
 from tuttle.app.core.abstractions import SQLModelDataSourceMixin
 from tuttle.app.core.intent_result import IntentResult
 from tuttle.app.invoicing.intent import InvoicingIntent
+from tuttle.documents import rendering
 from tuttle.model import Address, Client, Contract, ContractType, Cycle, Invoice, PaymentMilestone, Project, User
 
 DATE = datetime.date(2026, 2, 1)

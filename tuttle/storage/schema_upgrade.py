@@ -62,12 +62,12 @@ def _project_root() -> Path:
 
     When frozen by PyInstaller, alembic.ini and the migrations/ tree are
     bundled under sys._MEIPASS. In dev (or tests) they live at the repo
-    root. We resolve relative to this module: tuttle/db_schema.py sits
+    root. We resolve relative to this module: tuttle/storage/schema_upgrade.py sits
     one level below the alembic.ini location.
     """
     if getattr(sys, "frozen", False):
         return Path(sys._MEIPASS)  # type: ignore[attr-defined]
-    return Path(__file__).resolve().parent.parent
+    return Path(__file__).resolve().parents[2]
 
 
 def _alembic_config_for(db_url: str) -> Config:

@@ -5,8 +5,8 @@ from decimal import Decimal
 
 import pytest
 
-from tuttle import fx
-from tuttle.forecasting import cash_flow_series
+from tuttle import currency as currency_mod
+from tuttle.finance.forecasting import cash_flow_series
 from tuttle.model import Cycle, RecurringExpense, SalaryTarget
 
 from .test_tax import _make_invoice
@@ -56,7 +56,7 @@ def test_a_salary_lowers_net_and_balance_and_nothing_else():
 
 def test_a_salary_counts_without_a_tax_model(monkeypatch):
     """The user decided on it, so it needs no estimate."""
-    monkeypatch.setattr(fx, "rate", lambda base, quote, on: Decimal(1))
+    monkeypatch.setattr(currency_mod, "rate", lambda base, quote, on: Decimal(1))
     forecast = _forecast(_salary(), country="Norway")
     assert not forecast["tax_included"]
     assert forecast["buckets"][1]["outflow_salary"] == 2500
@@ -64,7 +64,7 @@ def test_a_salary_counts_without_a_tax_model(monkeypatch):
 
 def test_a_salary_in_another_currency_is_converted(monkeypatch):
     """It was set before the app's currency changed."""
-    monkeypatch.setattr(fx, "rate", lambda base, quote, on: Decimal("0.5"))
+    monkeypatch.setattr(currency_mod, "rate", lambda base, quote, on: Decimal("0.5"))
     forecast = _forecast(_salary(currency="USD"))
     assert forecast["currency"] == "EUR"
     assert forecast["buckets"][1]["outflow_salary"] == 1250
@@ -72,7 +72,7 @@ def test_a_salary_in_another_currency_is_converted(monkeypatch):
 
 def test_a_salary_without_an_exchange_rate_is_left_out_and_named(monkeypatch):
     """Never counted as if it were in the app's currency."""
-    monkeypatch.setattr(fx, "rate", lambda base, quote, on: None)
+    monkeypatch.setattr(currency_mod, "rate", lambda base, quote, on: None)
     forecast = _forecast(_salary(currency="USD"))
     assert all(b["outflow_salary"] == 0 for b in forecast["buckets"])
     assert forecast["unconverted"] == ["Salary (USD)"]

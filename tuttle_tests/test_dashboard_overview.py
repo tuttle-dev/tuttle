@@ -6,7 +6,7 @@ from decimal import Decimal
 import pandas
 import pytest
 
-from tuttle.kpi import compute_kpis
+from tuttle.finance.kpi import compute_kpis
 from tuttle.model import Address, Client, Contract, Cycle, Invoice, InvoiceItem, Project, RecurringExpense, Timesheet, TimeUnit
 
 TODAY = datetime.date.today()
