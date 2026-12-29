@@ -16,8 +16,7 @@ from tuttle import invoicing, rendering
 from tuttle.app.core.abstractions import SQLModelDataSourceMixin
 from tuttle.app.core.rpc_utils import dump
 from tuttle.app.invoicing.intent import InvoicingIntent
-from tuttle.model import Address, BankAccount, Client, Contract, Invoice, PaymentMilestone, Project, User
-from tuttle.time import ContractType, Cycle
+from tuttle.model import Address, BankAccount, Client, Contract, ContractType, Cycle, Invoice, PaymentMilestone, Project, User
 
 DATE = datetime.date(2026, 2, 1)
 TEMPLATES = sorted(p.parent.name for p in (Path(__file__).parent.parent / "templates").glob("invoice*/invoice.html"))

@@ -1,4 +1,5 @@
 import datetime
+import functools
 import shutil
 from pathlib import Path
 from typing import Optional
@@ -8,7 +9,6 @@ import sqlmodel
 from loguru import logger
 from pandas import DataFrame
 
-from ...dev import singleton
 from ...model import TimeTrackingItem, TimeTrackingSettings
 from ..core.abstractions import SQLModelDataSourceMixin, get_active_db
 from ..core.rpc_utils import register_reset
@@ -92,7 +92,21 @@ def _to_naive_utc(iso: str) -> datetime.datetime:
     return ts
 
 
-@singleton
+def _singleton(cls):
+    """A decorator to turn a class into a singleton class (only one instance)."""
+    instances = {}
+
+    @functools.wraps(cls)
+    def getinstance(*args, **kwargs):
+        """The one instance, made on the first call."""
+        if cls not in instances:
+            instances[cls] = cls(*args, **kwargs)
+        return instances[cls]
+
+    return getinstance
+
+
+@_singleton
 class TimeTrackingDataFrameSource:
     """The in-memory time-tracking frame: calendar rows plus manual entries.
 
@@ -101,7 +115,7 @@ class TimeTrackingDataFrameSource:
     tax see tracked time no matter which view the user opens first.
     Manual entries are ``TimeTrackingItem`` rows without a timesheet and are
     merged in from the database on the next read after anything replaced the
-    frame. Because this is a @singleton, its data survives intent resets; the
+    frame. Because this is a singleton, its data survives intent resets; the
     registered reset callback clears it when switching users.
     """
 

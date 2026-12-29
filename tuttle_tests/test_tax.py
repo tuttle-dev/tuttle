@@ -12,6 +12,7 @@ from tuttle.model import (
     Address,
     Client,
     Contract,
+    Cycle,
     Invoice,
     InvoiceItem,
     Project,
@@ -26,7 +27,6 @@ from tuttle.tax_reserves import (
     compute_vat_reserves,
     monthly_vat_breakdown,
 )
-from tuttle.time import Cycle
 
 # ── Fixtures ──────────────────────────────────────────────────
 

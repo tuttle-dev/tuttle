@@ -12,8 +12,7 @@ from sqlmodel import Session, SQLModel, create_engine, select
 
 from tuttle.app.contracts.intent import ContractsIntent
 from tuttle.app.core.abstractions import SQLModelDataSourceMixin
-from tuttle.model import Contract
-from tuttle.time import ContractType, Cycle, TimeUnit
+from tuttle.model import Contract, ContractType, Cycle, TimeUnit
 
 
 @pytest.fixture

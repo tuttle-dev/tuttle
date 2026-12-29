@@ -11,11 +11,11 @@ import datetime
 from dataclasses import dataclass, field
 from typing import List, Optional
 
+from ...i18n import fmt_currency
 from ...model import Contract, FinancialGoal, Invoice, Project
 from ..core.abstractions import Intent, SQLModelDataSourceMixin
-from ..core.formatting import fmt_currency
 from ..core.intent_result import IntentResult, fails_with
-from ..res import colors
+from . import colors
 
 # ── Category constants ────────────────────────────────────────
 

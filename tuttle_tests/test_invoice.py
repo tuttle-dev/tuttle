@@ -8,24 +8,28 @@ import pandas
 import pytest
 from sqlmodel import Session, SQLModel, create_engine, select
 
-from tuttle import demo, invoicing, rendering, timetracking
+from tuttle import invoicing, rendering, timetracking
 from tuttle.calendar import get_month_start_end
 from tuttle.model import (
     Address,
     BankAccount,
+    ChargeBasis,
     Client,
     ClientContact,
     Contact,
     Contract,
     ContractCharge,
+    ContractType,
+    Cycle,
     Invoice,
     InvoiceItem,
     InvoiceNote,
     Project,
     TaxCategory,
+    TimeUnit,
     User,
 )
-from tuttle.time import ChargeBasis, ContractType, Cycle, TimeUnit
+from tuttle_tests import factories
 
 
 def test_invoice():
@@ -727,8 +731,8 @@ class TestInvoiceNotesRendering:
     """Custom notes appear in rendered invoice HTML."""
 
     def test_custom_notes_in_html(self, fake):
-        user = demo.create_fake_user(fake)
-        invoice = demo.create_fake_invoice(fake)
+        user = factories.create_fake_user(fake)
+        invoice = factories.create_fake_invoice(fake)
         invoice.notes = "Custom closing note for this client."
 
         html = rendering.render_invoice(
@@ -742,8 +746,8 @@ class TestInvoiceNotesRendering:
         assert "Custom closing note for this client." in html
 
     def test_default_closing_without_notes(self, fake):
-        user = demo.create_fake_user(fake)
-        invoice = demo.create_fake_invoice(fake)
+        user = factories.create_fake_user(fake)
+        invoice = factories.create_fake_invoice(fake)
         invoice.notes = None
 
         html = rendering.render_invoice(
@@ -758,8 +762,8 @@ class TestInvoiceNotesRendering:
 
     def test_notes_override_default_closing(self, fake):
         """When notes is set, the default 'Thank you' text must not appear."""
-        user = demo.create_fake_user(fake)
-        invoice = demo.create_fake_invoice(fake)
+        user = factories.create_fake_user(fake)
+        invoice = factories.create_fake_invoice(fake)
         invoice.notes = "See you next quarter!"
 
         html = rendering.render_invoice(
@@ -815,9 +819,9 @@ class TestInvoicePaymentQR:
     VALID_IBAN = "DE89370400440532013000"
 
     def test_qr_appears_when_eligible(self, fake):
-        user = demo.create_fake_user(fake)
+        user = factories.create_fake_user(fake)
         user.bank_accounts = [BankAccount(name=user.name, IBAN=self.VALID_IBAN, BIC="COBADEFFXXX", is_default=True)]
-        invoice = demo.create_fake_invoice(fake)
+        invoice = factories.create_fake_invoice(fake)
 
         html = rendering.render_invoice(
             user=user,
@@ -832,9 +836,9 @@ class TestInvoicePaymentQR:
         assert "data:image/svg+xml" in html
 
     def test_qr_absent_when_toggle_off(self, fake):
-        user = demo.create_fake_user(fake)
+        user = factories.create_fake_user(fake)
         user.bank_accounts = [BankAccount(name=user.name, IBAN=self.VALID_IBAN, BIC="COBADEFFXXX", is_default=True)]
-        invoice = demo.create_fake_invoice(fake)
+        invoice = factories.create_fake_invoice(fake)
 
         html = rendering.render_invoice(
             user=user,
@@ -848,8 +852,8 @@ class TestInvoicePaymentQR:
         assert "payment-qr" not in html
 
     def test_qr_absent_without_bank_account(self, fake):
-        user = demo.create_fake_user(fake)
-        invoice = demo.create_fake_invoice(fake)
+        user = factories.create_fake_user(fake)
+        invoice = factories.create_fake_invoice(fake)
 
         html = rendering.render_invoice(
             user=user,
@@ -863,12 +867,12 @@ class TestInvoicePaymentQR:
         assert "payment-qr" not in html
 
     def test_qr_absent_for_non_eur_invoice(self, fake):
-        user = demo.create_fake_user(fake)
+        user = factories.create_fake_user(fake)
         user.bank_accounts = [BankAccount(name=user.name, IBAN=self.VALID_IBAN, BIC="COBADEFFXXX", is_default=True)]
-        contract = demo.create_fake_contract(fake)
+        contract = factories.create_fake_contract(fake)
         contract.currency = "USD"
-        project = demo.create_fake_project(fake, contract=contract)
-        invoice = demo.create_fake_invoice(fake, project=project, user=user)
+        project = factories.create_fake_project(fake, contract=contract)
+        invoice = factories.create_fake_invoice(fake, project=project, user=user)
 
         html = rendering.render_invoice(
             user=user,
@@ -888,22 +892,22 @@ class TestGeneratePaymentQR:
     VALID_IBAN = "DE89370400440532013000"
 
     def test_returns_none_without_bank_account(self, fake):
-        invoice = demo.create_fake_invoice(fake)
+        invoice = factories.create_fake_invoice(fake)
         assert rendering.generate_payment_qr(None, invoice) is None
 
     def test_returns_none_for_non_eur_currency(self, fake):
-        user = demo.create_fake_user(fake)
+        user = factories.create_fake_user(fake)
         user.bank_accounts = [BankAccount(name=user.name, IBAN=self.VALID_IBAN, BIC="COBADEFFXXX", is_default=True)]
-        contract = demo.create_fake_contract(fake)
+        contract = factories.create_fake_contract(fake)
         contract.currency = "USD"
-        project = demo.create_fake_project(fake, contract=contract)
-        invoice = demo.create_fake_invoice(fake, project=project, user=user)
+        project = factories.create_fake_project(fake, contract=contract)
+        invoice = factories.create_fake_invoice(fake, project=project, user=user)
         assert rendering.generate_payment_qr(user.bank_account, invoice) is None
 
     def test_returns_svg_data_uri_when_eligible(self, fake):
-        user = demo.create_fake_user(fake)
+        user = factories.create_fake_user(fake)
         user.bank_accounts = [BankAccount(name=user.name, IBAN=self.VALID_IBAN, BIC="COBADEFFXXX", is_default=True)]
-        invoice = demo.create_fake_invoice(fake)
+        invoice = factories.create_fake_invoice(fake)
 
         result = rendering.generate_payment_qr(user.bank_account, invoice)
 

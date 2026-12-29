@@ -20,38 +20,20 @@ from typing import Callable, Optional
 
 from sqlmodel import Session, select
 
+from ...i18n import MONTHS, fmt_date
 from ...model import (
     Contract,
+    Cycle,
     FinancialGoal,
     Invoice,
     Project,
     TaskRule,
     TaskRuleNotice,
 )
-from ...time import Cycle
 
 # ---------------------------------------------------------------------------
 # Dates
 # ---------------------------------------------------------------------------
-
-MONTHS = (
-    "January",
-    "February",
-    "March",
-    "April",
-    "May",
-    "June",
-    "July",
-    "August",
-    "September",
-    "October",
-    "November",
-    "December",
-)
-
-
-def fmt_date(d: datetime.date) -> str:
-    return f"{MONTHS[d.month - 1][:3]} {d.day}, {d.year}"
 
 
 def add_months(d: datetime.date, n: int, day: Optional[int] = None) -> datetime.date:

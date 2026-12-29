@@ -14,7 +14,7 @@ from tuttle.app.dashboard.intent import DashboardIntent
 from tuttle.app.system import log_sink
 from tuttle.forecasting import cash_flow_series, contracted_this_year, revenue_series
 from tuttle.kpi import compute_kpis
-from tuttle.model import Address, Client, Contract, Invoice, InvoiceItem, Project, RecurringExpense
+from tuttle.model import Address, Client, Contract, Cycle, Invoice, InvoiceItem, Project, RecurringExpense, TimeUnit
 from tuttle.tax import TaxUnavailable
 from tuttle.tax_reserves import (
     compute_effective_salary,
@@ -23,7 +23,6 @@ from tuttle.tax_reserves import (
     compute_spendable_income,
     monthly_vat_breakdown,
 )
-from tuttle.time import Cycle, TimeUnit
 
 from .conftest import STUB_FX_RATE
 

@@ -1,11 +1,15 @@
-"""Translation of the documents clients receive.
+"""Language and formats: translated documents, and numbers, money and dates as text.
 
-Text is written in English where it is used — ``_("Due Date")`` in Python,
-``{{ _("Due Date") }}`` in templates — and looked up in
+The documents clients receive are translated. Text is written in English where
+it is used — ``_("Due Date")`` in Python, ``{{ _("Due Date") }}`` in templates —
+and looked up in
 ``tuttle/locales/<lang>/LC_MESSAGES/messages.po``. A language is supported
 when it has a catalog; ``just i18n`` refreshes the catalogs from the code.
+
+The app itself is in English. The ``fmt_*`` functions write values the way it shows them.
 """
 
+import datetime
 import io
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -15,6 +19,7 @@ from pathlib import Path
 from babel import Locale
 from babel.messages.mofile import write_mo
 from babel.messages.pofile import read_po
+from babel.numbers import format_currency, format_decimal
 from babel.support import NullTranslations, Translations
 
 LOCALES_DIR = Path(__file__).parent / "locales"
@@ -89,3 +94,50 @@ def ngettext(singular: str, plural: str, n, **values) -> str:
     count = int(count) if count.is_integer() else 2
     source = singular if count == 1 else plural
     return _fill(_translations(_current.get()).ngettext(singular, plural, count), source, values)
+
+
+# ---------------------------------------------------------------------------
+# Values as the app shows them
+# ---------------------------------------------------------------------------
+
+MONTHS = (
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+)
+
+
+def fmt_date(d: datetime.date) -> str:
+    """A date as the app shows it: "Mar 5, 2026"."""
+    return f"{MONTHS[d.month - 1][:3]} {d.day}, {d.year}"
+
+
+def fmt_currency(value, currency: str = "EUR", locale: str = "en_US") -> str:
+    """Format a numeric value as a currency string using babel.
+
+    Args:
+        value: Decimal, float, or int to format. None returns "---".
+        currency: ISO 4217 code (e.g. "EUR", "USD", "SEK").
+        locale: Babel locale for number formatting.
+    """
+    if value is None:
+        return "—"
+    return format_currency(float(value), currency, locale=locale)
+
+
+def fmt_quantity(value, locale: str = "en_US") -> str:
+    """Format an invoice quantity with up to two decimals: "8", "0.5", "1.33".
+
+    Pass a quantity rounded with ``tuttle.model.round_quantity``: Babel itself would
+    round any further decimals half to even.
+    """
+    return format_decimal(value, format="#,##0.##", locale=locale)

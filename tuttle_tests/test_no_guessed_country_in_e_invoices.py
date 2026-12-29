@@ -17,9 +17,20 @@ from tuttle.app.core.abstractions import SQLModelDataSourceMixin
 from tuttle.app.invoicing.intent import InvoicingIntent
 from tuttle.data_dir import get_data_dir
 from tuttle.einvoice import country_to_iso, missing_details, serialize_zugferd_xml
-from tuttle.model import Address, Client, Contact, Contract, Invoice, InvoiceItem, PaymentMilestone, Project, User
+from tuttle.model import (
+    Address,
+    Client,
+    Contact,
+    Contract,
+    ContractType,
+    Cycle,
+    Invoice,
+    InvoiceItem,
+    PaymentMilestone,
+    Project,
+    User,
+)
 from tuttle.tax import ALL_COUNTRIES
-from tuttle.time import ContractType, Cycle
 
 DATE = datetime.date(2026, 2, 1)
 

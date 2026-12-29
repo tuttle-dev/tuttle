@@ -14,8 +14,19 @@ from sqlmodel import Session, SQLModel, create_engine, select
 from tuttle import invoicing
 from tuttle.app.core.abstractions import SQLModelDataSourceMixin
 from tuttle.app.invoicing.intent import InvoicingIntent
-from tuttle.model import Address, Client, Contract, ContractCharge, Invoice, PaymentMilestone, Project, User
-from tuttle.time import ChargeBasis, ContractType, TimeUnit
+from tuttle.model import (
+    Address,
+    ChargeBasis,
+    Client,
+    Contract,
+    ContractCharge,
+    ContractType,
+    Invoice,
+    PaymentMilestone,
+    Project,
+    TimeUnit,
+    User,
+)
 
 DATE = datetime.date(2026, 2, 1)
 

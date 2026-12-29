@@ -5,9 +5,9 @@ import pytest
 
 from tuttle import demo
 from tuttle.calendar import ICSCalendar
-from tuttle.model import Client, Contact, Contract, Project
-from tuttle.time import ChargeBasis
+from tuttle.model import ChargeBasis, Client, Contact, Contract, Project
 from tuttle.timetracking import invoiced_ranges_by_tag, manual_billing_period
+from tuttle_tests import factories
 
 
 @pytest.fixture
@@ -16,7 +16,7 @@ def fake():
 
 
 def test_create_fake_user(fake):
-    user = demo.create_fake_user(fake)
+    user = factories.create_fake_user(fake)
     assert user.name is not None
     assert user.email is not None
     assert user.subtitle is not None
@@ -24,7 +24,7 @@ def test_create_fake_user(fake):
 
 
 def test_create_fake_contact(fake):
-    contact = demo.create_fake_contact(fake)
+    contact = factories.create_fake_contact(fake)
     assert isinstance(contact, Contact)
     assert contact.first_name is not None
     assert contact.last_name is not None
@@ -34,14 +34,14 @@ def test_create_fake_contact(fake):
 
 
 def test_create_fake_client_with_contact(fake):
-    client = demo.create_fake_client(fake, with_contact=True)
+    client = factories.create_fake_client(fake, with_contact=True)
     assert isinstance(client, Client)
     assert client.name is not None
     assert client.invoicing_contact is not None
 
 
 def test_create_fake_client_with_address(fake):
-    client = demo.create_fake_client(fake, with_contact=False)
+    client = factories.create_fake_client(fake, with_contact=False)
     assert isinstance(client, Client)
     assert client.name is not None
     assert client.invoicing_contact is None
@@ -49,7 +49,7 @@ def test_create_fake_client_with_address(fake):
 
 
 def test_create_fake_contract(fake):
-    contract = demo.create_fake_contract(fake)
+    contract = factories.create_fake_contract(fake)
     assert isinstance(contract, Contract)
     assert contract.title is not None
     assert contract.client is not None
@@ -66,7 +66,7 @@ def test_create_fake_contract(fake):
 
 
 def test_create_fake_project(fake):
-    project = demo.create_fake_project(fake)
+    project = factories.create_fake_project(fake)
     assert isinstance(project, Project)
     assert project.title is not None
     assert project.tag is not None

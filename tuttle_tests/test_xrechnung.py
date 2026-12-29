@@ -15,7 +15,7 @@ from sqlmodel import Session, SQLModel, create_engine
 
 from tuttle.app.core.abstractions import SQLModelDataSourceMixin
 from tuttle.app.invoicing.intent import InvoicingIntent
-from tuttle.app.preferences.model import PreferencesStorageKeys
+from tuttle.app.preferences.options import PreferencesStorageKeys
 from tuttle.app_db import AppDatabase
 from tuttle.data_dir import get_data_dir
 from tuttle.einvoice import missing_details, serialize_zugferd_xml
@@ -25,13 +25,13 @@ from tuttle.model import (
     Client,
     Contact,
     Contract,
+    Cycle,
     Invoice,
     InvoiceItem,
     Project,
     TaxCategory,
     User,
 )
-from tuttle.time import Cycle
 
 DATE = datetime.date(2026, 2, 1)
 

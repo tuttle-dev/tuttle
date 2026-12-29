@@ -2152,7 +2152,6 @@ dependencies = [
     { name = "alembic" },
     { name = "babel" },
     { name = "drafthorse" },
-    { name = "faker" },
     { name = "fastparquet" },
     { name = "ics" },
     { name = "jinja2" },
@@ -2184,6 +2183,7 @@ build = [
 ]
 dev = [
     { name = "bump-my-version" },
+    { name = "faker" },
     { name = "pre-commit" },
     { name = "pytest-xdist" },
     { name = "ruff" },
@@ -2194,7 +2194,6 @@ requires-dist = [
     { name = "alembic", specifier = ">=1.18.4" },
     { name = "babel" },
     { name = "drafthorse" },
-    { name = "faker" },
     { name = "fastparquet", specifier = ">=2026.5.0" },
     { name = "ics" },
     { name = "jinja2", specifier = ">=3.1.6" },
@@ -2226,6 +2225,7 @@ build = [
 ]
 dev = [
     { name = "bump-my-version", specifier = ">=1.3.0" },
+    { name = "faker" },
     { name = "pre-commit" },
     { name = "pytest-xdist", specifier = ">=3.8.0" },
     { name = "ruff" },

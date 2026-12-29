@@ -9,15 +9,12 @@ from ... import einvoice, invoicing, mail, rendering, timetracking
 from ...app_db import AppDatabase
 from ...data_dir import get_data_dir
 from ...fx import convert, primary_currency, rate
-from ...i18n import SUPPORTED, use_language
-from ...model import Client, Invoice, InvoiceItem, Project, Timesheet, User, round_quantity
-from ...time import ChargeBasis
-from ..auth.data_source import UserDataSource
+from ...i18n import SUPPORTED, fmt_currency, use_language
+from ...model import ChargeBasis, Client, Invoice, InvoiceItem, Project, Timesheet, User, round_quantity
 from ..core.abstractions import Intent
-from ..core.formatting import fmt_currency
 from ..core.intent_result import IntentResult, fails_with
 from ..preferences.intent import PreferencesIntent
-from ..preferences.model import (
+from ..preferences.options import (
     DEFAULT_E_INVOICE_PROFILE,
     DEFAULT_INVOICE_NUMBER_SCHEME,
     DEFAULT_INVOICE_TEMPLATE,
@@ -29,6 +26,7 @@ from ..preferences.model import (
 )
 from ..projects.intent import ProjectsIntent
 from ..timetracking.data_source import TimeTrackingDataFrameSource
+from ..users.data_source import UserDataSource
 from .data_source import InvoicingDataSource
 
 

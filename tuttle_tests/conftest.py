@@ -8,13 +8,13 @@ from types import SimpleNamespace
 import pytest
 from pypdf import PdfWriter
 
-import tuttle
 import tuttle.app.core.abstractions as abstractions
 import tuttle.app_db as app_db_mod
 from tuttle import fx, rendering
 from tuttle.app.core.dispatch import _intents, dispatch
 from tuttle.app.core.rpc_utils import reset_all
-from tuttle.model import Address, BankAccount, Client, Contact, Contract, Project, User
+from tuttle.calendar import ICSCalendar
+from tuttle.model import Address, BankAccount, Client, Contact, Contract, Cycle, Project, TimeUnit, User
 
 # Every non-EUR amount in the suite converts at this rate. A fixed number keeps
 # assertions stable; the real ECB average would make them depend on the day.
@@ -182,10 +182,10 @@ def demo_contracts(demo_clients):
         rate=100.00,
         currency="EUR",
         VAT_rate=Decimal("0.19"),
-        unit=tuttle.time.TimeUnit.hour,
+        unit=TimeUnit.hour,
         units_per_workday=8,
         term_of_payment=14,
-        billing_cycle=tuttle.time.Cycle.monthly,
+        billing_cycle=Cycle.monthly,
     )
 
     heating_repair_contract = Contract(
@@ -194,10 +194,10 @@ def demo_contracts(demo_clients):
         rate=0,
         currency="EUR",
         VAT_rate=Decimal("0.19"),
-        unit=tuttle.time.TimeUnit.hour,
+        unit=TimeUnit.hour,
         units_per_workday=8,
         term_of_payment=14,
-        billing_cycle=tuttle.time.Cycle.monthly,
+        billing_cycle=Cycle.monthly,
     )
 
     contracts = [
@@ -231,7 +231,7 @@ def demo_projects(demo_contracts):
 @pytest.fixture
 def demo_calendar_timetracking():
     timetracking_calendar_path = Path("tuttle_tests/data/TuttleDemo-TimeTracking.ics")
-    cal = tuttle.calendar.ICSCalendar(path=timetracking_calendar_path, name="TimeTracking")
+    cal = ICSCalendar(path=timetracking_calendar_path, name="TimeTracking")
     return cal
 
 

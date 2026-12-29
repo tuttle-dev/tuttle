@@ -14,10 +14,10 @@ from babel.messages.extract import extract_from_dir
 from babel.messages.frontend import parse_mapping_cfg
 from babel.messages.pofile import read_po
 
-from tuttle import demo, i18n, invoicing, rendering
+from tuttle import i18n, invoicing, rendering
 from tuttle.i18n import _, ngettext, use_language
-from tuttle.model import Client, Contact, Contract, Invoice, Project, User
-from tuttle.time import Cycle, TimeUnit
+from tuttle.model import Client, Contact, Contract, Cycle, Invoice, Project, TimeUnit, User
+from tuttle_tests import factories
 
 
 class TestLookup:
@@ -120,8 +120,10 @@ class TestEmail:
 class TestTimesheet:
     def test_is_written_in_the_document_language(self):
         fake = faker.Faker()
-        timesheet = demo.create_fake_timesheet(fake)
-        html = rendering.render_timesheet(user=demo.create_fake_user(fake), timesheet=timesheet, out_dir=None, language="de")
+        timesheet = factories.create_fake_timesheet(fake)
+        html = rendering.render_timesheet(
+            user=factories.create_fake_user(fake), timesheet=timesheet, out_dir=None, language="de"
+        )
         assert '<html class="no-js" lang="de">' in html
         assert "Stundennachweis" in html
         assert "Auftraggeber" in html
@@ -218,8 +220,8 @@ class TestEveryDocument:
     def test_invoice_is_marked_with_its_language(self, style, language):
         fake = faker.Faker()
         html = rendering.render_invoice(
-            user=demo.create_fake_user(fake),
-            invoice=demo.create_fake_invoice(fake, render=False),
+            user=factories.create_fake_user(fake),
+            invoice=factories.create_fake_invoice(fake, render=False),
             out_dir=None,
             document_format="html",
             template_name=style,
@@ -240,8 +242,8 @@ class TestCzech:
     def test_invoice_is_written_in_czech(self):
         fake = faker.Faker()
         html = rendering.render_invoice(
-            user=demo.create_fake_user(fake),
-            invoice=demo.create_fake_invoice(fake),
+            user=factories.create_fake_user(fake),
+            invoice=factories.create_fake_invoice(fake),
             out_dir=None,
             document_format="html",
             language="cs",

@@ -8,7 +8,6 @@ from typing import Callable
 from loguru import logger
 
 from ...rendering import PdfEngineUnavailable
-from ..auth.data_source import UserDataSource
 from ..clients.intent import ClientsIntent
 from ..contacts.intent import ContactsIntent
 from ..contracts.intent import ContractsIntent
@@ -20,6 +19,7 @@ from ..salary.intent import SalaryIntent
 from ..tasks.intent import TasksIntent
 from ..timeline.intent import TimelineIntent
 from ..timetracking.intent import TimeTrackingIntent
+from ..users.data_source import UserDataSource
 from .listings import LISTINGS, Table
 from .writers import WRITERS, as_text, write_pdf
 

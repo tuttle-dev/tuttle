@@ -9,9 +9,8 @@ import pytest
 from tuttle import fx, tax_reserves
 from tuttle.forecasting import revenue_series
 from tuttle.kpi import compute_kpis
-from tuttle.model import Client, Contract, Invoice, InvoiceItem, Project, RecurringExpense, TaxCategory
+from tuttle.model import Client, Contract, Cycle, Invoice, InvoiceItem, Project, RecurringExpense, TaxCategory, TimeUnit
 from tuttle.tax_reserves import compute_effective_salary, compute_income_tax_reserve, compute_spendable_income
-from tuttle.time import Cycle, TimeUnit
 
 
 @pytest.fixture(autouse=True)

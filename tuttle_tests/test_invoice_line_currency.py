@@ -11,19 +11,21 @@ from tuttle.app.core.abstractions import SQLModelDataSourceMixin
 from tuttle.app.core.rpc_utils import dump
 from tuttle.app.invoicing.data_source import InvoicingDataSource
 from tuttle.app.invoicing.intent import InvoicingIntent
-from tuttle.app.preferences.model import INVOICE_TEMPLATES
+from tuttle.app.preferences.options import INVOICE_TEMPLATES
 from tuttle.model import (
     Address,
     Client,
     Contract,
+    ContractType,
+    Cycle,
     Invoice,
     InvoiceItem,
     PaymentMilestone,
     Project,
     TaxCategory,
+    TimeUnit,
     User,
 )
-from tuttle.time import ContractType, Cycle, TimeUnit
 
 
 def _user() -> User:

@@ -7,9 +7,8 @@ import pandas
 import pytest
 
 from tuttle.forecasting import cash_flow_series, contracted_this_year
-from tuttle.model import Address, Client, Contract, Project, RecurringExpense
+from tuttle.model import Address, Client, Contract, Cycle, Project, RecurringExpense, TimeUnit
 from tuttle.tax_reserves import compute_spendable_income
-from tuttle.time import Cycle, TimeUnit
 
 TODAY = datetime.date.today()
 
