@@ -4,8 +4,8 @@ name: Pack Electron App
 # into main, and from there into a release, that breaks packaging. main itself is
 # not packaged again: the queue has built the same commit.
 #
-# GitHub gives up on a job if it finds no free machine within 15 minutes, which
-# happens on macOS. So macOS has a job of its own, with a second attempt.
+# GitHub gives up on a job if it finds no free machine for 15 minutes or more,
+# which happens on macOS. So macOS has a job of its own, with a second attempt.
 
 on:
   push:
@@ -145,10 +145,11 @@ jobs:
         echo "macOS: $MACOS, other platforms: $OTHERS"
         [ "$MACOS" = "success" ] && [ "$OTHERS" = "success" ]
 
-  # Upload artifacts to GitHub Release only after ALL platforms succeed
+  # Upload artifacts to GitHub Release only after ALL platforms succeed, and
+  # never from a run that somebody cancelled
   publish:
     if: >-
-      always() && startsWith(github.ref, 'refs/tags/') && needs.build.result == 'success' &&
+      !cancelled() && startsWith(github.ref, 'refs/tags/') && needs.build.result == 'success' &&
       (needs.build-macos.result == 'success' || needs.build-macos-second.result == 'success')
     needs: [build, build-macos, build-macos-second]
     runs-on: ubuntu-latest
