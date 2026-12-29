@@ -6,40 +6,37 @@ from decimal import Decimal
 import pandas
 import pytest
 
-from tuttle import fx, tax_reserves
-from tuttle.forecasting import revenue_series
-from tuttle.kpi import compute_kpis
+from tuttle import currency as currency_mod
+from tuttle.finance import forecasting, kpi, tax_reserves
+from tuttle.finance.forecasting import revenue_series
+from tuttle.finance.kpi import compute_kpis
+from tuttle.finance.tax_reserves import compute_effective_salary, compute_income_tax_reserve, compute_spendable_income
 from tuttle.model import Client, Contract, Cycle, Invoice, InvoiceItem, Project, RecurringExpense, TaxCategory, TimeUnit
-from tuttle.tax_reserves import compute_effective_salary, compute_income_tax_reserve, compute_spendable_income
 
 
 @pytest.fixture(autouse=True)
 def stub_rates(monkeypatch):
     """Fixed USD→EUR rate, no network, no app.db."""
-    monkeypatch.setattr(fx, "primary_currency", lambda country="Germany": "EUR")
-    monkeypatch.setattr(fx, "fx_haircut", lambda: Decimal("1.0"))
+    monkeypatch.setattr(currency_mod, "primary_currency", lambda country="Germany": "EUR")
+    monkeypatch.setattr(currency_mod, "fx_haircut", lambda: Decimal("1.0"))
     monkeypatch.setattr(
-        fx,
+        currency_mod,
         "rate",
         lambda base, quote, month: Decimal(1) if base == quote else Decimal("0.9") if base == "USD" else None,
     )
     monkeypatch.setattr(
-        fx,
+        currency_mod,
         "convert",
         lambda amount, base, quote, on: (
             Decimal(amount) if base == quote else (Decimal(amount) * Decimal("0.9")).quantize(Decimal("0.01"))
         ),
     )
     # kpi/tax_reserves/forecasting bound these at import time.
-    import tuttle.forecasting
-    import tuttle.kpi
-    import tuttle.tax_reserves
-
-    monkeypatch.setattr(tuttle.forecasting, "primary_currency", fx.primary_currency)
-    monkeypatch.setattr(tuttle.forecasting, "convert", fx.convert)
-    monkeypatch.setattr(tuttle.kpi, "primary_currency", fx.primary_currency)
-    monkeypatch.setattr(tuttle.tax_reserves, "convert", fx.convert)
-    monkeypatch.setattr(tuttle.tax_reserves, "fx_haircut", fx.fx_haircut)
+    monkeypatch.setattr(forecasting, "primary_currency", currency_mod.primary_currency)
+    monkeypatch.setattr(forecasting, "convert", currency_mod.convert)
+    monkeypatch.setattr(kpi, "primary_currency", currency_mod.primary_currency)
+    monkeypatch.setattr(tax_reserves, "convert", currency_mod.convert)
+    monkeypatch.setattr(tax_reserves, "fx_haircut", currency_mod.fx_haircut)
 
 
 def _invoice(currency: str, amount: str, vat_rate="0") -> Invoice:
@@ -149,16 +146,16 @@ class TestCurrencyValidation:
 
     @pytest.fixture(autouse=True)
     def stub_supported(self, monkeypatch):
-        monkeypatch.setattr(fx, "supported_currencies", lambda: ("EUR", "GBP", "USD"))
+        monkeypatch.setattr(currency_mod, "supported_currencies", lambda: ("EUR", "GBP", "USD"))
 
     @pytest.mark.parametrize("code,expected", [("usd", "USD"), (" eur ", "EUR")])
     def test_normalizes_case_and_whitespace(self, code, expected):
-        assert fx.validate_currency_code(code) == expected
+        assert currency_mod.validate_currency_code(code) == expected
 
     @pytest.mark.parametrize("code", ["XYZ", "", None, "BTC"])
     def test_rejects_a_currency_without_rates(self, code):
         with pytest.raises(ValueError, match="Unsupported currency"):
-            fx.validate_currency_code(code)
+            currency_mod.validate_currency_code(code)
 
     def test_contract_validation_writes_the_normalized_code_back(self):
         contract = Contract(title="c", currency="usd", start_date=datetime.date.today())
@@ -172,9 +169,7 @@ class TestCurrencyValidation:
 
 
 def test_unresolvable_rate_leaves_the_invoice_out_rather_than_zeroing_it(monkeypatch):
-    import tuttle.tax_reserves
-
-    monkeypatch.setattr(tuttle.tax_reserves, "convert", lambda amount, base, quote, on: None)
+    monkeypatch.setattr(tax_reserves, "convert", lambda amount, base, quote, on: None)
     spending = compute_spendable_income([_invoice("EUR", "1000"), _invoice("USD", "10000")], "Germany", currency="EUR")
 
     assert spending.gross_revenue_ytd == Decimal("1000")
@@ -198,7 +193,7 @@ if __name__ == "__main__":
     ],
 )
 def test_default_currency_is_the_countrys_own(country, currency):
-    assert fx.default_currency(country) == currency
+    assert currency_mod.default_currency(country) == currency
 
 
 class TestMonthStart:
@@ -210,19 +205,19 @@ class TestMonthStart:
 
         def fetch(base, quote, month):
             if (month.year, month.month) >= (today.year, today.month):
-                raise fx._NoRatesYet("not fixed yet")
+                raise currency_mod._NoRatesYet("not fixed yet")
             return Decimal("0.9")
 
-        monkeypatch.setattr(fx, "_fetch_monthly_average", fetch)
-        fx._session_rates.clear()
+        monkeypatch.setattr(currency_mod, "_fetch_monthly_average", fetch)
+        currency_mod._session_rates.clear()
         yield
-        fx._session_rates.clear()
+        currency_mod._session_rates.clear()
 
     def test_the_open_month_uses_last_months_rate(self):
         today = datetime.date.today()
-        assert fx._rate("USD", "EUR", f"{today:%Y-%m}") == Decimal("0.9")
+        assert currency_mod._rate("USD", "EUR", f"{today:%Y-%m}") == Decimal("0.9")
         next_month = (today.replace(day=1) + datetime.timedelta(days=32)).replace(day=1)
-        assert fx._rate("USD", "EUR", f"{next_month:%Y-%m}") == Decimal("0.9")
+        assert currency_mod._rate("USD", "EUR", f"{next_month:%Y-%m}") == Decimal("0.9")
 
 
 def test_income_tax_is_computed_in_the_tax_systems_currency(monkeypatch):

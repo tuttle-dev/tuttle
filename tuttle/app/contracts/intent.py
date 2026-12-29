@@ -3,7 +3,7 @@ from typing import Optional
 
 from loguru import logger
 
-from ...fx import default_currency
+from ...currency import default_currency
 from ...model import ChargeBasis, Contract, ContractCharge, PaymentMilestone, User
 from ...tax import NoTaxRules, get_tax_system
 from ..clients.intent import ClientsIntent

@@ -5,7 +5,7 @@ by other intents (``get_preferred_invoice_template``, ``get_include_logo``, …)
 read from the same ``AppDatabase`` backend.
 """
 
-from ...app_db import AppDatabase
+from ...storage.app_db import AppDatabase
 from ..core.intent_result import IntentResult
 from .options import (
     DEFAULT_E_INVOICE_PROFILE,

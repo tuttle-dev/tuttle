@@ -9,11 +9,12 @@ import pytest
 from pypdf import PdfWriter
 
 import tuttle.app.core.abstractions as abstractions
-import tuttle.app_db as app_db_mod
-from tuttle import fx, rendering
+import tuttle.storage.app_db as app_db_mod
+from tuttle import currency
 from tuttle.app.core.dispatch import _intents, dispatch
 from tuttle.app.core.rpc_utils import reset_all
-from tuttle.calendar import ICSCalendar
+from tuttle.calendar.ics import ICSCalendar
+from tuttle.documents import rendering
 from tuttle.model import Address, BankAccount, Client, Contact, Contract, Cycle, Project, TimeUnit, User
 
 # Every non-EUR amount in the suite converts at this rate. A fixed number keeps
@@ -42,16 +43,16 @@ def isolated_data_dir(tmp_path, monkeypatch):
 
 @pytest.fixture(autouse=True)
 def offline_fx(monkeypatch):
-    """Cut the two paths in ``fx`` that reach the network.
+    """Cut the two paths in ``currency`` that reach the network.
 
     The suite must not depend on frankfurter.dev being up, and a rate cached
     against one test's app.db must not leak into the next, so the caches are
     cleared before each test — while the real functions are still in place.
     """
-    fx.clear_cache()
-    monkeypatch.setattr(fx, "supported_currencies", lambda: fx.SUPPORTED_CURRENCIES)
+    currency.clear_cache()
+    monkeypatch.setattr(currency, "supported_currencies", lambda: currency.SUPPORTED_CURRENCIES)
     monkeypatch.setattr(
-        fx,
+        currency,
         "_fetch_monthly_average",
         lambda base, quote, month: STUB_FX_RATE,
     )

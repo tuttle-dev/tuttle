@@ -20,17 +20,16 @@ import sqlmodel
 
 import tuttle.app
 import tuttle.app.core.abstractions as abstractions
-import tuttle.app_db as app_db_mod
-from tuttle import fx, rendering, timetracking
+import tuttle.storage.app_db as app_db_mod
+from tuttle import currency, timetracking
 from tuttle.app.core.dispatch import _intents, dispatch
 from tuttle.app.core.rpc_utils import reset_all
-from tuttle.app.core.user_db import delete_user_db
 from tuttle.app.invoicing.intent import _document_language
 from tuttle.app.projects.intent import ProjectsIntent
 from tuttle.app.timetracking.aggregation import merge_dataframes
 from tuttle.app.timetracking.data_source import TimeTrackingDataFrameSource
 from tuttle.app.timetracking.intent import TimeTrackingIntent
-from tuttle.data_dir import get_data_dir
+from tuttle.documents import rendering
 from tuttle.model import (
     Client,
     Contact,
@@ -41,6 +40,8 @@ from tuttle.model import (
     TaxCategory,
     User,
 )
+from tuttle.storage.data_dir import get_data_dir
+from tuttle.storage.user_db import delete_user_db
 
 # ---------------------------------------------------------------------------
 # Discover every RPC domain on disk: a subpackage of tuttle.app with intent.py
@@ -170,7 +171,7 @@ class TestDemoStartPath:
         db_path = users_intent._app_db.get_user_db_path("harry-tuttle.db")
 
         # Wipe the database contents but keep the file
-        from tuttle.db_schema import ensure_schema
+        from tuttle.storage.schema_upgrade import ensure_schema
 
         delete_user_db(db_path)
         ensure_schema(f"sqlite:///{db_path}")
@@ -920,7 +921,9 @@ class TestTaxPrepayments:
 
     def test_a_payment_without_an_exchange_rate_is_named(self, monkeypatch):
         """What the estimate leaves out for lack of a rate is said on the page, not shown as zero."""
-        monkeypatch.setattr("tuttle.tax_prepayments.convert", lambda amount, frm, to, day: amount if frm == to else None)
+        monkeypatch.setattr(
+            "tuttle.finance.tax_prepayments.convert", lambda amount, frm, to, day: amount if frm == to else None
+        )
         load = {"year": self.YEAR}
         assert assert_ok(dispatch("tax.get_prepayments", load))["data"]["unconverted"] == []
         params = {"payments": [{"due_date": f"{self.YEAR}-03-10", "amount": 500}], "currency": "USD"}
@@ -1015,7 +1018,7 @@ class TestSalaryTarget:
         """After the app's currency changed: the page can then show it, and clear it."""
         assert_ok(dispatch("salary.set_salary", {"amount": 2500}))
         monkeypatch.setattr("tuttle.app.salary.intent.primary_currency", lambda country: "CHF")
-        monkeypatch.setattr(fx, "rate", lambda base, quote, on: None)
+        monkeypatch.setattr(currency, "rate", lambda base, quote, on: None)
         target = self._target()
         assert target["amount"] is None
         assert (float(target["set_amount"]), target["set_currency"]) == (2500, "EUR")

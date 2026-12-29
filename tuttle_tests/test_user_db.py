@@ -10,9 +10,9 @@ from sqlmodel import SQLModel, pool, select
 
 import tuttle.app.core.abstractions as abstractions
 from tuttle.app.core.abstractions import SQLModelDataSourceMixin
-from tuttle.app.core.user_db import create_user_db_engine, delete_user_db, user_db_session
-from tuttle.app_db import AppDatabase
 from tuttle.model import Address, ClientContact
+from tuttle.storage.app_db import AppDatabase
+from tuttle.storage.user_db import create_user_db_engine, delete_user_db, user_db_session
 
 
 @pytest.fixture

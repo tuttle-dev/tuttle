@@ -12,7 +12,7 @@ import pytest
 import tuttle.app.timetracking.data_source as data_source
 from tuttle.app.timetracking.aggregation import merge_dataframes
 from tuttle.app.timetracking.data_source import TimeTrackingDataFrameSource
-from tuttle.calendar import ICSCalendar
+from tuttle.calendar.ics import ICSCalendar
 from tuttle.timetracking import total_event_hours
 
 WORK_CALENDAR = """BEGIN:VCALENDAR

@@ -11,9 +11,9 @@ from decimal import Decimal
 
 import pytest
 
-from tuttle import invoicing
 from tuttle.app.contracts.intent import ContractsIntent
-from tuttle.einvoice import serialize_zugferd_xml, unsupported_reason
+from tuttle.documents.einvoice import serialize_zugferd_xml, unsupported_reason
+from tuttle.invoicing import generation
 from tuttle.model import (
     Address,
     BankAccount,
@@ -83,7 +83,7 @@ def _settlement(fixed_price: str, *percentages: str) -> tuple[list[Invoice], Inv
     project = _fixed_price_project(Decimal(fixed_price))
     schedule = _milestones(project, *percentages)
     deposits = [
-        invoicing.generate_deposit_invoice(
+        generation.generate_deposit_invoice(
             contract=project.contract,
             project=project,
             milestone=milestone,
@@ -92,7 +92,7 @@ def _settlement(fixed_price: str, *percentages: str) -> tuple[list[Invoice], Inv
         )
         for position, milestone in enumerate(schedule)
     ]
-    final = invoicing.generate_final_invoice(
+    final = generation.generate_final_invoice(
         contract=project.contract,
         project=project,
         deposit_invoices=deposits,
@@ -174,7 +174,7 @@ class TestSettlementMath:
         """`remaining_balance` is the amount due on every document type, so a
         template can print it unconditionally."""
         project = _fixed_price_project(Decimal("1000"))
-        invoice = invoicing.generate_fixed_price_invoice(
+        invoice = generation.generate_fixed_price_invoice(
             contract=project.contract,
             project=project,
             number="2026-001",
@@ -190,14 +190,14 @@ class TestSettlementMath:
         milestone = _milestones(project, "100")[0]
         with pytest.raises(ValueError):
             if kind == "deposit":
-                invoicing.generate_deposit_invoice(
+                generation.generate_deposit_invoice(
                     contract=project.contract,
                     project=project,
                     milestone=milestone,
                     number="2026-001",
                 )
             else:
-                invoicing.generate_final_invoice(
+                generation.generate_final_invoice(
                     contract=project.contract,
                     project=project,
                     deposit_invoices=[],
@@ -305,7 +305,7 @@ class TestEInvoiceGuard:
 
     def test_an_ordinary_invoice_is_supported(self):
         project = _fixed_price_project(Decimal("1000"))
-        invoice = invoicing.generate_fixed_price_invoice(
+        invoice = generation.generate_fixed_price_invoice(
             contract=project.contract,
             project=project,
             number="2026-001",
@@ -315,7 +315,7 @@ class TestEInvoiceGuard:
 
     def test_a_reminder_is_excluded(self):
         project = _fixed_price_project(Decimal("1000"))
-        invoice = invoicing.generate_fixed_price_invoice(
+        invoice = generation.generate_fixed_price_invoice(
             contract=project.contract,
             project=project,
             number="2026-001",
@@ -436,7 +436,7 @@ class TestFinalEInvoice:
     def test_embed_deposit_in_pdf(self, tmp_path):
         from pypdf import PdfWriter
 
-        from tuttle.einvoice import embed_zugferd_in_pdf
+        from tuttle.documents.einvoice import embed_zugferd_in_pdf
 
         deposits, _ = _settlement("10000", "50", "50")
         user = _make_user()
@@ -452,7 +452,7 @@ class TestFinalEInvoice:
     def test_embed_final_in_pdf(self, tmp_path):
         from pypdf import PdfWriter
 
-        from tuttle.einvoice import embed_zugferd_in_pdf
+        from tuttle.documents.einvoice import embed_zugferd_in_pdf
 
         _, final = _settlement("10000", "50", "50")
         user = _make_user()

@@ -5,7 +5,7 @@ import base64
 import pytest
 
 from tuttle.app.core.dispatch import dispatch
-from tuttle.vcard import read_vcard
+from tuttle.contacts.vcard import read_vcard
 
 NO_ADDRESS = {"street": "", "number": "", "city": "", "postal_code": "", "country": ""}
 

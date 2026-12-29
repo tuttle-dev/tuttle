@@ -10,8 +10,9 @@ from types import SimpleNamespace
 import pytest
 
 import tuttle.app.timetracking.intent as timetracking_intent
-from tuttle import eventkit_bridge, macos_helper
+from tuttle import macos_helper
 from tuttle.app.core.dispatch import dispatch
+from tuttle.calendar import macos
 
 REPO = Path(__file__).resolve().parent.parent
 
@@ -46,7 +47,7 @@ def test_from_source_without_developer_tools_the_error_says_what_to_install(harr
         commands.append(command[0])
         return SimpleNamespace(returncode=2)
 
-    monkeypatch.setattr(eventkit_bridge, "_IS_DARWIN", True)
+    monkeypatch.setattr(macos, "_IS_DARWIN", True)
     monkeypatch.setattr(timetracking_intent, "is_available", lambda: True)
     monkeypatch.setattr(subprocess, "run", run)
 

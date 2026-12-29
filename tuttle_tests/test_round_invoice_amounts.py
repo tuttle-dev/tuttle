@@ -14,12 +14,14 @@ import pytest
 from lxml import etree
 from sqlmodel import Session, SQLModel, create_engine
 
-from tuttle import invoicing, rendering, timetracking
+from tuttle import timetracking
 from tuttle.app.core.abstractions import SQLModelDataSourceMixin
 from tuttle.app.invoicing.data_source import InvoicingDataSource
 from tuttle.app.invoicing.intent import InvoicingIntent
 from tuttle.app.preferences.options import INVOICE_TEMPLATES
-from tuttle.einvoice import serialize_zugferd_xml
+from tuttle.documents import rendering
+from tuttle.documents.einvoice import serialize_zugferd_xml
+from tuttle.invoicing import generation
 from tuttle.model import (
     Address,
     BankAccount,
@@ -144,7 +146,7 @@ class TestInvoiceArithmetic:
         contract.type = ContractType.fixed_price
         contract.fixed_price = Decimal("1000.01")
         milestone = PaymentMilestone(title="Instalment 1", percentage=Decimal("50"), position=0)
-        assert invoicing.milestone_amount(milestone, contract) == Decimal("500.01")
+        assert generation.milestone_amount(milestone, contract) == Decimal("500.01")
 
 
 # -- Invoices from tracked time -----------------------------------------------
@@ -183,7 +185,7 @@ def _timesheet(project: Project, *spans: tuple[str, str]):
 
 
 def _generate(project: Project, *timesheets) -> Invoice:
-    return invoicing.generate_invoice(
+    return generation.generate_invoice(
         list(timesheets),
         project.contract,
         project,

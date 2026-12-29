@@ -14,8 +14,8 @@ from babel.numbers import format_currency, format_decimal
 from loguru import logger
 from segno.helpers import make_epc_qr
 
-from .i18n import _, babel_locale, fmt_quantity, ngettext, use_language
-from .model import BankAccount, Invoice, Timesheet, User, round_quantity
+from ..i18n import _, babel_locale, fmt_quantity, ngettext, use_language
+from ..model import BankAccount, Invoice, Timesheet, User, round_quantity
 
 try:
     import plutoprint
@@ -62,7 +62,7 @@ def _document_environment(*template_dirs) -> jinja2.Environment:
 
 def get_template_path(template_name) -> str:
     """Get the path to an HTML template by name"""
-    app_dir = Path(__file__).parent.parent.resolve()
+    app_dir = Path(__file__).resolve().parents[2]
     template_path = app_dir / Path(f"templates/{template_name}")
     logger.info(f"Template path: {template_path}")
     return template_path
@@ -75,7 +75,7 @@ def get_shared_template_path() -> Path:
     between skins — notably the deposit/final settlement layout, where the
     markup carries the legal statement of what has been deducted.
     """
-    return Path(__file__).parent.parent.resolve() / "templates" / "_shared"
+    return Path(__file__).resolve().parents[2] / "templates" / "_shared"
 
 
 class PdfEngineUnavailable(RuntimeError):

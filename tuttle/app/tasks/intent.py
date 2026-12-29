@@ -6,10 +6,10 @@ from sqlmodel import Session, select
 
 from ...i18n import fmt_date
 from ...model import Client, Task, TaskRule, TaskRuleNotice
+from ...tasks.generator import generate_tasks
+from ...tasks.rules import EVENTS, Records, evaluate, occurrences, rule_options, start_watching, validate_rule
 from ..core.abstractions import Intent, SQLModelDataSourceMixin
 from ..core.intent_result import IntentResult, fails_with
-from .generator import generate_tasks
-from .rules import EVENTS, Records, evaluate, occurrences, rule_options, start_watching, validate_rule
 
 # The fields that decide which tasks a rule makes. Changing one starts its pending tasks afresh.
 _TRIGGER_FIELDS = ("kind", "start_date", "every", "unit", "event", "offset", "offset_unit", "before", "client_id")

@@ -1,4 +1,4 @@
-"""Tests for tuttle.app.tasks.generator."""
+"""Tests for tuttle.tasks.generator."""
 
 import datetime
 from decimal import Decimal
@@ -6,7 +6,6 @@ from decimal import Decimal
 import pytest
 import sqlmodel
 
-from tuttle.app.tasks.generator import generate_tasks
 from tuttle.model import (
     Address,
     Client,
@@ -20,6 +19,7 @@ from tuttle.model import (
     TaskRule,
     TimeUnit,
 )
+from tuttle.tasks.generator import generate_tasks
 
 
 @pytest.fixture

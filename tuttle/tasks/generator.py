@@ -14,7 +14,7 @@ from typing import Optional
 
 from sqlmodel import Session, select
 
-from ...model import Client, Contact, Contract, Invoice, Project, Task, TaskRule, TaskRuleNotice
+from ..model import Client, Contact, Contract, Invoice, Project, Task, TaskRule, TaskRuleNotice
 from .rules import Evaluation, Records, evaluate, is_known
 
 # ---------------------------------------------------------------------------

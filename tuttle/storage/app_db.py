@@ -1,6 +1,6 @@
 """Centralized application database.
 
-Manages ``app.db`` in the Tuttle data directory (see :func:`tuttle.data_dir.get_data_dir`).
+Manages ``app.db`` in the Tuttle data directory (see :func:`tuttle.storage.data_dir.get_data_dir`).
 Stores:
 - **registered_user** — the user registry (one row per Tuttle user)
 - **app_setting** — key-value store for app-wide settings (LLM config, theme, …)
@@ -19,8 +19,8 @@ from pydantic import NaiveDatetime
 from sqlalchemy import event
 from sqlmodel import Field, Session, SQLModel, create_engine, select
 
-from .app.core.user_db import delete_user_db
 from .data_dir import get_data_dir
+from .user_db import delete_user_db
 
 # ---------------------------------------------------------------------------
 # Models (use a dedicated MetaData so they never collide with per-user tables)
@@ -102,7 +102,7 @@ class AppDatabase:
     def ensure(self):
         """Create the app tables if they don't exist.
 
-        Called from __init__ so any reader (e.g. tuttle.fx asking for the
+        Called from __init__ so any reader (e.g. tuttle.currency asking for the
         primary currency) works before the app has run its startup path.
         Scoped to the two app tables: SQLModel's metadata is shared with
         tuttle.model, and an unscoped create_all would mirror every

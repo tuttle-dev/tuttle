@@ -6,8 +6,10 @@ from decimal import Decimal
 import sqlmodel
 from pydantic import ValidationError
 
-from ...forecasting import contracted_this_year
-from ...fx import convert, default_currency, primary_currency, validate_currency_code
+from ...currency import convert, default_currency, primary_currency, validate_currency_code
+from ...finance.forecasting import contracted_this_year
+from ...finance.tax_prepayments import prepaid_total, prepayments_for
+from ...finance.tax_reserves import compute_spendable_income, distinct, monthly_vat_breakdown
 from ...model import Invoice, Project, RecurringExpense, TaxPrepayment
 from ...tax import (
     all_operating_countries,
@@ -15,12 +17,6 @@ from ...tax import (
     has_tax_model,
     prepayment_schedules,
     supported_countries,
-)
-from ...tax_prepayments import prepaid_total, prepayments_for
-from ...tax_reserves import (
-    compute_spendable_income,
-    distinct,
-    monthly_vat_breakdown,
 )
 from ..core.abstractions import Intent, SQLModelDataSourceMixin, coerce_dates, validation_error_message
 from ..core.intent_result import IntentResult, fails_with

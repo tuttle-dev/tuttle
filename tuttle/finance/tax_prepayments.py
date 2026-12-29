@@ -11,9 +11,9 @@ import datetime
 from decimal import Decimal
 from typing import List, NamedTuple, Optional
 
-from .fx import convert, default_currency
-from .model import TaxPrepayment
-from .tax import PrepaymentInstalment, prepayment_schedules
+from ..currency import convert, default_currency
+from ..model import TaxPrepayment
+from ..tax import PrepaymentInstalment, prepayment_schedules
 
 
 class Prepayment(NamedTuple):

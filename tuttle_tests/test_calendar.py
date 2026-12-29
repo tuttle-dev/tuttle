@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from tuttle.calendar import ICSCalendar, extract_hashtag
+from tuttle.calendar.ics import ICSCalendar, extract_hashtag
 
 
 def test_file_calendar():

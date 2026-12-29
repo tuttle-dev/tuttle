@@ -20,16 +20,8 @@ from typing import Callable, Optional
 
 from sqlmodel import Session, select
 
-from ...i18n import MONTHS, fmt_date
-from ...model import (
-    Contract,
-    Cycle,
-    FinancialGoal,
-    Invoice,
-    Project,
-    TaskRule,
-    TaskRuleNotice,
-)
+from ..i18n import MONTHS, fmt_date
+from ..model import Contract, Cycle, FinancialGoal, Invoice, Project, TaskRule, TaskRuleNotice
 
 # ---------------------------------------------------------------------------
 # Dates

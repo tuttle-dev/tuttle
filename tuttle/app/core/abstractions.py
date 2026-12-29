@@ -11,9 +11,9 @@ import sqlmodel
 from loguru import logger
 from pydantic import ValidationError
 
-from ...data_dir import get_data_dir
+from ...storage.data_dir import get_data_dir
+from ...storage.user_db import create_user_db_engine
 from .intent_result import IntentResult
-from .user_db import create_user_db_engine
 
 
 def coerce_dates(data: dict) -> dict:

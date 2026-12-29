@@ -6,7 +6,9 @@ from decimal import Decimal
 import pytest
 
 from tuttle import tax
-from tuttle.forecasting import cash_flow_series
+from tuttle.finance.forecasting import cash_flow_series
+from tuttle.finance.tax_prepayments import prepaid_total, prepayments_for
+from tuttle.finance.tax_reserves import compute_spendable_income
 from tuttle.model import (
     Address,
     Client,
@@ -20,8 +22,6 @@ from tuttle.model import (
     TimeUnit,
 )
 from tuttle.tax import PrepaymentInstalment, PrepaymentSchedule, prepayment_schedules, supported_countries
-from tuttle.tax_prepayments import prepaid_total, prepayments_for
-from tuttle.tax_reserves import compute_spendable_income
 
 NEW_YEAR = datetime.date(2026, 1, 1)
 

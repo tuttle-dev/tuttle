@@ -6,12 +6,12 @@ from decimal import Decimal
 import pytest
 from sqlmodel import Session, SQLModel, create_engine
 
-from tuttle import rendering
 from tuttle.app.core.abstractions import SQLModelDataSourceMixin
 from tuttle.app.core.rpc_utils import dump
 from tuttle.app.invoicing.data_source import InvoicingDataSource
 from tuttle.app.invoicing.intent import InvoicingIntent
 from tuttle.app.preferences.options import INVOICE_TEMPLATES
+from tuttle.documents import rendering
 from tuttle.model import (
     Address,
     Client,

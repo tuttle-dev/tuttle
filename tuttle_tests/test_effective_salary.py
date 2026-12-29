@@ -9,9 +9,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from tuttle import tax, tax_reserves
+from tuttle import tax
+from tuttle.finance import tax_reserves
+from tuttle.finance.tax_reserves import compute_effective_salary, compute_spendable_income
 from tuttle.model import Cycle, RecurringExpense
-from tuttle.tax_reserves import compute_effective_salary, compute_spendable_income
 
 from .test_tax import _make_invoice
 

@@ -11,9 +11,9 @@ from decimal import Decimal
 import pytest
 from sqlmodel import Session, SQLModel, create_engine, select
 
-from tuttle import invoicing
 from tuttle.app.core.abstractions import SQLModelDataSourceMixin
 from tuttle.app.invoicing.intent import InvoicingIntent
+from tuttle.invoicing import generation
 from tuttle.model import (
     Address,
     ChargeBasis,
@@ -81,33 +81,33 @@ class TestInvoiceGeneration:
     def test_time_based(self):
         contract = _contract("1.9")
         with pytest.raises(ValueError, match="190%"):
-            invoicing.generate_invoice([], contract, _project(contract), number="2026-001", date=DATE)
+            generation.generate_invoice([], contract, _project(contract), number="2026-001", date=DATE)
 
     def test_fixed_price(self):
         contract = _fixed_price("1.9")
         with pytest.raises(ValueError, match="190%"):
-            invoicing.generate_fixed_price_invoice(contract, _project(contract), number="2026-001", date=DATE)
+            generation.generate_fixed_price_invoice(contract, _project(contract), number="2026-001", date=DATE)
 
     def test_deposit(self):
         contract = _fixed_price("1.9")
         milestone = PaymentMilestone(title="Instalment 1", percentage=Decimal("50"), contract=contract)
         with pytest.raises(ValueError, match="190%"):
-            invoicing.generate_deposit_invoice(contract, _project(contract), milestone, number="2026-001", date=DATE)
+            generation.generate_deposit_invoice(contract, _project(contract), milestone, number="2026-001", date=DATE)
 
     def test_final(self):
         contract = _fixed_price("1.9")
         with pytest.raises(ValueError, match="190%"):
-            invoicing.generate_final_invoice(contract, _project(contract), [], number="2026-001", date=DATE)
+            generation.generate_final_invoice(contract, _project(contract), [], number="2026-001", date=DATE)
 
     def test_charges(self):
         contract = _contract("1.9")
         charge = ContractCharge(description="Travel", amount=Decimal("50"), basis=ChargeBasis.per_invoice)
         with pytest.raises(ValueError, match="190%"):
-            invoicing.build_charge_items([charge], contract)
+            generation.build_charge_items([charge], contract)
 
     def test_a_valid_rate_reaches_the_invoice_unchanged(self):
         contract = _fixed_price("0.19")
-        invoice = invoicing.generate_fixed_price_invoice(contract, _project(contract), number="2026-001", date=DATE)
+        invoice = generation.generate_fixed_price_invoice(contract, _project(contract), number="2026-001", date=DATE)
         assert [item.VAT_rate for item in invoice.items] == [Decimal("0.19")]
 
 

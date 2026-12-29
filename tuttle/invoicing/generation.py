@@ -4,8 +4,8 @@ import datetime
 from decimal import Decimal
 from typing import Dict, List, Optional, Sequence
 
-from .i18n import _
-from .model import (
+from ..i18n import _
+from ..model import (
     ChargeBasis,
     Contract,
     ContractCharge,
@@ -17,7 +17,7 @@ from .model import (
     round_money,
     round_quantity,
 )
-from .timetracking import Timesheet
+from ..timetracking import Timesheet
 
 
 def _contract_vat_rate(contract: Contract) -> Decimal:

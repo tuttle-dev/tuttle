@@ -15,8 +15,7 @@ from sqlmodel import Session, SQLModel, create_engine, select
 
 from tuttle.app.core.abstractions import SQLModelDataSourceMixin
 from tuttle.app.invoicing.intent import InvoicingIntent
-from tuttle.data_dir import get_data_dir
-from tuttle.einvoice import country_to_iso, missing_details, serialize_zugferd_xml
+from tuttle.documents.einvoice import country_to_iso, missing_details, serialize_zugferd_xml
 from tuttle.model import (
     Address,
     Client,
@@ -30,6 +29,7 @@ from tuttle.model import (
     Project,
     User,
 )
+from tuttle.storage.data_dir import get_data_dir
 from tuttle.tax import ALL_COUNTRIES
 
 DATE = datetime.date(2026, 2, 1)

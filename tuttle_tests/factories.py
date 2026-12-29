@@ -10,9 +10,9 @@ import faker
 import numpy
 from loguru import logger
 
-from tuttle import invoicing, rendering
-from tuttle.data_dir import get_data_dir
 from tuttle.demo import HEATING_TASKS
+from tuttle.documents import rendering
+from tuttle.invoicing import generation
 from tuttle.model import (
     Address,
     Client,
@@ -27,6 +27,7 @@ from tuttle.model import (
     TimeUnit,
     User,
 )
+from tuttle.storage.data_dir import get_data_dir
 
 _HEATING_INVOICE_ITEMS = [
     ("Labor: boiler service", "hours"),
@@ -301,8 +302,8 @@ def create_fake_invoice(
         # Recurring charges only. A one-time charge belongs on a single
         # invoice, which is settled once the whole history exists — see
         # apply_one_time_charges.
-        for charge_item in invoicing.build_charge_items(
-            invoicing._applicable_charges(contract, None),
+        for charge_item in generation.build_charge_items(
+            generation._applicable_charges(contract, None),
             contract=contract,
             billable_quantity=days_worked,
             start_date=item_start,

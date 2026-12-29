@@ -8,6 +8,13 @@ import pytest
 
 from tuttle import tax
 from tuttle.app.tax.intent import TaxIntent
+from tuttle.finance.tax_reserves import (
+    _normalize_to_monthly,
+    compute_income_tax_reserve,
+    compute_spendable_income,
+    compute_vat_reserves,
+    monthly_vat_breakdown,
+)
 from tuttle.model import (
     Address,
     Client,
@@ -20,13 +27,6 @@ from tuttle.model import (
     Timesheet,
 )
 from tuttle.tax import NoTaxRules, TaxSystem, available_years, get_tax_system, supported_countries
-from tuttle.tax_reserves import (
-    _normalize_to_monthly,
-    compute_income_tax_reserve,
-    compute_spendable_income,
-    compute_vat_reserves,
-    monthly_vat_breakdown,
-)
 
 # ── Fixtures ──────────────────────────────────────────────────
 

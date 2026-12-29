@@ -123,12 +123,15 @@ Tuttle is a desktop app with two parts, which talk to each other through JSON-RP
 -   **UI** (`ui/`): Electron, React and TypeScript.
 -   **Python core** (`tuttle/`): data, business logic, invoices and taxes.
 
-The core has three layers. Each one uses only the layers below it:
+The core has four layers. Each one uses only the layers below it, except that the model also uses `i18n.py` and `currency.py`:
 
 | Layer | Where | What it does |
 |---|---|---|
 | RPC server | `tuttle/rpc_server.py`, `tuttle/app/core/dispatch.py` | Passes a call from the UI, such as `clients.save`, to the intent of that domain |
-| Intents | `tuttle/app/<domain>/intent.py` | Validate input, apply the business rules and return an `IntentResult`. They may use other intents |
-| Data | `tuttle/model.py`, `data_source.py` of some domains | Define the entities and how they are stored |
+| Intents | `tuttle/app/<domain>/intent.py`, `data_source.py` of some domains | Answer the calls: validate input, load and save the data, and return an `IntentResult`. They may use other intents |
+| Subjects | Packages and modules such as `tuttle/finance/`, `tuttle/documents/` and `tuttle/tax.py` | Calculate, write documents, read calendars and contacts. They never import from `tuttle/app/` |
+| Data | `tuttle/model.py`, `tuttle/storage/` | Define the entities and how they are stored |
+
+A subject is a file, such as `currency.py`, or a package if it has several parts. New code goes where its subject is, and only what answers a call from the UI goes in `tuttle/app/`.
 
 [`.ai/rules/`](/.ai/rules) describes details such as database migrations, translations and dialogs.

@@ -6,8 +6,9 @@ from pathlib import Path
 import faker
 import pytest
 
-from tuttle import i18n, rendering
+from tuttle import i18n
 from tuttle.app.preferences.options import INVOICE_TEMPLATES
+from tuttle.documents import rendering
 from tuttle.model import TimeTrackingItem
 from tuttle_tests import factories
 
@@ -178,7 +179,7 @@ ALL_INVOICE_TEMPLATES = list(INVOICE_TEMPLATES)
 
 def test_every_invoice_template_can_be_chosen():
     """A template nobody can choose still has to be maintained, and drifts."""
-    templates = Path(rendering.__file__).parent.parent / "templates"
+    templates = Path(__file__).resolve().parent.parent / "templates"
     assert {path.parent.name for path in templates.glob("invoice*/invoice.html")} == set(INVOICE_TEMPLATES)
 
 

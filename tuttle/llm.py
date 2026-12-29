@@ -40,7 +40,7 @@ class LLMConfig(BaseModel):
 
 def load_config() -> LLMConfig:
     """Load LLM config from the centralized app.db."""
-    from tuttle.app_db import AppDatabase
+    from tuttle.storage.app_db import AppDatabase
 
     db = AppDatabase()
     data = db.get_llm_config()
@@ -52,7 +52,7 @@ def load_config() -> LLMConfig:
 
 def save_config(config: LLMConfig) -> LLMConfig:
     """Persist LLM config to the centralized app.db."""
-    from tuttle.app_db import AppDatabase
+    from tuttle.storage.app_db import AppDatabase
 
     db = AppDatabase()
     db.save_llm_config(config.model_dump())

@@ -19,10 +19,10 @@ from loguru import logger
 from pypdf import PdfWriter
 from pypdf.generic import NameObject, create_string_object
 
-from .fx import convert, default_currency
-from .i18n import _, ngettext
-from .model import CENT, Client, Invoice, TaxCategory, User, normalize_tax_category, round_money
-from .tax import get_tax_system
+from ..currency import convert, default_currency
+from ..i18n import _, ngettext
+from ..model import CENT, Client, Invoice, TaxCategory, User, normalize_tax_category, round_money
+from ..tax import get_tax_system
 
 # -- Helpers ------------------------------------------------------------------
 

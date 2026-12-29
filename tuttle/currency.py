@@ -23,7 +23,7 @@ import pycountry
 from babel.numbers import get_territory_currencies
 from loguru import logger
 
-from .app_db import AppDatabase
+from .storage.app_db import AppDatabase
 from .tax import NoTaxRules, tax_currency
 
 # The ECB reference set as published on 2026-07-14; used when the API is

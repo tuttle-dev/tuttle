@@ -1,8 +1,8 @@
-"""Tests for tuttle.data_dir — env-var override and default behaviour."""
+"""Tests for tuttle.storage.data_dir — env-var override and default behaviour."""
 
 import sys
 
-from tuttle.data_dir import get_data_dir
+from tuttle.storage.data_dir import get_data_dir
 
 
 def test_default_is_dot_tuttle_dev_when_unfrozen(monkeypatch, tmp_path):
@@ -15,7 +15,7 @@ def test_default_is_dot_tuttle_dev_when_unfrozen(monkeypatch, tmp_path):
     fake_home = tmp_path / "home"
     fake_home.mkdir()
 
-    import tuttle.data_dir as mod
+    import tuttle.storage.data_dir as mod
 
     monkeypatch.setattr(mod, "_DEFAULT_DEV", fake_home / ".tuttle-dev")
     monkeypatch.setattr(sys, "frozen", False, raising=False)
@@ -31,7 +31,7 @@ def test_default_is_dot_tuttle_when_frozen(monkeypatch, tmp_path):
     fake_home = tmp_path / "home"
     fake_home.mkdir()
 
-    import tuttle.data_dir as mod
+    import tuttle.storage.data_dir as mod
 
     monkeypatch.setattr(mod, "_DEFAULT", fake_home / ".tuttle")
     monkeypatch.setattr(sys, "frozen", True, raising=False)
@@ -67,7 +67,7 @@ def test_empty_env_var_falls_back_to_default(monkeypatch, tmp_path):
     fake_home = tmp_path / "home"
     fake_home.mkdir()
 
-    import tuttle.data_dir as mod
+    import tuttle.storage.data_dir as mod
 
     monkeypatch.setattr(mod, "_DEFAULT_DEV", fake_home / ".tuttle-dev")
     monkeypatch.setattr(sys, "frozen", False, raising=False)

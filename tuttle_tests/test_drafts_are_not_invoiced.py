@@ -8,10 +8,10 @@ import pytest
 import sqlmodel
 
 from tuttle.app.timeline.intent import TimelineIntent
-from tuttle.forecasting import cash_flow_series, contracted_revenue, revenue_series
-from tuttle.kpi import compute_kpis
+from tuttle.finance.forecasting import cash_flow_series, contracted_revenue, revenue_series
+from tuttle.finance.kpi import compute_kpis
+from tuttle.finance.tax_reserves import compute_effective_salary, compute_spendable_income, monthly_vat_breakdown
 from tuttle.model import Address, Client, Contract, Cycle, Invoice, InvoiceItem, Project, Timesheet, TimeUnit
-from tuttle.tax_reserves import compute_effective_salary, compute_spendable_income, monthly_vat_breakdown
 
 TODAY = datetime.date.today()
 # Mid-year work belongs to this year's planned revenue whatever today's date.

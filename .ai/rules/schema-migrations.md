@@ -3,7 +3,7 @@
 `tuttle/model.py` is the SINGLE SOURCE OF TRUTH for the database schema.
 Alembic in `tuttle/migrations/` derives all DDL from `SQLModel.metadata`.
 
-Applies to: `tuttle/model.py`, `tuttle/db_schema.py`, `tuttle/migrations/**/*.py`, `tuttle/app_db.py`
+Applies to: `tuttle/model.py`, `tuttle/storage/schema_upgrade.py`, `tuttle/migrations/**/*.py`, `tuttle/storage/app_db.py`
 
 ## Critical: versions/*.py are frozen snapshots, NOT source of truth
 
@@ -59,7 +59,7 @@ integrity inside the revision:
 op.execute("PRAGMA foreign_key_check")
 ```
 
-## tuttle/db_schema.py
+## tuttle/storage/schema_upgrade.py
 
 Thin Alembic caller (backup → `command.upgrade` → restore on failure).
 NEVER add `ALTER TABLE` strings or column dicts here. If you find

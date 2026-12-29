@@ -1,6 +1,6 @@
 """Demo data lifecycle — install and reset."""
 
-from ...app_db import AppDatabase
+from ...storage.app_db import AppDatabase
 from ..core.intent_result import IntentResult
 from ..core.rpc_utils import reset_all
 from ..preferences.options import PreferencesStorageKeys, invoice_template_or_default

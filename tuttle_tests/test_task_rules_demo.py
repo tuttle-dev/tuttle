@@ -14,8 +14,8 @@ import sqlmodel
 from sqlmodel import select
 
 from tuttle.app.core.dispatch import dispatch
-from tuttle.app.tasks.rules import EVENTS, RECORDS, add_months
 from tuttle.model import Contract, FinancialGoal, Invoice, Project, TaskRule, TaskRuleNotice
+from tuttle.tasks.rules import EVENTS, RECORDS, add_months
 
 TODAY = datetime.date.today()
 

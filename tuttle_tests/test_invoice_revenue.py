@@ -5,11 +5,11 @@ from decimal import Decimal
 
 import pytest
 
-from tuttle import invoicing
-from tuttle.forecasting import revenue_series
-from tuttle.kpi import compute_kpis
+from tuttle.finance.forecasting import revenue_series
+from tuttle.finance.kpi import compute_kpis
+from tuttle.finance.tax_reserves import compute_effective_salary, compute_spendable_income, compute_vat_reserves
+from tuttle.invoicing import generation
 from tuttle.model import Invoice, InvoiceItem
-from tuttle.tax_reserves import compute_effective_salary, compute_spendable_income, compute_vat_reserves
 
 from .test_deposit_invoices import _fixed_price_project, _milestones
 from .test_tax import _make_invoice
@@ -63,9 +63,9 @@ def test_final_invoice_adds_only_what_the_deposits_left():
     today = datetime.date.today()
     project = _fixed_price_project(Decimal("10000"))
     (milestone,) = _milestones(project, "30")
-    deposit = invoicing.generate_deposit_invoice(project.contract, project, milestone, number="1", date=today)
+    deposit = generation.generate_deposit_invoice(project.contract, project, milestone, number="1", date=today)
     deposit.paid = True
-    final = invoicing.generate_final_invoice(project.contract, project, [deposit], number="2", date=today)
+    final = generation.generate_final_invoice(project.contract, project, [deposit], number="2", date=today)
     final.sent = True
 
     spending = compute_spendable_income([deposit, final], "Germany")

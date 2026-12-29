@@ -25,7 +25,7 @@ config = context.config
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-# Programmatic callers (tuttle.db_schema.ensure_schema) override sqlalchemy.url
+# Programmatic callers (tuttle.storage.schema_upgrade.ensure_schema) override sqlalchemy.url
 # via cfg.set_main_option. For CLI usage (alembic revision --autogenerate ...)
 # an env var override lets developers target a temp/dev SQLite without editing
 # alembic.ini.
@@ -35,7 +35,7 @@ if _env_url:
 
 target_metadata = SQLModel.metadata
 
-# tuttle/app_db.py declares RegisteredUser / AppSetting on the same global
+# tuttle/storage/app_db.py declares RegisteredUser / AppSetting on the same global
 # SQLModel.metadata. Those tables belong to the central app.db, NOT the
 # per-user databases this Alembic chain manages. Exclude them so the user-DB
 # migrations stay scoped to user data.

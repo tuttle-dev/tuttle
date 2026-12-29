@@ -8,8 +8,10 @@ import pandas
 import pytest
 from sqlmodel import Session, SQLModel, create_engine, select
 
-from tuttle import invoicing, rendering, timetracking
-from tuttle.calendar import get_month_start_end
+from tuttle import timetracking
+from tuttle.calendar.ics import get_month_start_end
+from tuttle.documents import rendering
+from tuttle.invoicing import generation
 from tuttle.model import (
     Address,
     BankAccount,
@@ -90,7 +92,7 @@ def test_invoice_email_goes_to_the_invoicing_contact_whatever_its_role():
     client = Client(name="Central Services", invoicing_contact=jill)
     ClientContact(client=client, contact=jill, role="accountant")
 
-    email = invoicing.generate_invoice_email(_invoice_to(client), User(first_name="Harry", last_name="Tuttle"))
+    email = generation.generate_invoice_email(_invoice_to(client), User(first_name="Harry", last_name="Tuttle"))
 
     assert email["recipient"] == "layton@example.com"
     assert "Dear Jill Layton" in email["body"]
@@ -103,14 +105,14 @@ def test_a_role_does_not_make_a_contact_the_invoicing_contact():
         client=client, contact=Contact(first_name="Jill", last_name="Layton", email="l@example.com"), role="invoicing"
     )
 
-    assert invoicing.generate_invoice_email(_invoice_to(client), User(first_name="Harry", last_name="Tuttle")) is None
+    assert generation.generate_invoice_email(_invoice_to(client), User(first_name="Harry", last_name="Tuttle")) is None
     assert client.missing_invoice_email() == "Choose an invoicing contact for Central Services."
 
 
 def test_an_invoicing_contact_without_email_says_what_to_add():
     client = Client(name="Central Services", invoicing_contact=Contact(first_name="Sam", last_name="Lowry"))
 
-    assert invoicing.generate_invoice_email(_invoice_to(client), User(first_name="Harry", last_name="Tuttle")) is None
+    assert generation.generate_invoice_email(_invoice_to(client), User(first_name="Harry", last_name="Tuttle")) is None
     assert client.missing_invoice_email() == "Add an email address to Sam Lowry, the invoicing contact of Central Services."
 
 
@@ -136,7 +138,7 @@ def test_generate_invoice(
                 timesheets.append(timesheet)
         if not timesheets:
             continue
-        invoice = invoicing.generate_invoice(
+        invoice = generation.generate_invoice(
             timesheets=timesheets,
             contract=project.contract,
             project=project,
@@ -219,7 +221,7 @@ def test_generate_invoice_respects_hour_unit():
         period_start=datetime.date(2022, 1, 1),
         period_end=datetime.date(2022, 1, 31),
     )
-    invoice = invoicing.generate_invoice(
+    invoice = generation.generate_invoice(
         timesheets=[timesheet],
         contract=project.contract,
         project=project,
@@ -258,7 +260,7 @@ def test_an_invoice_line_ends_on_the_last_day_worked(begin, end, all_day):
         period_start=datetime.date(2022, 1, 1),
         period_end=datetime.date(2022, 1, 31),
     )
-    invoice = invoicing.generate_invoice(timesheets=[timesheet], contract=project.contract, project=project, number="DAY-002")
+    invoice = generation.generate_invoice(timesheets=[timesheet], contract=project.contract, project=project, number="DAY-002")
 
     january = (datetime.date(2022, 1, 3), datetime.date(2022, 1, 31))
     assert [(item.start_date, item.end_date) for item in invoice.items] == [january, january]
@@ -279,7 +281,7 @@ def test_generate_invoice_respects_day_unit():
         period_start=datetime.date(2022, 1, 1),
         period_end=datetime.date(2022, 1, 31),
     )
-    invoice = invoicing.generate_invoice(
+    invoice = generation.generate_invoice(
         timesheets=[timesheet],
         contract=project.contract,
         project=project,
@@ -337,7 +339,7 @@ class TestFixedPriceInvoicing:
     def test_fixed_price_project_bills_agreed_amount(self):
         """Invoicing a fixed-price project charges the full agreed amount."""
         project = _build_fixed_price_project(Decimal("4500"), tag="#FPBill")
-        invoice = invoicing.generate_fixed_price_invoice(
+        invoice = generation.generate_fixed_price_invoice(
             contract=project.contract,
             project=project,
             number="FP-001",
@@ -349,7 +351,7 @@ class TestFixedPriceInvoicing:
     def test_fixed_price_invoice_has_single_line_item(self):
         """A fixed-price invoice contains exactly one lump-sum line."""
         project = _build_fixed_price_project(Decimal("10000"), tag="#FPSingle")
-        invoice = invoicing.generate_fixed_price_invoice(
+        invoice = generation.generate_fixed_price_invoice(
             contract=project.contract,
             project=project,
             number="FP-002",
@@ -396,7 +398,7 @@ class TestFixedPriceInvoicing:
     def test_vat_applied_correctly_to_fixed_price(self):
         """VAT is computed on top of the fixed price, not included in it."""
         project = _build_fixed_price_project(Decimal("1000"), tag="#FPVAT")
-        invoice = invoicing.generate_fixed_price_invoice(
+        invoice = generation.generate_fixed_price_invoice(
             contract=project.contract,
             project=project,
             number="FP-003",
@@ -442,7 +444,7 @@ def _invoice_for(project: Project, hours: int, charges=None) -> Invoice:
         period_start=datetime.date(2022, 1, 1),
         period_end=datetime.date(2022, 1, 31),
     )
-    return invoicing.generate_invoice(
+    return generation.generate_invoice(
         timesheets=[timesheet],
         contract=project.contract,
         project=project,
@@ -559,7 +561,7 @@ class TestFlatCharges:
         project.contract.charges = [
             ContractCharge(description="Handling fee", amount=Decimal("50"), basis=ChargeBasis.per_invoice),
         ]
-        invoice = invoicing.generate_fixed_price_invoice(
+        invoice = generation.generate_fixed_price_invoice(
             contract=project.contract,
             project=project,
             number="FP-CHG",
@@ -790,7 +792,7 @@ class TestTaxCategoryPropagation:
 
     def test_fixed_price_invoice_inherits_contract_category(self):
         project = self._outside_scope_project("#FPOutside")
-        invoice = invoicing.generate_fixed_price_invoice(
+        invoice = generation.generate_fixed_price_invoice(
             contract=project.contract,
             project=project,
             number="FP-O-001",
@@ -802,7 +804,7 @@ class TestTaxCategoryPropagation:
 
     def test_fixed_price_standard_contract_stays_standard(self):
         project = _build_fixed_price_project(Decimal("4500"), tag="#FPStd")
-        invoice = invoicing.generate_fixed_price_invoice(
+        invoice = generation.generate_fixed_price_invoice(
             contract=project.contract,
             project=project,
             number="FP-S-001",

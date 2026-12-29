@@ -33,8 +33,8 @@ from pydantic import BaseModel, NaiveDatetime, condecimal, model_validator, vali
 from sqlalchemy.orm.attributes import set_committed_value
 from sqlmodel import Field, Relationship, SQLModel
 
-from .data_dir import get_data_dir
 from .i18n import SUPPORTED, fmt_currency, fmt_quantity
+from .storage.data_dir import get_data_dir
 
 DocumentType = Literal["invoice", "reminder", "deposit", "final"]
 
@@ -771,7 +771,7 @@ class Contract(RpcMixin, VatCategoryMixin, SQLModel, table=True):
         Explicit, like ``validate_pricing``, for the same reason: pydantic
         validators do not run on ``SQLModel(table=True)`` classes.
         """
-        from .fx import validate_currency_code
+        from .currency import validate_currency_code
 
         self.currency = validate_currency_code(self.currency)
 
@@ -1950,7 +1950,7 @@ class TaskRule(RpcMixin, SQLModel, table=True):
     event: Optional[str] = Field(
         default=None,
         description="A date on a record, such as 'contract.end', or a status it enters, such as 'project=Offer'. "
-        "The events are listed in tuttle/app/tasks/rules.py.",
+        "The events are listed in tuttle/tasks/rules.py.",
     )
     offset: int = Field(default=0, description="How long before or after the event, in offset units.")
     offset_unit: str = Field(default="day", description="day | week | month")

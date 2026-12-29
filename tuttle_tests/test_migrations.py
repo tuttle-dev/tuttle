@@ -26,7 +26,7 @@ from sqlalchemy import create_engine, inspect, text
 from sqlmodel import SQLModel
 
 import tuttle.model  # noqa: F401 — ensure tables register on SQLModel.metadata
-from tuttle.db_schema import _alembic_config_for, _get_current_revision, ensure_schema
+from tuttle.storage.schema_upgrade import _alembic_config_for, _get_current_revision, ensure_schema
 
 
 def _seed_value(col_type: object) -> object:
