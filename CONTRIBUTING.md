@@ -110,7 +110,7 @@ Your PR is merged only if all of these pass:
 | Check | When | What it verifies | Who fixes it |
 |---|---|---|---|
 | `test (3.14)` | PR, merge queue | The test suite passes | You |
-| `Core smoke gate` | PR | The bundled Python core builds and starts on Linux and Windows | You |
+| `Core smoke gate` | PR | The bundled Python core builds and starts on macOS, Windows and Linux | You |
 | `check-template` | PR | Every checklist item is there, unchanged and ticked | You |
 | `conflict-check` | PR | The branch has no merge conflicts with `main` | You |
 | Packaging | Merge queue | The app can be packaged on macOS, Windows and Linux | A maintainer |

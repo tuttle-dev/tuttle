@@ -108,6 +108,8 @@ function todoItems(pr, docs) {
   for (const suite of suites.filter((s) => failed(s.conclusion))) {
     // The gate only sums up the other jobs of its workflow.
     const checks = suite.checkRuns.nodes.filter((check) => failed(check.conclusion) && check.name !== 'Core smoke gate');
+    // GitHub had no machine for a job. A second attempt may have passed, but the workflow counts as failed.
+    if (checks.length === 0 && suite.checkRuns.nodes.some((check) => check.conclusion === 'CANCELLED')) continue;
     if (checks.length === 0) items.push(`Find out why a check fails. ([checks](${pr.url}/checks))`);
     items.push(...checks.map((check) => checkItem(check, known)));
   }
@@ -120,7 +122,7 @@ const limitFor = (pr) => (hasLabel(pr, AUTOMATED) || disclosure(pr.body) ? AUTOM
 
 /** The comment with the to-do list. */
 function todoComment(pr, items) {
-  if (items.length === 0) return `${TODO_MARKER}\nAll checks pass now. Nothing is left to do before the review.${SIGNATURE}`;
+  if (items.length === 0) return `${TODO_MARKER}\nNothing is left to do before the review.${SIGNATURE}`;
   return [
     TODO_MARKER,
     `@${pr.author.login}, to get this pull request ready to merge:`,

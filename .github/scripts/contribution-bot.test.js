@@ -75,6 +75,16 @@ test('the to-do list names what is left', () => {
   assert.equal(count({ body: 'Automated account: agent of @sam' }), 1, 'the model is missing');
 });
 
+test('a missing machine is not the fault of the author', () => {
+  const smoke = (second, gate, linux = 'SUCCESS') => suite('Core Smoke Test', 'FAILURE', [check('smoke (linux-x64)', linux),
+    check('smoke (macos-arm64)', 'CANCELLED'), check('smoke (macos-arm64, second attempt)', second), check('Core smoke gate', gate)]);
+  const count = (...jobs) => todoItems(pullRequest({ suites: [...PASSED, smoke(...jobs)] }), 'docs').length;
+  assert.equal(count('SUCCESS', 'SUCCESS'), 0, 'the second attempt passed');
+  assert.equal(count('CANCELLED', 'FAILURE'), 0, 'neither attempt found a machine');
+  assert.equal(count('FAILURE', 'FAILURE'), 1, 'the second attempt found an error');
+  assert.equal(count('SUCCESS', 'FAILURE', 'FAILURE'), 1, 'another platform failed');
+});
+
 test('there is no to-do list before the checks have finished', () => {
   for (const suites of [[], [PASSED[1]], [...LINT, suite('Core Smoke Test', null, [], { status: 'IN_PROGRESS' })],
     [suite('Test', 'ACTION_REQUIRED'), LINT[1]], [suite('Test', 'CANCELLED'), LINT[1]]]) assert.equal(todoItems(pullRequest({ suites }), 'docs'), null);
