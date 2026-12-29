@@ -1,7 +1,7 @@
 // Run with: node --test .github/scripts/packaging-gate.test.js
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { decide, run } = require('./packaging-gate.js');
+const { decide, onlyDocumentation, run } = require('./packaging-gate.js');
 
 const job = (name, conclusion, runner_id = 7) => ({ name, conclusion, runner_id });
 const OTHERS = ['windows', 'linux-x64', 'linux-arm64'].map((platform) => job(`build (${platform})`, 'success'));
@@ -30,8 +30,35 @@ test('only a missing machine is a reason to try again, up to four times', () => 
   assert.equal(decide(attempt(1, 'failure'), [...jobs('success').slice(0, 4), job('publish', 'failure')]), 'fail');
 });
 
+/** What the rule says about an entry of the merge queue with these changed files, given as [name, status]. */
+const isDocumentation = (files, { status = 'ahead', payload = { merge_group: { base_sha: 'a', head_sha: 'b' } } } = {}) => {
+  const compareCommitsWithBasehead = async ({ basehead }) => {
+    assert.equal(basehead, 'a...b');
+    if (!files) throw new Error('x');
+    return { data: { status, files: files.map(([filename, change = 'modified']) => ({ filename, status: change })) } };
+  };
+  return onlyDocumentation({
+    github: { rest: { repos: { compareCommitsWithBasehead } } }, context: { repo: { owner: 'o', repo: 'r' }, payload }, core: { warning() {} } });
+};
+
+test('nothing is packaged if only the text of Markdown files changed', async () => {
+  assert.equal(await isDocumentation([['CONTRIBUTING.md'], ['.ai/rules/new.md', 'added']]), true);
+  assert.equal(await isDocumentation([['CONTRIBUTING.md'], ['.github/workflows/pack-electron.yml']]), false);
+  assert.equal(await isDocumentation([['tuttle/readme.md.py']]), false);
+  assert.equal(await isDocumentation([['README.md', 'removed']]), false, 'the build needs it');
+  assert.equal(await isDocumentation([['app.md', 'renamed']]), false, 'it may have been code');
+});
+
+test('if in doubt, the app is packaged', async () => {
+  assert.equal(await isDocumentation(null), false, 'GitHub did not answer');
+  assert.equal(await isDocumentation([]), false);
+  assert.equal(await isDocumentation(Array(300).fill(['a.md'])), false, 'there may be more files');
+  assert.equal(await isDocumentation([['a.md']], { status: 'diverged' }), false);
+  assert.equal(await isDocumentation([['a.md']], { payload: { ref: 'refs/tags/v1' } }), false, 'a release');
+});
+
 /** Run the gate against what GitHub reports minute by minute. The last answer stays. */
-async function runGate(answers, { inQueue = true } = {}) {
+async function runGate(answers, { inQueue = true, files = ['tuttle/a.py'] } = {}) {
   const log = { failed: null, restarts: 0, minutes: 0 };
   const listJobsForWorkflowRun = () => {};
   let latest;
@@ -44,10 +71,12 @@ async function runGate(answers, { inQueue = true } = {}) {
     listJobsForWorkflowRun,
     reRunWorkflowFailedJobs: async () => { log.restarts += 1; },
   };
+  const repos = { compareCommitsWithBasehead: async () => ({ data: { status: 'ahead', files: files.map((filename) => ({ filename, status: 'modified' })) } }) };
   const git = { listMatchingRefs: async () => ({ data: inQueue ? [{ ref: 'refs/heads/queue/pr-1' }] : [{ ref: 'refs/heads/queue/pr-10' }] }) };
   await run({
-    github: { rest: { actions, git }, paginate: async (method) => { assert.equal(method, listJobsForWorkflowRun); return latest.jobs; } },
-    context: { repo: { owner: 'o', repo: 'r' }, ref: 'refs/heads/queue/pr-1', sha: 'abc', eventName: 'merge_group' },
+    github: { rest: { actions, git, repos }, paginate: async (method) => { assert.equal(method, listJobsForWorkflowRun); return latest.jobs; } },
+    context: { repo: { owner: 'o', repo: 'r' }, ref: 'refs/heads/queue/pr-1', sha: 'abc', eventName: 'merge_group',
+      payload: { merge_group: { base_sha: 'a', head_sha: 'abc' } } },
     core: { info() {}, warning() {}, setFailed: (text) => { log.failed = text; } },
     sleep: async () => { log.minutes += 1; assert.ok(log.minutes < 100, 'waits forever'); },
   });
@@ -65,6 +94,10 @@ test('after four attempts without a machine, the gate fails', async () => {
   const log = await runGate([1, 2, 3, 4].map((n) => ({ ...NO_MAC, run_attempt: n })));
   assert.equal(log.restarts, 3);
   assert.match(log.failed, /not packaged on every platform.*runs\/1/);
+});
+
+test('the gate does not wait for the packaging if only documentation changed', async () => {
+  assert.deepEqual(await runGate([undefined], { files: ['README.md'] }), { failed: null, restarts: 0, minutes: 0 });
 });
 
 test('nothing runs again for an entry that left the merge queue', async () => {

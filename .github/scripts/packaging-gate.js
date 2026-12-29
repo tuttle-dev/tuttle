@@ -1,5 +1,5 @@
 // Waits until the app is packaged on every platform, and runs jobs again that got no machine.
-// Started by .github/workflows/packaging-gate.yml.
+// Started by .github/workflows/packaging-gate.yml. pack-electron.yml uses onlyDocumentation.
 
 const WORKFLOW = 'pack-electron.yml';
 const MAX_ATTEMPTS = 4;
@@ -19,8 +19,28 @@ function decide(run, jobs) {
   return again ? 'again' : 'fail';
 }
 
+/**
+ * Whether an entry of the merge queue changes nothing but the text of Markdown files, which can't break the packaging.
+ * It is compared with the entry before it, which has a check of its own. If in doubt, the answer is no.
+ */
+async function onlyDocumentation({ github, context, core }) {
+  const { base_sha: base, head_sha: head } = context.payload.merge_group ?? {};
+  if (!base || !head) return false; // a release
+  try {
+    const { data } = await github.rest.repos.compareCommitsWithBasehead({ ...context.repo, basehead: `${base}...${head}` });
+    // The build needs README.md, so removing or renaming a file counts as a change of the app.
+    const isText = (file) => file.filename.endsWith('.md') && ['added', 'modified'].includes(file.status);
+    // GitHub lists 300 files at most.
+    return data.status === 'ahead' && data.files.length > 0 && data.files.length < 300 && data.files.every(isText);
+  } catch (error) {
+    core.warning(`Could not compare the changes: ${error.message}`);
+    return false;
+  }
+}
+
 /** Wait for the packaging of the commit that started this workflow. Fails unless it succeeds. */
 async function run({ github, context, core, sleep = (ms) => new Promise((done) => setTimeout(done, ms)) }) {
+  if (await onlyDocumentation({ github, context, core })) return core.info('Only documentation changed: nothing to package.');
   const { owner, repo } = context.repo;
   const branch = context.ref.replace(/^refs\/(heads|tags)\//, '');
   let restarted = 0; // the last attempt that was followed by another one
@@ -55,4 +75,4 @@ async function run({ github, context, core, sleep = (ms) => new Promise((done) =
   }
 }
 
-module.exports = { decide, run };
+module.exports = { decide, onlyDocumentation, run };

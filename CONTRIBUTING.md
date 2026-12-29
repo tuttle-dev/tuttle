@@ -74,7 +74,7 @@ Your PR is merged only if all of these pass:
 | `Core smoke gate` | PR | The bundled Python core builds and starts on Windows and Linux | You |
 | `check-template` | PR | Every checklist item is there, unchanged and ticked | You |
 | `conflict-check` | PR | The branch has no merge conflicts with `main` | You |
-| Packaging | Merge queue | The app can be packaged on macOS, Windows and Linux | A maintainer |
+| Packaging | Merge queue | The app can be packaged on macOS, Windows and Linux. Skipped if only Markdown files changed | A maintainer |
 
 You don't have to keep your branch up to date with `main`, as long as there are no conflicts.
 
