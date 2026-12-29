@@ -69,8 +69,20 @@ test('the to-do list names what is left', () => {
   assert.equal(count({ suites: [], mergeable: 'CONFLICTING' }), 1);
   assert.match(todoItems(pullRequest({ mergeable: 'CONFLICTING', baseRefName: 'other' }), 'docs')[0], /with `other`/, 'it may be stacked');
   assert.equal(count({ suites: [suite('Test', 'FAILURE', [check('gate', 'SUCCESS')])] }), 1, 'a failure is never taken for a pass');
+  assert.equal(count({ suites: [PASSED[0], suite('Core Smoke Test', 'FAILURE',
+    [check('smoke (windows)', 'FAILURE', 'Smoke-test core (every domain bundled)'), check('Core smoke gate', 'FAILURE')])] }), 1, 'the gate is no item of its own');
   assert.equal(count({ mergeable: 'UNKNOWN', status: 'FAILURE' }), 1);
   assert.equal(count({ body: 'Automated account: agent of @sam' }), 1, 'the model is missing');
+});
+
+test('a missing machine is not the fault of the author', () => {
+  const smoke = (second, gate, linux = 'SUCCESS') => suite('Core Smoke Test', 'FAILURE', [check('smoke (linux-x64)', linux),
+    check('smoke (macos-arm64)', 'CANCELLED'), check('smoke (macos-arm64, second attempt)', second), check('Core smoke gate', gate)]);
+  const count = (...jobs) => todoItems(pullRequest({ suites: [...PASSED, smoke(...jobs)] }), 'docs').length;
+  assert.equal(count('SUCCESS', 'SUCCESS'), 0, 'the second attempt passed');
+  assert.equal(count('CANCELLED', 'FAILURE'), 0, 'neither attempt found a machine');
+  assert.equal(count('FAILURE', 'FAILURE'), 1, 'the second attempt found an error');
+  assert.equal(count('SUCCESS', 'FAILURE', 'FAILURE'), 1, 'another platform failed');
 });
 
 test('there is no to-do list before the checks have finished', () => {
@@ -173,6 +185,17 @@ test('if the change fails in the merge queue, the author is told what to fix', (
   assert.match(queueComment(removed([[pytest]], own), 'docs'), /Then add the pull request/);
   const smoke = job('linux', 'FAILURE', { step: 'Smoke-test core (every domain bundled)' });
   assert.match(queueComment(removed([[smoke, GATE]]), 'docs'), /just build-core smoke-core.*x\/linux/);
+});
+
+test('if only packaging fails in the merge queue, it is up to the maintainer', () => {
+  const packing = job('pack', 'FAILURE', { step: 'Package Electron app (unsigned)' });
+  const smoke = job('smoke', 'FAILURE', { step: 'Smoke-test core (every domain bundled)' });
+  const comment = queueComment(removed([[packing, GATE]]), 'docs');
+  assert.match(comment, /@maintainer, the merge queue removed[^]*x\/pack[^]*up to the maintainers/);
+  assert.doesNotMatch(comment, /@sam/);
+  const both = queueComment(removed([[packing, smoke, GATE]]), 'docs');
+  assert.match(both, /@sam, the merge queue removed[^]*x\/smoke/);
+  assert.doesNotMatch(both, /x\/pack/, 'the author is asked for the smoke test only');
 });
 
 test('checks that did not stop the merge queue are not blamed', () => {

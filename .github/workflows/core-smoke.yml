@@ -1,22 +1,17 @@
 name: Core Smoke Test
 
-# Gate that every RPC domain is bundled & importable in the frozen PyInstaller
-# core, on every platform. Runs only in the merge queue (merge_group) — building
-# the core on four platforms is too expensive to repeat on every PR update, and
-# the queue is where the gate belongs: a failing PR is ejected from the queue
-# back to PR status. Deliberately skips the expensive electron-builder packaging,
-# so it is far cheaper than Pack Electron.
+# Quick check on every update of a pull request: builds the frozen PyInstaller
+# core on every platform, without packaging the app, and checks that every RPC
+# domain is bundled. The merge queue then packages the app (pack-electron.yml).
 #
-# "Core smoke gate" is a required check. A required check must also report on
-# the PR itself, or the PR can never enter the queue, so on pull requests the
-# gate passes without building; the smoke builds run only in the queue.
+# GitHub gives up on a job if it finds no free machine for 15 minutes or more,
+# which happens on macOS. So macOS has a job of its own, with a second attempt.
 #
-# GitHub cancels a job if it finds no free machine within 15 minutes, which
-# happens on macOS. So macOS has a job of its own, with a second attempt.
+# "Core smoke gate" is a required check. In the merge queue, the job of the same
+# name in pack-electron.yml reports it.
 
 on:
   pull_request:
-  merge_group:
 
 permissions:
   contents: read
@@ -29,7 +24,6 @@ concurrency:
 jobs:
   smoke:
     name: smoke (${{ matrix.platform }})
-    if: github.event_name == 'merge_group'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -66,7 +60,6 @@ jobs:
 
   smoke-macos:
     name: smoke (macos-arm64)
-    if: github.event_name == 'merge_group'
     runs-on: macos-latest
     steps: *smoke-steps
 
@@ -76,7 +69,7 @@ jobs:
   smoke-macos-second:
     name: smoke (macos-arm64, second attempt)
     needs: smoke-macos
-    if: always() && github.event_name == 'merge_group' && needs.smoke-macos.result == 'abandoned'
+    if: always() && needs.smoke-macos.result == 'abandoned'
     runs-on: macos-15
     steps: *smoke-steps
 
@@ -89,18 +82,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - name: Verify all smoke jobs passed
+      env:
+        OTHERS: ${{ needs.smoke.result }}
+        MACOS: ${{ needs.smoke-macos.result }}
+        MACOS_SECOND: ${{ needs.smoke-macos-second.result }}
       run: |
-        if [ "${{ github.event_name }}" = "pull_request" ]; then
-          echo "The core smoke test runs in the merge queue."
-          exit 0
+        if [ "$MACOS" = "abandoned" ]; then
+          MACOS="$MACOS_SECOND"
         fi
-        macos="${{ needs.smoke-macos.result }}"
-        if [ "$macos" = "abandoned" ]; then
-          macos="${{ needs.smoke-macos-second.result }}"
-        fi
-        echo "macOS: $macos, other platforms: ${{ needs.smoke.result }}"
-        if [ "$macos" != "success" ] || [ "${{ needs.smoke.result }}" != "success" ]; then
-          echo "Core smoke test did not pass on at least one platform."
-          exit 1
-        fi
-        echo "All platforms passed the core smoke test."
+        echo "macOS: $MACOS, other platforms: $OTHERS"
+        [ "$MACOS" = "success" ] && [ "$OTHERS" = "success" ]

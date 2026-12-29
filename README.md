@@ -5,7 +5,6 @@
   [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-green?style=flat-square)](https://github.com/tuttle-dev/tuttle/blob/main/LICENSE)
   [![Python](https://img.shields.io/badge/python-3.12+-blue?style=flat-square)](https://www.python.org/)
   [![Release](https://img.shields.io/github/v/release/tuttle-dev/tuttle?style=flat-square&include_prereleases)](https://github.com/tuttle-dev/tuttle/releases)
-  [![CI](https://img.shields.io/github/actions/workflow/status/tuttle-dev/tuttle/python-package.yml?label=CI&style=flat-square)](https://github.com/tuttle-dev/tuttle/actions/workflows/python-package.yml)
 
 
   <p><b>Time and money management for freelancers</b></p>

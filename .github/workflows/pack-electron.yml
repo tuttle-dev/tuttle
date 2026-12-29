@@ -1,9 +1,14 @@
 name: Pack Electron App
 
+# Packages the app on every platform in the merge queue, so that nothing gets
+# into main, and from there into a release, that breaks packaging. main itself is
+# not packaged again: the queue has built the same commit.
+#
+# GitHub gives up on a job if it finds no free machine for 15 minutes or more,
+# which happens on macOS. So macOS has a job of its own, with a second attempt.
+
 on:
   push:
-    branches:
-      - "main"
     tags:
       - "v*"
   merge_group:
@@ -13,18 +18,14 @@ permissions:
 
 jobs:
   build:
+    name: build (${{ matrix.platform }})
     runs-on: ${{ matrix.os }}
+    env:
+      PLATFORM: ${{ matrix.platform }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          # Pinned to macos-15 (not macos-latest): on macOS 26.6 the
-          # `security set-key-partition-list` command started verifying its
-          # -k argument, and electron-builder passes the .p12 password there
-          # instead of the keychain password, so signing fails. Stopgap until
-          # we manage the signing keychain ourselves.
-          - os: macos-15
-            platform: macos-arm64
           - os: windows-latest
             platform: windows
           - os: ubuntu-latest
@@ -32,7 +33,7 @@ jobs:
           - os: ubuntu-24.04-arm
             platform: linux-arm64
 
-    steps:
+    steps: &build-steps
     - uses: actions/checkout@v6
 
     # Linux: install tooling needed by electron-builder for deb/rpm targets
@@ -96,13 +97,61 @@ jobs:
     - uses: actions/upload-artifact@v7
       if: github.event_name != 'merge_group'
       with:
-        name: Tuttle-${{ github.ref_name }}-${{ matrix.platform }}
+        name: Tuttle-${{ github.ref_name }}-${{ env.PLATFORM }}
         path: ui/release/
 
-  # Upload artifacts to GitHub Release only after ALL platforms succeed
+  # Pinned to macos-15 (not macos-latest): on macOS 26.6 the
+  # `security set-key-partition-list` command started verifying its
+  # -k argument, and electron-builder passes the .p12 password there
+  # instead of the keychain password, so signing fails. Stopgap until
+  # we manage the signing keychain ourselves.
+  build-macos:
+    name: build (macos-arm64)
+    runs-on: macos-15
+    env:
+      PLATFORM: macos-arm64
+    steps: *build-steps
+
+  # Only if GitHub had no machine. It reports that as "abandoned", which it does
+  # not document. A build that fails or is cancelled is not repeated.
+  # In the queue on macos-latest, which has machines of its own. A release is
+  # signed, so it stays on macos-15.
+  build-macos-second:
+    name: build (macos-arm64, second attempt)
+    needs: build-macos
+    if: always() && needs.build-macos.result == 'abandoned'
+    runs-on: ${{ startsWith(github.ref, 'refs/tags/') && 'macos-15' || 'macos-latest' }}
+    env:
+      PLATFORM: macos-arm64
+    steps: *build-steps
+
+  # The required check of the merge queue. On pull requests, the job of the same
+  # name in core-smoke.yml reports it.
+  gate:
+    name: Core smoke gate
+    if: always() && github.event_name == 'merge_group'
+    needs: [build, build-macos, build-macos-second]
+    runs-on: ubuntu-latest
+    steps:
+    - name: Verify that the app was packaged on every platform
+      env:
+        OTHERS: ${{ needs.build.result }}
+        MACOS: ${{ needs.build-macos.result }}
+        MACOS_SECOND: ${{ needs.build-macos-second.result }}
+      run: |
+        if [ "$MACOS" = "abandoned" ]; then
+          MACOS="$MACOS_SECOND"
+        fi
+        echo "macOS: $MACOS, other platforms: $OTHERS"
+        [ "$MACOS" = "success" ] && [ "$OTHERS" = "success" ]
+
+  # Upload artifacts to GitHub Release only after ALL platforms succeed, and
+  # never from a run that somebody cancelled
   publish:
-    if: startsWith(github.ref, 'refs/tags/')
-    needs: build
+    if: >-
+      !cancelled() && startsWith(github.ref, 'refs/tags/') && needs.build.result == 'success' &&
+      (needs.build-macos.result == 'success' || needs.build-macos-second.result == 'success')
+    needs: [build, build-macos, build-macos-second]
     runs-on: ubuntu-latest
     steps:
     - name: Download all artifacts

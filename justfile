@@ -247,7 +247,7 @@ upgrade-pr:
     {
         echo "Upgrade of both lockfiles to the newest versions the declared ranges allow, opened by \`just upgrade-pr\`. \`just release\` runs it after every release, so the upgrade is tested and used for a whole cycle before it ships."
         echo
-        echo "The checks on this pull request test the result. Packaging is not built here: the core smoke test runs in the merge queue, and Pack Electron App runs on \`main\`."
+        echo "The checks on this pull request test the result. The app is not packaged here, but in the merge queue, on every platform."
         echo
         echo "This stays a draft until the checklist is completed with the new versions."
         echo
@@ -323,9 +323,10 @@ sync-data:
 # Afterwards opens the dependency upgrade pull request for the next release
 # (`just upgrade-pr`).
 #
-# Runs only on main, and only when main has everything origin/main has: the
-# version bump is committed and tagged locally before the push, so a release
-# from the wrong branch or a stale main leaves a tag behind that blocks the next try.
+# Runs only on main, and only when main is the same as origin/main: only what went
+# through the merge queue is released. And the version bump is committed and tagged
+# locally before the push, so a release from the wrong branch or a stale main
+# leaves a tag behind that blocks the next try.
 release part *flags="":
     #!/usr/bin/env bash
     set -euo pipefail
@@ -339,6 +340,13 @@ release part *flags="":
     if ! git merge-base --is-ancestor origin/main HEAD; then
         echo "Your main is missing commits from origin/main." >&2
         echo "Run: git pull" >&2
+        exit 1
+    fi
+    # Only what went through the merge queue is released.
+    if [[ -n "$(git log --oneline origin/main..HEAD)" ]]; then
+        echo "Your main has commits that are not on GitHub, so the merge queue has not tested them:" >&2
+        git log --oneline origin/main..HEAD >&2
+        echo "Open a pull request with them, then run: git switch main && git reset --keep origin/main" >&2
         exit 1
     fi
     dry_run=0
