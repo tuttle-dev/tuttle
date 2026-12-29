@@ -18,6 +18,7 @@ from tuttle.model import (
     Address,
     BankAccount,
     Client,
+    Contact,
     Contract,
     Invoice,
     InvoiceItem,
@@ -320,6 +321,59 @@ class TestBuildZugferdDocument:
         )
         augmented_size = pdf_path.stat().st_size
         assert augmented_size > original_size
+
+
+# -- Buyer: the recipient the PDF names ---------------------------------------
+
+
+def _xml_group(xml: bytes, tag: str) -> str:
+    """The first *tag* element of the XML, as text."""
+    return re.search(rf"<ram:{tag}>.*?</ram:{tag}>", xml.decode("utf-8"), re.S).group(0)
+
+
+class TestBuyer:
+    """The client is the buyer; its invoicing contact is only the contact person."""
+
+    @staticmethod
+    def _invoice() -> Invoice:
+        """The test invoice, with an invoicing contact on the client."""
+        invoice = _make_invoice()
+        invoice.contract.client.invoicing_contact = Contact(
+            first_name="Jill", last_name="Layton", email="jill@central.example"
+        )
+        return invoice
+
+    @pytest.mark.parametrize("profile", ["EN16931", "EXTENDED", "BASIC", "MINIMUM"])
+    def test_the_client_is_the_buyer(self, profile):
+        """Every profile names the client, not the contact, and stays valid."""
+        buyer = _xml_group(serialize_zugferd_xml(self._invoice(), _make_user(), profile=profile), "BuyerTradeParty")
+        assert "<ram:Name>Central Services GmbH</ram:Name>" in buyer
+
+    @pytest.mark.parametrize("profile", ["EN16931", "EXTENDED"])
+    def test_the_invoicing_contact_is_the_contact_person(self, profile):
+        """BG-9 holds the contact's name and email."""
+        buyer = _xml_group(serialize_zugferd_xml(self._invoice(), _make_user(), profile=profile), "BuyerTradeParty")
+        contact = _xml_group(buyer.encode(), "DefinedTradeContact")
+        assert "<ram:PersonName>Jill Layton</ram:PersonName>" in contact
+        assert "<ram:URIID>jill@central.example</ram:URIID>" in contact
+
+    def test_no_contact_person_without_an_invoicing_contact(self):
+        """A client without an invoicing contact has no BG-9."""
+        xml = serialize_zugferd_xml(_make_invoice(), _make_user())
+        assert "DefinedTradeContact" not in _xml_group(xml, "BuyerTradeParty")
+
+    def test_the_address_is_the_one_the_pdf_prints(self):
+        """The contact's address wins over the client's, as in the templates."""
+        invoice = self._invoice()
+        client = invoice.contract.client
+        client.invoicing_contact.address = Address(
+            street="Ringstraße", number="3", postal_code="1010", city="Wien", country="Austria"
+        )
+        for client_address in (client.address, None):
+            client.address = client_address
+            buyer = _xml_group(serialize_zugferd_xml(invoice, _make_user()), "BuyerTradeParty")
+            assert "<ram:LineOne>Ringstraße 3</ram:LineOne>" in buyer
+            assert "<ram:CountryID>AT</ram:CountryID>" in buyer
 
 
 # -- Tax category "O" (outside the scope of tax) ------------------------------

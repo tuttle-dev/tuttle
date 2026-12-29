@@ -224,8 +224,10 @@ def missing_details(invoice: Invoice, user: User) -> Optional[str]:
     if not user.operating_country:
         corrections.append("Add your operating country.")
     client = invoice.contract.client
-    owner = f"{client.name}'" if client.name.endswith("s") else f"{client.name}'s"
-    for address, whose in ((user.address, "your"), (client.address, owner)):
+    contact = client.invoice_recipient_contact
+    name = contact.name if contact and contact.address and contact.name else client.name
+    owner = f"{name}'" if name.endswith("s") else f"{name}'s"
+    for address, whose in ((user.address, "your"), (client.invoice_recipient_address, owner)):
         if not address:
             continue
         country = (address.country or "").strip()
@@ -270,6 +272,8 @@ def build_zugferd_document(
     doc.header.issue_date_time = invoice.date
 
     is_minimum = profile == "MINIMUM"
+    # BASIC and MINIMUM have no place for a party's contact (BG-6, BG-9).
+    has_contacts = profile not in ("BASIC", "MINIMUM")
     # BR-O-11/12: category O never coexists with another category on one invoice.
     outside_scope = invoice.is_outside_scope
 
@@ -302,8 +306,16 @@ def build_zugferd_document(
         doc.trade.agreement.seller.electronic_address.uri_ID = ("EM", user.email)
 
     # -- Buyer (Client) -------------------------------------------------------
-    doc.trade.agreement.buyer.name = client.invoice_recipient_name
-    buyer_address = client.address
+    # As on the PDF: the client is the buyer, and the invoicing contact is only
+    # its contact person, though the invoice may go to the contact's address.
+    doc.trade.agreement.buyer.name = client.name
+    buyer_contact = client.invoice_recipient_contact
+    if has_contacts and buyer_contact:
+        if buyer_contact.name:
+            doc.trade.agreement.buyer.contact.person_name = buyer_contact.name
+        if buyer_contact.email:
+            doc.trade.agreement.buyer.contact.email.address = buyer_contact.email
+    buyer_address = client.invoice_recipient_address
     if buyer_address:
         if not is_minimum:
             doc.trade.agreement.buyer.address.line_one = f"{buyer_address.street} {buyer_address.number}".strip()
