@@ -1,0 +1,38 @@
+name: Packaging Gate
+
+# The required check of the merge queue: passes only if the app was packaged on
+# every platform (pack-electron.yml). If GitHub had no free machine for a job,
+# which happens on macOS, it runs that job again, up to four attempts in total.
+#
+# This is a workflow of its own because a run must have ended before its jobs can
+# run again. Running the same job again replaces its result. A job for each
+# attempt would leave a red mark on main although a later attempt succeeded.
+#
+# Four attempts can take over two hours: the time limit of the merge queue
+# (repository settings, rulesets) has to allow for that.
+
+on:
+  push:
+    tags:
+      - "v*"
+  merge_group:
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  # On pull requests, the job of the same name in core-smoke.yml reports the check.
+  gate:
+    name: Core smoke gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 175
+    steps:
+    - uses: actions/checkout@v6
+      with:
+        sparse-checkout: .github/scripts
+        persist-credentials: false
+    - name: Verify that the app was packaged on every platform
+      uses: actions/github-script@v7
+      with:
+        script: await require('./.github/scripts/packaging-gate.js').run({ github, context, core });
