@@ -10,6 +10,9 @@ name: Core Smoke Test
 # "Core smoke gate" is a required check. A required check must also report on
 # the PR itself, or the PR can never enter the queue, so on pull requests the
 # gate passes without building; the smoke builds run only in the queue.
+#
+# GitHub cancels a job if it finds no free machine within 15 minutes, which
+# happens on macOS. So macOS has a job of its own, with a second attempt.
 
 on:
   pull_request:
@@ -32,8 +35,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-latest
-            platform: macos-arm64
           - os: windows-latest
             platform: windows
           - os: ubuntu-latest
@@ -41,7 +42,7 @@ jobs:
           - os: ubuntu-24.04-arm
             platform: linux-arm64
 
-    steps:
+    steps: &smoke-steps
     - uses: actions/checkout@v6
     - name: Install uv
       uses: astral-sh/setup-uv@v7
@@ -63,12 +64,28 @@ jobs:
     - name: Smoke-test core (every domain bundled)
       run: uv run python scripts/smoke_core.py
 
+  smoke-macos:
+    name: smoke (macos-arm64)
+    if: github.event_name == 'merge_group'
+    runs-on: macos-latest
+    steps: *smoke-steps
+
+  # Only if GitHub had no machine. It reports that as "abandoned", which it does
+  # not document. A build that fails or is cancelled is not repeated.
+  # On macos-15, which has machines of its own and builds the released app.
+  smoke-macos-second:
+    name: smoke (macos-arm64, second attempt)
+    needs: smoke-macos
+    if: always() && github.event_name == 'merge_group' && needs.smoke-macos.result == 'abandoned'
+    runs-on: macos-15
+    steps: *smoke-steps
+
   # Single aggregated status so branch protection needs only ONE required check
   # name regardless of how many platforms the matrix grows to.
   gate:
     name: Core smoke gate
     if: always()
-    needs: smoke
+    needs: [smoke, smoke-macos, smoke-macos-second]
     runs-on: ubuntu-latest
     steps:
     - name: Verify all smoke jobs passed
@@ -77,8 +94,13 @@ jobs:
           echo "The core smoke test runs in the merge queue."
           exit 0
         fi
-        if [ "${{ needs.smoke.result }}" != "success" ]; then
-          echo "Core smoke test failed on at least one platform."
+        macos="${{ needs.smoke-macos.result }}"
+        if [ "$macos" = "abandoned" ]; then
+          macos="${{ needs.smoke-macos-second.result }}"
+        fi
+        echo "macOS: $macos, other platforms: ${{ needs.smoke.result }}"
+        if [ "$macos" != "success" ] || [ "${{ needs.smoke.result }}" != "success" ]; then
+          echo "Core smoke test did not pass on at least one platform."
           exit 1
         fi
         echo "All platforms passed the core smoke test."
