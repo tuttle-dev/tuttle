@@ -11,7 +11,9 @@ from decimal import Decimal
 import pytest
 from sqlmodel import Session, SQLModel, create_engine
 
+from tuttle import rendering
 from tuttle.app.core.abstractions import SQLModelDataSourceMixin
+from tuttle.app.core.intent_result import IntentResult
 from tuttle.app.invoicing.intent import InvoicingIntent
 from tuttle.model import Address, Client, Contract, Invoice, PaymentMilestone, Project, User
 from tuttle.time import ContractType, Cycle
@@ -121,6 +123,56 @@ class TestCancellingASettledDeposit:
         _ok(intent.toggle_cancelled(deposit.id))
 
         assert not _load(intent, deposit).cancelled
+
+
+class TestACancelledDepositIsNotDeducted:
+    """A cancelled final invoice lets go of its deposits, and can be restored without them."""
+
+    def test_when_the_final_invoice_is_restored(self, settlement):
+        intent, (cancelled, live), final = settlement
+        _ok(intent.toggle_cancelled(final.id))
+        _ok(intent.toggle_cancelled(cancelled.id))
+
+        _ok(intent.toggle_cancelled(final.id))
+
+        restored = _load(intent, final)
+        assert [d["invoice_number"] for d in restored.deposit_deductions] == [live.number]
+        # 11,900 gross less the one deposit of 4,760 still owed.
+        assert restored.remaining_balance == Decimal("7140.00")
+
+    def test_until_it_is_restored_too(self, settlement):
+        intent, (deposit, _), final = settlement
+        for invoice in (final, deposit, final, deposit):
+            _ok(intent.toggle_cancelled(invoice.id))
+
+        assert _load(intent, final).remaining_balance == Decimal("2380.00")
+
+    def test_and_the_documents_that_deducted_it_are_rendered_again(self, settlement, monkeypatch):
+        intent, (deposit, _), final = settlement
+        _ok(intent.create_reminder(final.id, DATE, DATE + datetime.timedelta(days=14)))
+        _ok(intent.toggle_cancelled(final.id))
+        monkeypatch.setattr(
+            intent._preferences_intent,
+            "get_include_qr_code",
+            lambda: IntentResult(was_intent_successful=True, data=True),
+        )
+        rendered, reminder_options = [], []
+
+        def _render_invoice(invoice, **options):
+            rendered.append((invoice.document_type, invoice.remaining_balance))
+            if invoice.is_reminder:
+                reminder_options.append(options)
+
+        monkeypatch.setattr(rendering, "render_invoice", _render_invoice)
+
+        _ok(intent.toggle_cancelled(deposit.id))
+        assert rendered == [("final", Decimal("7140.00")), ("reminder", Decimal("7140.00"))]
+
+        rendered.clear()
+        _ok(intent.toggle_cancelled(deposit.id))
+        assert rendered == [("final", Decimal("2380.00")), ("reminder", Decimal("2380.00"))]
+        # A reminder keeps the payment QR code it was created with.
+        assert all(options["include_qr_code"] for options in reminder_options)
 
 
 class TestPayingTheFinalInvoice:
