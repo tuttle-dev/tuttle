@@ -12,6 +12,7 @@ const DAY = 24 * HOUR;
 const CONTRIBUTOR = { days: 7, text: '1 week' };
 const AUTOMATED_ACCOUNT = { days: 2, text: '2 days' };
 const BOT = 'github-actions[bot]';
+const GATE = 'Core smoke gate'; // the required check that only sums up other jobs
 // More than this in one day looks like a mistake of the bot, so it closes none.
 const MAX_CLOSED_PER_DAY = 5;
 // The rules for automated accounts apply to this bot, too.
@@ -64,8 +65,8 @@ function advice(docs) {
     'TypeScript type-check': `Fix the type errors that \`cd ui && npx tsc --noEmit\` shows. ${later}`,
     'Test the UI with node:test': `Fix the failing UI tests: \`cd ui && npm test\`. ${later}`,
     'Test with pytest': 'Fix the failing Python tests: `uv run pytest`.',
-    'Build Python core (PyInstaller)': 'Fix the build of the Python core: `just build-core`.',
-    'Smoke-test core (every domain bundled)': 'Fix what the smoke test of the bundled core reports: `just build-core smoke-core`.',
+    'Build Python core (PyInstaller)': 'Fix the build of the Python core: `uv sync --group build && just build-core`.',
+    'Smoke-test core (every domain bundled)': 'Fix what the smoke test of the bundled core reports: `uv sync --group build && just build-core smoke-core`.',
   };
 }
 
@@ -76,9 +77,14 @@ function adviceFor(check, known) {
   return key && known[key];
 }
 
-/** The to-do item for a failed check. Its name and output are never copied. */
-function checkItem(check, known) {
-  return `${adviceFor(check, known) ?? 'Find out why this check fails.'} ([log](${check.url}))`;
+/** The to-do items for failed checks, one for each thing to fix. Their names and output are never copied. */
+function checkItems(checks, known) {
+  const logs = new Map();
+  for (const check of checks) {
+    const text = adviceFor(check, known) ?? 'Find out why this check fails.';
+    logs.set(text, [...(logs.get(text) ?? []), `[log](${check.url})`]);
+  }
+  return [...logs].map(([text, links]) => `${text} (${links.join(', ')})`);
 }
 
 /** What the author has to do before the pull request can be merged, or null while the checks have not finished. */
@@ -107,11 +113,11 @@ function todoItems(pr, docs) {
   const known = advice(docs);
   for (const suite of suites.filter((s) => failed(s.conclusion))) {
     // The gate only sums up the other jobs of its workflow.
-    const checks = suite.checkRuns.nodes.filter((check) => failed(check.conclusion) && check.name !== 'Core smoke gate');
+    const checks = suite.checkRuns.nodes.filter((check) => failed(check.conclusion) && check.name !== GATE);
     // GitHub had no machine for a job.
     if (checks.length === 0 && suite.checkRuns.nodes.some((check) => check.conclusion === 'CANCELLED')) continue;
     if (checks.length === 0) items.push(`Find out why a check fails. ([checks](${pr.url}/checks))`);
-    items.push(...checks.map((check) => checkItem(check, known)));
+    items.push(...checkItems(checks, known));
   }
   return items;
 }
@@ -134,20 +140,17 @@ function todoComment(pr, items) {
   ].join('\n') + SIGNATURE;
 }
 
-/**
- * The jobs that made the merge queue give up. A required check may only sum up
- * other jobs, as "Core smoke gate" does for the packaging. Then those count.
- */
+/** The jobs that made the merge queue give up: the required checks, and for the gate the packaging jobs that it sums up. */
 function queueCulprits(commit) {
-  const bad = (check) => check.conclusion && !['SUCCESS', 'SKIPPED', 'NEUTRAL'].includes(check.conclusion);
   const suites = commit?.checkSuites.nodes ?? [];
-  const packaging = suites.filter((suite) => suite.workflowRun?.workflow.name === 'Pack Electron App');
+  const bad = (suite) => suite.checkRuns.nodes.filter((check) => check.conclusion && !['SUCCESS', 'SKIPPED', 'NEUTRAL'].includes(check.conclusion));
+  // The packaging is a workflow of its own, see packaging-gate.yml.
+  const packaging = suites.filter((suite) => suite.workflowRun?.workflow.name === 'Pack Electron App').flatMap(bad);
   return suites.flatMap((suite) => {
-    const checks = suite.checkRuns.nodes.filter(bad);
-    if (!checks.some((check) => check.isRequired)) return []; // did not stop the queue
-    const summedUp = checks.some((check) => check.name === 'Core smoke gate') ? packaging.flatMap((s) => s.checkRuns.nodes.filter(bad)) : [];
-    const jobs = [...checks, ...summedUp].filter((check) => !check.isRequired);
-    return jobs.length > 0 ? jobs : checks;
+    const required = bad(suite).filter((check) => check.isRequired);
+    if (!required.some((check) => check.name === GATE)) return required;
+    const jobs = [...bad(suite), ...packaging].filter((check) => check.name !== GATE);
+    return jobs.length > 0 ? jobs : required;
   });
 }
 
@@ -161,6 +164,7 @@ function queueComment(pr, docs) {
   if (pr.state !== 'OPEN' || removal?.__typename !== 'RemovedFromMergeQueueEvent') return null;
   if (removal.reason === 'merged' || removal.actor?.__typename !== 'Bot') return null;
 
+  // The queue merges into main, also if the pull request is stacked on another one.
   // Contributors can't use the queue, so only whoever added it is asked to do so again.
   const added = pr.timelineItems.nodes.findLast((e) => e.__typename === 'AddedToMergeQueueEvent')?.actor?.login ?? pr.author?.login;
   const author = pr.author?.__typename === 'User' ? pr.author.login : added;
@@ -171,7 +175,7 @@ function queueComment(pr, docs) {
     ...items.map((item) => `- ${item}`), ...(note ? ['', note] : []),
   ].join('\n') + SIGNATURE;
 
-  if (removal.reason === 'merge_conflict') return comment(author, [`Resolve the merge conflicts with \`${pr.baseRefName}\`.`, thenAgain]);
+  if (removal.reason === 'merge_conflict') return comment(author, ['Resolve the merge conflicts with `main`.', thenAgain]);
   if (removal.reason === 'stack_invalidated') {
     return comment(added, ['The queue removed a pull request that this one is stacked on. Add that one again first, then this one.']);
   }
@@ -180,13 +184,13 @@ function queueComment(pr, docs) {
   if (failed.length > 0) {
     const known = advice(docs);
     // The author fixes the tests and the smoke test, a maintainer what fails only when the app is packaged.
-    const forAuthor = failed.filter((check) => adviceFor(check, known));
+    const forAuthor = failed.filter((check) => adviceFor(check, known) || (check.isRequired && check.name !== GATE));
     if (forAuthor.length === 0) {
-      return comment(added, [...failed.map((check) => checkItem(check, known)), again],
+      return comment(added, [...checkItems(failed, known), again],
         'This is up to the maintainers: neither the tests nor the smoke test failed.');
     }
-    return comment(author, [...forAuthor.map((check) => checkItem(check, known)), thenAgain],
-      `The queue tests the change together with the current \`${pr.baseRefName}\`. To see the failure on the branch, merge \`${pr.baseRefName}\` into it.`);
+    return comment(author, [...checkItems(forAuthor, known), thenAgain],
+      'The queue tests the change together with the current `main`. To see the failure on the branch, merge `main` into it.');
   }
   const noRunner = culprits.find((check) => check.annotations.nodes.some((a) => a.message.includes('not acquired by Runner')));
   if (noRunner) {
@@ -276,7 +280,7 @@ const PULL_REQUEST = `query ($owner: String!, $repo: String!, $number: Int!) {
 const QUEUE_REMOVAL = `query ($owner: String!, $repo: String!, $number: Int!) {
   repository(owner: $owner, name: $repo) {
     pullRequest(number: $number) {
-      number state baseRefName
+      number state
       author { login __typename }
       timelineItems(last: 2, itemTypes: [ADDED_TO_MERGE_QUEUE_EVENT, REMOVED_FROM_MERGE_QUEUE_EVENT]) { nodes {
         __typename
