@@ -6,7 +6,7 @@ Contributions are welcome: bug reports, ideas, code and documentation.
 
 [Open an issue](https://github.com/tuttle-dev/tuttle/issues).
 
--   **Bug:** your operating system and its version, the version of Tuttle, and the steps to reproduce it.
+-   **Bug:** your operating system and its version, details of your setup that might help, and the steps to reproduce it.
 -   **Feature:** how it would work, with a scope as narrow as possible.
 
 # Find Something to Work On
@@ -131,4 +131,4 @@ The core has three layers. Each one uses only the layers below it:
 | Intents | `tuttle/app/<domain>/intent.py` | Validate input, apply the business rules and return an `IntentResult`. They may use other intents |
 | Data | `tuttle/model.py`, `data_source.py` of some domains | Define the entities and how they are stored |
 
-The rules in [`.ai/rules/`](/.ai/rules) cover details such as database migrations, translations and dialogs. They hold for all contributions.
+[`.ai/rules/`](/.ai/rules) describes details such as database migrations, translations and dialogs.
