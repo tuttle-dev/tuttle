@@ -273,6 +273,18 @@ def build_zugferd_document(
     # BR-O-11/12: category O never coexists with another category on one invoice.
     outside_scope = invoice.is_outside_scope
 
+    # -- Billing period (BG-14, BT-73/BT-74; not in MINIMUM) -------------------
+    dated_items = [item for item in invoice.items if item.start_date or item.end_date]
+    if not is_minimum and dated_items:
+        starts = [item.start_date for item in dated_items if item.start_date]
+        ends = [item.end_date for item in dated_items if item.end_date]
+        if starts or ends:
+            period = doc.trade.settlement.period
+            if starts:
+                period.start = min(starts)
+            if ends:
+                period.end = max(ends)
+
     # -- Seller (User) --------------------------------------------------------
     doc.trade.agreement.seller.name = user.name
     if user.address:
@@ -352,6 +364,13 @@ def build_zugferd_document(
             if category != TaxCategory.outside_scope.value:
                 li.settlement.trade_tax.rate_applicable_percent = _rate_to_percent(item.VAT_rate)
             li.settlement.monetary_summation.total_amount = _amount(item.subtotal)
+            # BG-26, BT-134/BT-135: the period this line bills for.
+            if item.start_date or item.end_date:
+                line_period = li.settlement.period
+                if item.start_date:
+                    line_period.start = item.start_date
+                if item.end_date:
+                    line_period.end = item.end_date
             doc.trade.items.add(li)
 
         # -- Tax summary ------------------------------------------------------
