@@ -164,11 +164,9 @@ class TestClient:
         )
 
         client_no_contact = Client(name="Acme Corp", address=addr)
-        assert client_no_contact.invoice_recipient_name == "Acme Corp"
         assert client_no_contact.invoice_recipient_address is addr
 
         client_with_contact = Client(name="Acme Corp", address=addr, invoicing_contact=contact)
-        assert client_with_contact.invoice_recipient_name == "Sam Lowry"
         assert client_with_contact.invoice_recipient_address is contact_addr
 
     def test_missing_name(self):

@@ -1,7 +1,8 @@
 name: Contribution Bot
 
 # Applies the rules of CONTRIBUTING.md to issues and pull requests: labels,
-# to-do lists, approval of CI runs and deadlines. The rules are in
+# to-do lists, approval of CI runs, deadlines and the reason why the merge queue
+# removed a pull request. The rules are in
 # .github/scripts/contribution-bot.js.
 #
 # It has a token with write access, so it only runs code of the default branch.
@@ -14,6 +15,8 @@ on:
   workflow_run:
     workflows: [Test, Core Smoke Test, PR Template Check, PR Conflict Check]
     types: [completed]
+  pull_request_target: # runs the code of the default branch, too
+    types: [dequeued]
   schedule:
     - cron: "*/15 * * * *" # labels, rejections and CI runs that wait for approval
     - cron: "0 7 * * *" # deadlines

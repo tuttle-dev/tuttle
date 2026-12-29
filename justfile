@@ -13,7 +13,20 @@ app      := electron / "release/mac-arm64/Tuttle.app"
 dev:
     #!/usr/bin/env bash
     set -euo pipefail
-    export TUTTLE_DATA_DIR="${TUTTLE_DATA_DIR:-$HOME/.tuttle-dev}"
+    data="$HOME/.tuttle-dev"
+    # The integration branch has migrations that main doesn't know, and main can't open a
+    # database that has seen them. So each state of that branch works on a fresh copy.
+    if [[ -z "${TUTTLE_DATA_DIR:-}" && "$(git branch --show-current)" == integration ]]; then
+        data="$HOME/.tuttle-integration"
+        state="$(git rev-parse HEAD)"
+        if [[ "$(cat "$data/.branch-state" 2>/dev/null)" != "$state" ]]; then
+            rm -rf "$data"
+            mkdir -p "$HOME/.tuttle-dev"
+            cp -R "$HOME/.tuttle-dev" "$data"
+            echo "$state" > "$data/.branch-state"
+        fi
+    fi
+    export TUTTLE_DATA_DIR="${TUTTLE_DATA_DIR:-$data}"
     cd "{{electron}}"
     npm run build
     VITE_DEV_SERVER_URL=http://localhost:5173 npx vite
@@ -23,6 +36,10 @@ dev:
 # Build the Python RPC core with PyInstaller
 build-core:
     uv run --no-sync python -m PyInstaller --clean --noconfirm "{{repo}}/tuttle-rpc.spec"
+
+# Build the macOS helper for calendars and contacts that ships inside Tuttle.app
+build-calendar-helper:
+    uv run --no-sync python "{{repo}}/scripts/build_calendar_helper.py"
 
 # Smoke-test the frozen core: verify every RPC domain is bundled
 smoke-core:
@@ -44,7 +61,7 @@ pack target="dir":
     codesign --force --deep --sign - "{{app}}"
 
 # Full build: core → renderer → package (pass "dmg" for .dmg)
-build target="dir": clean-app build-core smoke-core build-renderer (pack target)
+build target="dir": clean-app build-core smoke-core build-calendar-helper build-renderer (pack target)
     @echo "✓ {{electron}}/release/"
 
 # Create a beta .zip with an install script that strips quarantine
@@ -87,14 +104,11 @@ br: build run
 
 # ── Calendar helper (dev-mode workaround) ───────────────────────────────────
 
-# Build the TuttleCalendar.app helper and request calendar access.
-# This intentionally targets the real ~/.tuttle (not ~/.tuttle-dev):
-# the helper's macOS calendar permission grant is tied to that fixed
-# path, which is where the packaged app also looks for it.
+# Build the calendar helper for running from source and request calendar access.
+# The packaged app has a helper of its own.
 calendar-setup:
-    TUTTLE_DATA_DIR="$HOME/.tuttle" uv run --no-sync python -c "from tuttle.eventkit_bridge import _ensure_helper; _ensure_helper()"
-    open --wait-apps ~/.tuttle/TuttleCalendar.app --args request-access
-    @echo "Check System Settings → Privacy → Calendars for 'Tuttle Calendar'"
+    open --wait-apps "$(uv run --no-sync python -c 'from tuttle.macos_helper import helper_app; print(helper_app())')" --args request-access
+    @echo "Check System Settings → Privacy → Calendars for 'Tuttle'"
 
 # ── Test ─────────────────────────────────────────────────────────────────────
 
@@ -247,7 +261,7 @@ upgrade-pr:
     {
         echo "Upgrade of both lockfiles to the newest versions the declared ranges allow, opened by \`just upgrade-pr\`. \`just release\` runs it after every release, so the upgrade is tested and used for a whole cycle before it ships."
         echo
-        echo "The checks on this pull request test the result. Packaging is not built here: the core smoke test runs in the merge queue, and Pack Electron App runs on \`main\`."
+        echo "The checks on this pull request test the result. The app is not packaged here, but in the merge queue, on every platform."
         echo
         echo "This stays a draft until the checklist is completed with the new versions."
         echo
@@ -323,9 +337,10 @@ sync-data:
 # Afterwards opens the dependency upgrade pull request for the next release
 # (`just upgrade-pr`).
 #
-# Runs only on main, and only when main has everything origin/main has: the
-# version bump is committed and tagged locally before the push, so a release
-# from the wrong branch or a stale main leaves a tag behind that blocks the next try.
+# Runs only on main, and only when main is the same as origin/main: only what went
+# through the merge queue is released. And the version bump is committed and tagged
+# locally before the push, so a release from the wrong branch or a stale main
+# leaves a tag behind that blocks the next try.
 release part *flags="":
     #!/usr/bin/env bash
     set -euo pipefail
@@ -339,6 +354,13 @@ release part *flags="":
     if ! git merge-base --is-ancestor origin/main HEAD; then
         echo "Your main is missing commits from origin/main." >&2
         echo "Run: git pull" >&2
+        exit 1
+    fi
+    # Only what went through the merge queue is released.
+    if [[ -n "$(git log --oneline origin/main..HEAD)" ]]; then
+        echo "Your main has commits that are not on GitHub, so the merge queue has not tested them:" >&2
+        git log --oneline origin/main..HEAD >&2
+        echo "Open a pull request with them, then run: git switch main && git reset --keep origin/main" >&2
         exit 1
     fi
     dry_run=0

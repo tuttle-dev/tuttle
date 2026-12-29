@@ -1,8 +1,7 @@
 name: Test
 
+# Not on main: the merge queue has tested the same commit.
 on:
-  push:
-    branches: [ main, dev ]
   pull_request:
     branches: [ main, dev ]
   merge_group:

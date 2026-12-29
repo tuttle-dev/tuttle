@@ -18,6 +18,7 @@ from tuttle.model import (
     Address,
     BankAccount,
     Client,
+    Contact,
     Contract,
     Invoice,
     InvoiceItem,
@@ -261,7 +262,7 @@ class TestBuildZugferdDocument:
 
     @pytest.mark.parametrize(
         "profile",
-        ["EN16931", "EXTENDED", "BASIC", "MINIMUM"],
+        ["EN16931", "EXTENDED", "BASIC", "MINIMUM", "XRECHNUNG"],
     )
     def test_schema_validation_all_profiles(self, profile):
         """All profiles with bundled schemas must produce valid XML."""
@@ -269,14 +270,6 @@ class TestBuildZugferdDocument:
         invoice = _make_invoice()
         xml_bytes = serialize_zugferd_xml(invoice, user, profile=profile, validate=True)
         assert len(xml_bytes) > 0
-
-    def test_xrechnung_profile_serializes(self):
-        """XRECHNUNG has no bundled schema; verify it serializes without error."""
-        user = _make_user()
-        invoice = _make_invoice()
-        xml_bytes = serialize_zugferd_xml(invoice, user, profile="XRECHNUNG", validate=False)
-        assert len(xml_bytes) > 0
-        assert b"XRechnung" in xml_bytes
 
     def test_basic_profile_excludes_bic(self):
         """BASIC profile must not include BIC (issue #283 follow-up)."""
@@ -320,6 +313,123 @@ class TestBuildZugferdDocument:
         )
         augmented_size = pdf_path.stat().st_size
         assert augmented_size > original_size
+
+
+# -- Buyer: the recipient the PDF names ---------------------------------------
+
+
+def _xml_group(xml: bytes, tag: str) -> str:
+    """The first *tag* element of the XML, as text."""
+    return re.search(rf"<ram:{tag}>.*?</ram:{tag}>", xml.decode("utf-8"), re.S).group(0)
+
+
+class TestBuyer:
+    """The client is the buyer; its invoicing contact is only the contact person."""
+
+    @staticmethod
+    def _invoice() -> Invoice:
+        """The test invoice, with an invoicing contact on the client."""
+        invoice = _make_invoice()
+        invoice.contract.client.invoicing_contact = Contact(
+            first_name="Jill", last_name="Layton", email="jill@central.example"
+        )
+        return invoice
+
+    @pytest.mark.parametrize("profile", ["EN16931", "EXTENDED", "BASIC", "MINIMUM"])
+    def test_the_client_is_the_buyer(self, profile):
+        """Every profile names the client, not the contact, and stays valid."""
+        buyer = _xml_group(serialize_zugferd_xml(self._invoice(), _make_user(), profile=profile), "BuyerTradeParty")
+        assert "<ram:Name>Central Services GmbH</ram:Name>" in buyer
+
+    @pytest.mark.parametrize("profile", ["EN16931", "EXTENDED"])
+    def test_the_invoicing_contact_is_the_contact_person(self, profile):
+        """BG-9 holds the contact's name and email."""
+        buyer = _xml_group(serialize_zugferd_xml(self._invoice(), _make_user(), profile=profile), "BuyerTradeParty")
+        contact = _xml_group(buyer.encode(), "DefinedTradeContact")
+        assert "<ram:PersonName>Jill Layton</ram:PersonName>" in contact
+        assert "<ram:URIID>jill@central.example</ram:URIID>" in contact
+
+    def test_no_contact_person_without_an_invoicing_contact(self):
+        """A client without an invoicing contact has no BG-9."""
+        xml = serialize_zugferd_xml(_make_invoice(), _make_user())
+        assert "DefinedTradeContact" not in _xml_group(xml, "BuyerTradeParty")
+
+    def test_the_address_is_the_one_the_pdf_prints(self):
+        """The contact's address wins over the client's, as in the templates."""
+        invoice = self._invoice()
+        client = invoice.contract.client
+        client.invoicing_contact.address = Address(
+            street="Ringstraße", number="3", postal_code="1010", city="Wien", country="Austria"
+        )
+        for client_address in (client.address, None):
+            client.address = client_address
+            buyer = _xml_group(serialize_zugferd_xml(invoice, _make_user()), "BuyerTradeParty")
+            assert "<ram:LineOne>Ringstraße 3</ram:LineOne>" in buyer
+            assert "<ram:CountryID>AT</ram:CountryID>" in buyer
+
+
+# -- Period of the work: BG-14 and BG-26 --------------------------------------
+
+
+class TestPeriod:
+    """The XML says when the work was done, as the Date column of the PDF does."""
+
+    @staticmethod
+    def _periods(xml: bytes) -> list[tuple[str, str]]:
+        """Start and end of every billing period in document order: the lines, then the invoice."""
+        groups = re.findall(r"<ram:BillingSpecifiedPeriod>.*?</ram:BillingSpecifiedPeriod>", xml.decode("utf-8"), re.S)
+        return [tuple(re.findall(r'format="102">(\d{8})<', group)) for group in groups]
+
+    @pytest.mark.parametrize("profile", ["EN16931", "EXTENDED", "BASIC"])
+    def test_each_line_and_the_invoice_have_their_period(self, profile):
+        """The invoice's period runs from the first line's start to the last line's end."""
+        assert self._periods(serialize_zugferd_xml(_make_invoice(), _make_user(), profile=profile)) == [
+            ("20240101", "20240131"),
+            ("20240201", "20240229"),
+            ("20240101", "20240229"),
+        ]
+
+    def test_a_line_without_dates_has_no_period(self):
+        """A lump sum has no dates; the invoice's period then covers the other lines."""
+        invoice = _make_invoice()
+        invoice.items[1].start_date = invoice.items[1].end_date = None
+        assert self._periods(serialize_zugferd_xml(invoice, _make_user())) == [
+            ("20240101", "20240131"),
+            ("20240101", "20240131"),
+        ]
+
+    def test_no_period_when_no_line_has_dates(self):
+        """Nothing is guessed when the invoice states no dates."""
+        invoice = _make_invoice()
+        for item in invoice.items:
+            item.start_date = item.end_date = None
+        assert self._periods(serialize_zugferd_xml(invoice, _make_user())) == []
+
+
+# -- Seller identifier: BT-29 -------------------------------------------------
+
+
+class TestSellerIdentifier:
+    """EN16931 BR-CO-26: the tax number under scheme FC does not identify the seller."""
+
+    @pytest.mark.parametrize("profile", ["EN16931", "EXTENDED", "BASIC", "MINIMUM"])
+    @pytest.mark.parametrize("outside_scope", [False, True])
+    def test_the_tax_number_identifies_a_seller_without_a_vat_number(self, outside_scope, profile):
+        """Without a VAT number, or outside the scope of VAT, BT-29 is the tax number. MINIMUM has no BT-29."""
+        user = _make_user()
+        user.tax_number = "21/815/08150"
+        if not outside_scope:
+            user.VAT_number = None
+        invoice = _make_outside_scope_invoice() if outside_scope else _make_invoice()
+        seller = _xml_group(serialize_zugferd_xml(invoice, user, profile=profile), "SellerTradeParty")
+        assert ("<ram:ID>21/815/08150</ram:ID>" in seller) == (profile != "MINIMUM")
+        assert '<ram:ID schemeID="FC">21/815/08150</ram:ID>' in seller
+
+    def test_a_vat_number_needs_no_other_identifier(self):
+        """The VAT number already identifies the seller."""
+        user = _make_user()
+        user.tax_number = "21/815/08150"
+        assert "21/815/08150" not in _xml_group(serialize_zugferd_xml(_make_invoice(), user), "SellerTradeParty")
 
 
 # -- Tax category "O" (outside the scope of tax) ------------------------------

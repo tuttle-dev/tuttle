@@ -62,6 +62,17 @@ export function InvoiceDetail({ invoice, allInvoices, onToggleSent, onTogglePaid
   const [reminderDialogOpen, setReminderDialogOpen] = useState(false);
   const [paidDateError, setPaidDateError] = useState("");
 
+  // The total in the user's primary currency; null when the invoice is already in it.
+  const [conversion, setConversion] = useState<{ rate: string; total: string } | null>(null);
+  useEffect(() => {
+    let current = true;
+    setConversion(null);
+    rpc<{ rate: string; total: string } | null>("invoicing.get_conversion", { id: invoice.id }).then((res) => {
+      if (current && res.ok) setConversion(res.data);
+    });
+    return () => { current = false; };
+  }, [invoice.id, invoice.total, invoice.date]);
+
   async function changePaidDate(paidDate: string) {
     if (!paidDate) return;
     setPaidDateError("");
@@ -316,12 +327,11 @@ export function InvoiceDetail({ invoice, allInvoices, onToggleSent, onTogglePaid
               <DRow icon={<FileText size={14} />} label="Contract" value={deepStr(invoice, "contract.title") || "—"} />
               <DRow icon={<Banknote size={14} />} label="Currency" value={str(invoice, "currency") || "EUR"} />
               <DRow icon={<Receipt size={14} />} label="Tax" value={taxTreatment(invoiceTaxCategory, invoiceVatRate)} />
-              {/* Only shown when the invoice currency differs from the primary one. */}
-              {str(invoice, "fx_rate_formatted") && (
-                <DRow icon={<Banknote size={14} />} label="Exchange rate" value={str(invoice, "fx_rate_formatted")} />
-              )}
-              {str(invoice, "total_primary_formatted") && (
-                <DRow icon={<Banknote size={14} />} label="Converted total" value={str(invoice, "total_primary_formatted")} />
+              {conversion && (
+                <>
+                  <DRow icon={<Banknote size={14} />} label="Exchange rate" value={conversion.rate} />
+                  <DRow icon={<Banknote size={14} />} label="Converted total" value={conversion.total} />
+                </>
               )}
               {isRem && num(invoice, "reminder_fee") > 0 && (
                 <DRow icon={<Banknote size={14} />} label="Reminder Fee" value={formatMoney(num(invoice, "reminder_fee"), str(invoice, "currency") || "EUR")} />

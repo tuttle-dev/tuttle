@@ -2,6 +2,7 @@
 // Started by .github/workflows/contribution-bot.yml.
 
 const TODO_MARKER = '<!-- pr-todo -->';
+const QUEUE_MARKER = '<!-- merge-queue -->';
 const AUTOMATED = 'automated';
 const UNDISCLOSED = 'undisclosed automation'; // set by maintainers only
 const STALE = 'stale';
@@ -11,6 +12,7 @@ const DAY = 24 * HOUR;
 const CONTRIBUTOR = { days: 7, text: '1 week' };
 const AUTOMATED_ACCOUNT = { days: 2, text: '2 days' };
 const BOT = 'github-actions[bot]';
+const GATE = 'Core smoke gate'; // the required check that only sums up other jobs
 // More than this in one day looks like a mistake of the bot, so it closes none.
 const MAX_CLOSED_PER_DAY = 5;
 // The rules for automated accounts apply to this bot, too.
@@ -63,7 +65,26 @@ function advice(docs) {
     'TypeScript type-check': `Fix the type errors that \`cd ui && npx tsc --noEmit\` shows. ${later}`,
     'Test the UI with node:test': `Fix the failing UI tests: \`cd ui && npm test\`. ${later}`,
     'Test with pytest': 'Fix the failing Python tests: `uv run pytest`.',
+    'Build Python core (PyInstaller)': 'Fix the build of the Python core: `uv sync --group build && just build-core`.',
+    'Smoke-test core (every domain bundled)': 'Fix what the smoke test of the bundled core reports: `uv sync --group build && just build-core smoke-core`.',
   };
+}
+
+/** The advice for a failed check, by its name or by the step it failed at, if there is any. */
+function adviceFor(check, known) {
+  const step = check.steps.nodes.find((s) => s.conclusion === 'FAILURE')?.name;
+  const key = [check.name, step].find((name) => Object.hasOwn(known, name));
+  return key && known[key];
+}
+
+/** The to-do items for failed checks, one for each thing to fix. Their names and output are never copied. */
+function checkItems(checks, known) {
+  const logs = new Map();
+  for (const check of checks) {
+    const text = adviceFor(check, known) ?? 'Find out why this check fails.';
+    logs.set(text, [...(logs.get(text) ?? []), `[log](${check.url})`]);
+  }
+  return [...logs].map(([text, links]) => `${text} (${links.join(', ')})`);
 }
 
 /** What the author has to do before the pull request can be merged, or null while the checks have not finished. */
@@ -91,13 +112,12 @@ function todoItems(pr, docs) {
   if (conflicts) items.push(`Resolve the merge conflicts with \`${pr.baseRefName}\`.`);
   const known = advice(docs);
   for (const suite of suites.filter((s) => failed(s.conclusion))) {
-    const checks = suite.checkRuns.nodes.filter((check) => failed(check.conclusion));
+    // The gate only sums up the other jobs of its workflow.
+    const checks = suite.checkRuns.nodes.filter((check) => failed(check.conclusion) && check.name !== GATE);
+    // GitHub had no machine for a job. A second attempt may have passed, but the workflow counts as failed.
+    if (checks.length === 0 && suite.checkRuns.nodes.some((check) => check.conclusion === 'CANCELLED')) continue;
     if (checks.length === 0) items.push(`Find out why a check fails. ([checks](${pr.url}/checks))`);
-    for (const check of checks) {
-      const step = check.steps.nodes.find((s) => s.conclusion === 'FAILURE')?.name;
-      const key = [check.name, step].find((name) => Object.hasOwn(known, name));
-      items.push(`${key ? known[key] : 'Find out why this check fails.'} ([log](${check.url}))`);
-    }
+    items.push(...checkItems(checks, known));
   }
   return items;
 }
@@ -108,7 +128,7 @@ const limitFor = (pr) => (hasLabel(pr, AUTOMATED) || disclosure(pr.body) ? AUTOM
 
 /** The comment with the to-do list. */
 function todoComment(pr, items) {
-  if (items.length === 0) return `${TODO_MARKER}\nAll checks pass now. Nothing is left to do before the review.${SIGNATURE}`;
+  if (items.length === 0) return `${TODO_MARKER}\nNothing is left to do before the review.${SIGNATURE}`;
   return [
     TODO_MARKER,
     `@${pr.author.login}, to get this pull request ready to merge:`,
@@ -118,6 +138,63 @@ function todoComment(pr, items) {
     'This list is updated when the checks have run again.' +
       (byMaintainer(pr) ? '' : ` Please push or reply within ${limitFor(pr).text}.`),
   ].join('\n') + SIGNATURE;
+}
+
+/** The jobs that made the merge queue give up: the required checks, and for the gate the jobs that it sums up. */
+function queueCulprits(commit) {
+  const bad = (check) => check.conclusion && !['SUCCESS', 'SKIPPED', 'NEUTRAL'].includes(check.conclusion);
+  return (commit?.checkSuites.nodes ?? []).flatMap((suite) => {
+    const checks = suite.checkRuns.nodes.filter(bad);
+    const required = checks.filter((check) => check.isRequired);
+    if (!required.some((check) => check.name === GATE)) return required;
+    return checks.length > 1 ? checks.filter((check) => check.name !== GATE) : checks;
+  });
+}
+
+/**
+ * The comment that says why the merge queue removed a pull request and what to
+ * do now, or null if there is nothing to say: it was merged, is in the queue
+ * again, or somebody took it out by hand.
+ */
+function queueComment(pr, docs) {
+  const removal = pr.timelineItems.nodes.at(-1);
+  if (pr.state !== 'OPEN' || removal?.__typename !== 'RemovedFromMergeQueueEvent') return null;
+  if (removal.reason === 'merged' || removal.actor?.__typename !== 'Bot') return null;
+
+  // The queue merges into main, also if the pull request is stacked on another one.
+  // Contributors can't use the queue, so only whoever added it is asked to do so again.
+  const added = pr.timelineItems.nodes.findLast((e) => e.__typename === 'AddedToMergeQueueEvent')?.actor?.login ?? pr.author?.login;
+  const author = pr.author?.__typename === 'User' ? pr.author.login : added;
+  const again = 'Add the pull request to the queue again.';
+  const thenAgain = added === author ? 'Then add the pull request to the queue again.' : `Then @${added} can add the pull request to the queue again.`;
+  const comment = (login, items, note) => [
+    QUEUE_MARKER, `@${login}, the merge queue removed this pull request. To get it merged:`, '',
+    ...items.map((item) => `- ${item}`), ...(note ? ['', note] : []),
+  ].join('\n') + SIGNATURE;
+
+  if (removal.reason === 'merge_conflict') return comment(author, ['Resolve the merge conflicts with `main`.', thenAgain]);
+  if (removal.reason === 'stack_invalidated') {
+    return comment(added, ['The queue removed a pull request that this one is stacked on. Add that one again first, then this one.']);
+  }
+  const culprits = removal.reason === 'failed_checks' ? queueCulprits(removal.beforeCommit) : [];
+  const failed = culprits.filter((check) => ['FAILURE', 'TIMED_OUT'].includes(check.conclusion));
+  if (failed.length > 0) {
+    const known = advice(docs);
+    // The author fixes the tests and the smoke test, a maintainer what fails only when the app is packaged.
+    const forAuthor = failed.filter((check) => adviceFor(check, known) || (check.isRequired && check.name !== GATE));
+    if (forAuthor.length === 0) {
+      return comment(added, [...checkItems(failed, known), again],
+        'This is up to the maintainers: neither the tests nor the smoke test failed.');
+    }
+    return comment(author, [...checkItems(forAuthor, known), thenAgain],
+      'The queue tests the change together with the current `main`. To see the failure on the branch, merge `main` into it.');
+  }
+  const noRunner = culprits.find((check) => check.annotations.nodes.some((a) => a.message.includes('not acquired by Runner')));
+  if (noRunner) {
+    return comment(added, [`${again} The change is not the cause: GitHub had no free machine to run a check. ([log](${noRunner.url}))`]);
+  }
+  if (culprits.length > 0) return comment(added, [`${again} A check was cancelled before it had a result. ([log](${culprits[0].url}))`]);
+  return comment(added, [`Find out why. GitHub only gives the reason \`${removal.reason}\`.`, again]);
 }
 
 /**
@@ -192,6 +269,27 @@ const PULL_REQUEST = `query ($owner: String!, $repo: String!, $number: Int!) {
           } }
         } }
       } } }
+    }
+  }
+}`;
+
+// The last two events are the latest removal and how the pull request got into the queue.
+const QUEUE_REMOVAL = `query ($owner: String!, $repo: String!, $number: Int!) {
+  repository(owner: $owner, name: $repo) {
+    pullRequest(number: $number) {
+      number state
+      author { login __typename }
+      timelineItems(last: 2, itemTypes: [ADDED_TO_MERGE_QUEUE_EVENT, REMOVED_FROM_MERGE_QUEUE_EVENT]) { nodes {
+        __typename
+        ... on AddedToMergeQueueEvent { actor { login } }
+        ... on RemovedFromMergeQueueEvent { createdAt reason actor { __typename } beforeCommit {
+          checkSuites(last: 30) { nodes { checkRuns(first: 20, filterBy: { checkType: LATEST }) { nodes {
+            name conclusion url isRequired(pullRequestNumber: $number)
+            annotations(first: 10) { nodes { message } }
+            steps(first: 30) { nodes { name conclusion } }
+          } } } }
+        } }
+      } }
     }
   }
 }`;
@@ -273,10 +371,23 @@ async function run({ github, context, core, now = Date.now() }) {
     if (pr) await updateTodo(pr, await commentsOf(number));
   }
 
-  /** Repair lists that missed an event, and apply the deadlines. */
+  /** Say once why the merge queue removed a pull request. A new comment, so that GitHub notifies about it. */
+  async function explainRemoval({ number }) {
+    const { repository } = await github.graphql(QUEUE_REMOVAL, { ...repo, number });
+    const body = queueComment(repository.pullRequest, docs);
+    if (!body) return;
+    const { createdAt } = repository.pullRequest.timelineItems.nodes.at(-1);
+    const said = (c) => c.user?.login === BOT && c.body?.startsWith(QUEUE_MARKER) && Date.parse(c.created_at) >= Date.parse(createdAt);
+    if ((await commentsOf(number)).some(said)) return;
+    await act(`#${number}: say why the merge queue removed it\n${body}`, () => rest.issues.createComment({ ...repo, issue_number: number, body }));
+  }
+
+  /** Repair what missed an event, and apply the deadlines. */
   async function daily() {
     const overdue = [];
-    await each(await list(rest.pulls.list, { state: 'open' }), async ({ number }) => {
+    const open = await list(rest.pulls.list, { state: 'open' });
+    await each(open, explainRemoval);
+    await each(open, async ({ number }) => {
       const pr = await load(number);
       if (!pr) return;
       const comments = await commentsOf(number);
@@ -342,7 +453,9 @@ async function run({ github, context, core, now = Date.now() }) {
   }
 
   const finished = payload.workflow_run;
-  if (finished?.event === 'pull_request') {
+  if (payload.action === 'dequeued') {
+    await each([payload.pull_request], explainRemoval);
+  } else if (finished?.event === 'pull_request') {
     if (!finished.head_repository) return; // the fork was deleted
     // The event does not name the pull request if it comes from a fork.
     const { data: prs } = await rest.pulls.list({
@@ -363,4 +476,4 @@ async function run({ github, context, core, now = Date.now() }) {
   if (failures > 0) core.setFailed(`${failures} could not be handled, see above.`);
 }
 
-module.exports = { run, disclosure, isSafeToRun, todoItems, todoComment, deadline };
+module.exports = { run, disclosure, isSafeToRun, todoItems, todoComment, queueComment, deadline };

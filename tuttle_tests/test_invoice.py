@@ -231,6 +231,35 @@ def test_generate_invoice_respects_hour_unit():
     assert invoice.sum == Decimal("400")
 
 
+@pytest.mark.parametrize(
+    ("begin", "end", "all_day"),
+    [
+        ("2022-01-31 00:00", "2022-02-01 00:00", True),
+        ("2022-01-31 22:00", "2022-02-01 02:00", False),
+    ],
+)
+def test_an_invoice_line_ends_on_the_last_day_worked(begin, end, all_day):
+    """An all-day entry ends at midnight of the next day, which is not a day that was worked."""
+    project = _build_project(TimeUnit.day, Decimal("500"), tag="#DayProj")
+    project.contract.charges = [
+        ContractCharge(description="Daily allowance", amount=Decimal("30"), basis=ChargeBasis.per_unit)
+    ]
+    last = _synthetic_timetracking_data(project.tag).iloc[:1].reset_index()
+    last["begin"], last["end"], last["all_day"] = pandas.Timestamp(begin), pandas.Timestamp(end), all_day
+    data = pandas.concat([_synthetic_timetracking_data(project.tag), last.set_index("begin")])
+
+    timesheet = timetracking.generate_timesheet(
+        timetracking_data=data,
+        project=project,
+        period_start=datetime.date(2022, 1, 1),
+        period_end=datetime.date(2022, 1, 31),
+    )
+    invoice = invoicing.generate_invoice(timesheets=[timesheet], contract=project.contract, project=project, number="DAY-002")
+
+    january = (datetime.date(2022, 1, 3), datetime.date(2022, 1, 31))
+    assert [(item.start_date, item.end_date) for item in invoice.items] == [january, january]
+
+
 def test_generate_invoice_respects_day_unit():
     """8h tracked on a day-rate contract (8h/workday) → quantity=1.0, subtotal=500.
 

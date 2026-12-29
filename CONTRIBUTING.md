@@ -1,74 +1,110 @@
 # Contributing
 
-Contributions are welcome, and they are greatly appreciated! Every
-little bit helps, and credit will always be given.
+Contributions are welcome: bug reports, ideas, code and documentation.
 
-You can contribute in many ways:
+# Report a Bug or Propose a Feature
 
-# Types of Contributions
+[Open an issue](https://github.com/tuttle-dev/tuttle/issues).
 
-## Report Bugs
+-   **Bug:** your operating system and its version, details of your setup that might help, and the steps to reproduce it.
+-   **Feature:** how it would work, with a scope as narrow as possible.
 
-Report bugs at <https://github.com/tuttle-dev/tuttle/issues>.
+# Find Something to Work On
 
-If you are reporting a bug, please include:
+Everyone can open a pull request for any issue. For a feature, the issue must describe the design first: where data is entered and what the app shows. If it doesn't, settle that in the issue.
 
--   Your operating system name and version.
--   Any details about your local setup that might be helpful in
-    troubleshooting.
--   Detailed steps to reproduce the bug.
+If an issue is assigned to you, open a draft PR within **7 days**. Otherwise you are unassigned, and you can ask to be assigned again.
 
-## Fix Bugs
+# Development Setup
 
-Look through the GitHub issues for bugs. Anything tagged with "bug"
-and "help wanted" is open to whoever wants to implement it.
+You need [uv](https://docs.astral.sh/uv/), which also installs Python, [just](https://github.com/casey/just) and Node.js 22.
 
-## Implement Features
+Fork the repository, then:
 
-Look through the GitHub issues for features. Anything tagged with
-"enhancement" and "help wanted" is open to whoever wants to
-implement it.
+```shell
+git clone git@github.com:<your-name>/tuttle.git
+cd tuttle
+just deps-all    # install all dependencies
+just precommit   # install the pre-commit hooks
+just dev         # start the app
+```
 
-Before you start, check that the issue describes the design: where
-data is entered and what the UI shows. If it doesn't, settle that in
-the issue first.
+| Command | What it does |
+|---|---|
+| `just dev` | Starts the app and reloads it when you change the UI |
+| `just test` | Runs all tests and type checks |
+| `just test tuttle_tests/test_model.py` | Runs the UI checks and one Python test file |
+| `just migrate "<msg>"` | Generates a database migration after a change of `tuttle/model.py` |
+| `just demo-reset` | Resets the demo data |
+| `just reset` | Deletes all development data |
 
-## Claiming Issues
+`just --list` shows the rest.
 
-When you're assigned to an issue, please open a draft PR within **7 days** to show progress. If no draft or open PR is submitted within that window, you will be un-assigned automatically so the issue is available for others. You can always request re-assignment if you need more time.
+**Your real data is safe.** Everything you run from the source code uses `~/.tuttle-dev`, not the `~/.tuttle` of the installed app. To test with a copy of your real data, run `just sync-data`.
 
-## Write Documentation
+# Pull Requests
 
-Tuttle could always use more documentation, whether as part of the
-official docs, in docstrings, or even on the web in blog posts,
-articles, and such.
+1. **Start from an issue.** If there is none, open one. Link it in the description: `Fixes #123`, or `Part of #123` if work remains.
+2. Make your change on a branch of your fork, with tests where they make sense.
+3. [Test it in the app](#test-in-the-app).
+4. Complete the [pre-flight checklist](#pre-flight-checklist) and open the PR.
 
-## Submit Feedback
+## Test in the App
 
-The best way to send feedback is to file an issue at
-<https://github.com/tuttle-dev/tuttle/issues>.
+Passing tests are not enough. Whatever you change, run the app from your branch with `just dev` and the demo data:
 
-If you are proposing a feature:
+-   **Your change shows in the app:** use it the way a user would.
+-   **It doesn't:** check that the app starts and its main views load.
 
--   Explain in detail how it would work.
--   Keep the scope as narrow as possible, to make it easier to
-    implement.
--   Remember that this is a volunteer-driven project, and that
-    contributions are welcome :)
+In the PR description, fill in **Tested in the app**: your steps and what you saw, with a screenshot or video if the change is visible. AI automation may do this if it operates the real app; [this skill](/.ai/skills/verify/SKILL.md) shows how.
 
-## AI and Automation
+## Pre-flight Checklist
+
+The [PR template](/.github/PULL_REQUEST_TEMPLATE.md) contains a checklist. **Do every item, then tick every item, before you open the PR or mark a draft as ready.** This also holds if you change only docs or CI.
+
+If an item starts with a condition that does not apply, such as "If my change touches the schema", just tick it. Don't change the text of the items; remarks go in the summary.
+
+## Checks
+
+Your PR is merged only if all of these pass:
+
+| Check | When | What it verifies | Who fixes it |
+|---|---|---|---|
+| `test (3.14)` | PR, merge queue | The test suite passes | You |
+| `Core smoke gate` | PR | The bundled Python core builds and starts on Windows and Linux | You |
+| `check-template` | PR | Every checklist item is there, unchanged and ticked | You |
+| `conflict-check` | PR | The branch has no merge conflicts with `main` | You |
+| Packaging | Merge queue | The app can be packaged on macOS, Windows and Linux | A maintainer |
+
+You don't have to keep your branch up to date with `main`, as long as there are no conflicts.
+
+## After You Open a Pull Request
+
+1. **The checks run.** For new contributors, a bot starts them, or a maintainer if CI, scripts, build files or dependencies are changed.
+2. **A bot comments what is left to do** and keeps the list up to date.
+3. **A maintainer reviews the PR.** Resolve all conversations.
+4. **A maintainer adds it to the merge queue**, which tests it together with the current `main` and merges it. If the queue removes it, the bot comments why and what to do.
+
+**Respond in time** when the list has open items or a review waits for your answer:
+
+| | Labeled `stale` after | Closed after |
+|---|---|---|
+| Contributors | 1 week | 1 more week |
+| Automated accounts | 2 days | 2 more days |
+
+A push or reply restarts the time. Drafts and maintainers are exempt. To continue after closing, ask there to reopen it.
+
+# AI and Automation
 
 AI tools and automated accounts are welcome, as long as someone answers for the work and automation is disclosed.
 
-### If You Use AI
+## If You Use AI
 
-You are responsible for what you submit:
-
--   Understand it, check it, and [test it in the app](#test-in-the-app). Unreviewed AI output may be rejected.
--   Say in the pull request description if AI helped significantly.
+-   You are responsible for what you submit: understand it and check it. Unreviewed AI output may be rejected.
+-   Say in the PR description if AI helped significantly.
 -   Write your own comments. Mark text that an AI wrote.
 
-### Automated Accounts
+## Automated Accounts
 
 An account is automated if it submits issues, pull requests or comments without a person approving each one. Every submission must contain this line:
 
@@ -80,211 +116,19 @@ Issues and pull requests with this line are labeled `automated`.
 
 **Hiding the automation is deceptive, and all submissions of the account are rejected.** A maintainer sets the label `undisclosed automation` on one of them, and a bot closes them all, including later ones.
 
-# Pull Request Guidelines
-
-## Start from an Issue
-
-Every pull request needs an issue. If there is none, open one first. Link it in the description: `Fixes #123`, or `Part of #123` if work remains.
-
-## Pre-flight Checklist
-
-The [PR template](/.github/PULL_REQUEST_TEMPLATE.md) contains a **pre-flight checklist**. Complete it **before** you open a PR, or before you mark a draft as ready for review. **A PR is accepted only with a completed checklist.** It is not a menu to choose from:
-
-1. Do every item, one after the other, also if your PR changes only docs or CI.
-2. Only a condition written in the item itself, such as "If my change touches the schema", can exempt you from its work. Check whether it applies to your change.
-3. Tick every item, also those whose condition does not apply. By ticking an item, you state that you did this.
-4. Change nothing else in the checklist. Remarks go in the summary.
-
-## Test in the App
-
-Tuttle is a desktop app, so every PR is tested in the running app, the way a user would use it. Passing unit tests are not enough.
-
-1. Run the app from your branch with `just dev` (see [Development Setup](#development-setup)) and use the demo data.
-2. Go to the view where a user meets your change and use it. If your change does not touch the app, check that it starts and its main views load. You can let AI automation do this if it operates the real app; [this skill](/.ai/skills/verify/SKILL.md) shows how.
-3. In the PR description, fill in **Tested in the app**: the steps you took and what you saw, with a screenshot or video if your change is visible in the app.
-
-## CI Checks
-
-Your PR must pass the following automated checks before it can be merged:
-
-| Check | What it verifies |
-|---|---|
-| `build (3.x)` | The test suite passes on each supported Python version |
-| `check-template` | Every item of the PR template's checklist is there, unchanged and ticked, whoever opened the PR |
-| `conflict-check` | The branch has no merge conflicts with `main` |
-
-In addition, the following rules are enforced on the `main` branch:
-
--   **At least one approving review** is required (the maintainer can bypass this for their own PRs).
--   **Stale reviews are dismissed** when new commits are pushed — reviewers must re-approve after changes.
--   **All review conversations must be resolved** before merging.
--   **The branch must be up-to-date with `main`**. If your branch falls behind, rebase or merge `main` into it.
-
-## After You Open a Pull Request
-
-1. **The checks run.** For new contributors, a bot starts them, or a maintainer if CI, scripts, build files or dependencies are changed.
-2. **A bot lists what is left to do** in a comment and keeps it up to date.
-3. **You respond in time** when the list has open items or a review waits for your answer:
-
-| | Labeled `stale` after | Closed after |
-|---|---|---|
-| Contributors | 1 week | 1 more week |
-| Automated accounts | 2 days | 2 more days |
-
-A push or reply restarts the time. Drafts and maintainers are exempt. To continue after closing, ask there to reopen it.
-
-# Get Started!
-
-Ready to contribute? Here's how to set up Tuttle for local development.
-
-## Prerequisites
-
--   Python (see `pyproject.toml` for the minimum version)
--   [uv](https://docs.astral.sh/uv/)
--   [just](https://github.com/casey/just) (task runner)
--   Node.js (see `ui/package.json` for the minimum version)
-
-## Development Setup
-
-1.  Fork the repo on GitHub.
-
-2.  Clone your fork locally:
-
-    ```shell
-    git clone git@github.com:your_name_here/tuttle.git
-    cd tuttle/
-    ```
-
-3.  Install all dependencies (Python + Node):
-
-    ```shell
-    just deps-all
-    ```
-
-4.  Install the pre-commit hooks:
-
-    ```shell
-    just precommit
-    ```
-
-5.  Create a branch for local development:
-
-    ```shell
-    git checkout -b name-of-your-bugfix-or-feature
-    ```
-
-6.  When you're done making changes, run the full test suite (Python tests + TypeScript type-check):
-
-    ```shell
-    just test
-    ```
-
-7.  Commit your changes and push your branch to GitHub:
-
-    ```shell
-    git add .
-    git commit -m "Your detailed description of your changes."
-    git push origin name-of-your-bugfix-or-feature
-    ```
-
-8.  Submit a pull request through the GitHub website.
-
-## Key `just` Commands
-
-Run `just --list` to see all available tasks. Here are the most important ones:
-
-| Command | Description |
-|---|---|
-| `just dev` | Start the Electron app in dev mode (hot reload) |
-| `just test` | Run the full test suite (Python + TypeScript type-check) |
-| `just deps-all` | Install/sync all dependencies (Python + Node) |
-| `just upgrade` | Upgrade both lockfiles locally and install the result |
-| `just upgrade-pr` | Open a pull request that upgrades both lockfiles (`just release` does this after each release) |
-| `just precommit` | Install the pre-commit hooks |
-| `just build` | Full production build (PyInstaller + Electron) |
-| `just migrate "<msg>"` | Generate an Alembic migration from model changes |
-| `just sync-data` | Copy production data into the dev directory for testing |
-| `just reset` | Wipe the dev data directory and start fresh |
-
-## Running the App
-
-Start the Electron app in development mode. The Python RPC core is
-spawned automatically:
-
-```shell
-just dev
-```
-
-### Dev vs production data
-
-`~/.tuttle-dev/` is the default data directory for anything run from
-this source checkout — `just dev`, `uv run python -m tuttle.rpc_server`,
-one-off `uv run python -c "..."` snippets, an unpackaged dev build of
-Electron launched some other way, all of it. This is enforced in
-`tuttle/data_dir.py` itself (only a PyInstaller-*frozen* build defaults
-to the real `~/.tuttle`), so it holds even if `TUTTLE_DATA_DIR` never
-gets set. To test with your real data, copy it once *on purpose*:
-
-```shell
-just sync-data   # one-way copy ~/.tuttle → ~/.tuttle-dev
-```
-
-The dev app will auto-migrate the copies to the current schema on next
-launch. Use `just reset` to wipe the dev data directory.
-
-# Tips
-
-To run a subset of tests:
-
-```shell
-just test tuttle_tests/test_model.py
-```
-
-To run a specific test:
-
-```shell
-just test tuttle_tests/test_model.py::TestContract::test_valid_instantiation
-```
-
 # Architecture
 
-Tuttle is a desktop application with a Python core and an Electron UI shell.
+Tuttle is a desktop app with two parts, which talk to each other through JSON-RPC over stdio:
 
-- **Python core** (`tuttle/`): Business logic, data models, invoicing, tax calculations, and a JSON-RPC server (`tuttle/rpc_server.py`) that exposes the core as a stdio service.
-- **Electron shell** (`ui/`): React + TypeScript desktop UI that communicates with the Python core via JSON-RPC over stdio.
+-   **UI** (`ui/`): Electron, React and TypeScript.
+-   **Python core** (`tuttle/`): data, business logic, invoices and taxes.
 
-### Architecture Notes
+The core has three layers. Each one uses only the layers below it:
 
-**The View**
+| Layer | Where | What it does |
+|---|---|---|
+| RPC server | `tuttle/rpc_server.py`, `tuttle/app/core/dispatch.py` | Passes a call from the UI, such as `clients.save`, to the intent of that domain |
+| Intents | `tuttle/app/<domain>/intent.py` | Validate input, apply the business rules and return an `IntentResult`. They may use other intents |
+| Data | `tuttle/model.py`, `data_source.py` of some domains | Define the entities and how they are stored |
 
-- builds UI,
-- reacts to data changes (by updating the UI)
-- listens for events and forwards them to the Intent
-
-**The Intent**
-
-- receives events
-- if some data is affected by the event, figure out which data source corresponds to that data
-- transforms the event data to the data format required by the data source
-- transform returned data source data to the data format required by the UI
-- else, no data is affected by the event, handle the event (often using a util class).
-- an example of this is sending invoices by mail.
-
-**The Model (a.k.a data layer)**
-
-- defines the entity
-- define the entity source (file, remote API, local database, in-memory cache, etc)
-- if a relational database is used, define the entity's relationship to other entities
-- maintain the integrity of that relation (conflict strategies for insert operations are defined here, and integrity errors are thrown here, for example)
-- defines classes that manipulate this source (open, read, write, ....)
-
-
-As you go outer in layers (the outmost layer is the UI, the innermost is the data layer), communication can occur downward across layers, and horizontally, BUT a layer cannot skip the layer directly below it. This is to say:
-
-* Data sources can communicate with each other. Thus `ClientDatasource.delete_client` can call `ContractDatasource.get_contract` for example.
-
-* Intents can communicate with each other, and with any data source. Thus `ClientIntent` can call `ContractIntent` or `ContractDatasource` for example.
-The UI can communicate with any intent (though often the UI is tied to only a single intent, and the intent can instead call the "other" intent). But it cannot communicate with a data source -- this would violate the do-not-skip-layers rule.
-An inner layer cannot have a dependency on the layer above it. Thus an intent cannot instantiate a UI class, and a data source cannot instantiate an Intent class.
-
-![](assets/images/mvi-concept.png)
+[`.ai/rules/`](/.ai/rules) describes details such as database migrations, translations and dialogs.

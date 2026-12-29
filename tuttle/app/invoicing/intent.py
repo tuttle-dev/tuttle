@@ -8,12 +8,14 @@ from loguru import logger
 from ... import einvoice, invoicing, mail, rendering, timetracking
 from ...app_db import AppDatabase
 from ...data_dir import get_data_dir
+from ...fx import convert, primary_currency, rate
 from ...i18n import SUPPORTED, use_language
 from ...model import Client, Invoice, InvoiceItem, Project, Timesheet, User, round_quantity
 from ...time import ChargeBasis
 from ..auth.data_source import UserDataSource
 from ..core.abstractions import Intent
-from ..core.intent_result import IntentResult
+from ..core.formatting import fmt_currency
+from ..core.intent_result import IntentResult, fails_with
 from ..preferences.intent import PreferencesIntent
 from ..preferences.model import (
     DEFAULT_E_INVOICE_PROFILE,
@@ -50,10 +52,10 @@ def _pdf_failure(document: str, ex: Exception) -> str:
 
 
 def _e_invoice_gap(invoice: Invoice, user: Optional[User], profile: Optional[str]) -> Optional[str]:
-    """The warning for an invoice saved without e-invoice XML, which would have to guess a detail, else None."""
+    """The warning for an invoice saved without e-invoice XML because a detail is missing or wrong, else None."""
     if not profile or user is None or einvoice.unsupported_reason(invoice):
         return None
-    missing = einvoice.missing_details(invoice, user)
+    missing = einvoice.missing_details(invoice, user, profile)
     return f"Saved without e-invoice data. {missing}" if missing else None
 
 
@@ -87,6 +89,31 @@ class InvoicingIntent(Intent):
 
     def get_all(self) -> IntentResult:
         return self._invoicing_data_source.get_all_invoices()
+
+    @fails_with("The converted total could not be calculated. Details are in the application log.")
+    def get_conversion(self, id) -> IntentResult[Optional[dict]]:
+        """An invoice's total in the user's primary currency, and the exchange rate used, as text.
+
+        None when the invoice is already in the primary currency (the usual
+        case) or no rate is available, so the UI shows nothing.
+        """
+        result = self._invoicing_data_source.get_invoice_by_id(id)
+        if not result.was_intent_successful:
+            return result
+        invoice = result.data
+        user = self._user_data_source.get_user()
+        primary = primary_currency((user.operating_country if user else "") or "")
+        exchange_rate = rate(invoice.currency, primary, invoice.date)
+        if invoice.currency == primary or exchange_rate is None:
+            return IntentResult(was_intent_successful=True, data=None)
+        total = convert(invoice.total, invoice.currency, primary, invoice.date)
+        return IntentResult(
+            was_intent_successful=True,
+            data={
+                "rate": f"1 {invoice.currency} = {exchange_rate:.4f} {primary} (ECB monthly average, {invoice.date:%b %Y})",
+                "total": f"≈ {fmt_currency(total, primary)}",
+            },
+        )
 
     def delete(self, id) -> IntentResult:
         return self.delete_invoice_by_id(id)
@@ -361,6 +388,8 @@ class InvoicingIntent(Intent):
             return invoice, warnings
 
         options = self._resolved_render_options(invoice)
+        if invoice.is_reminder:
+            options["include_qr_code"] = self._preferences_intent.get_include_qr_code().data
         user = self._user_data_source.get_user()
         gap = _e_invoice_gap(invoice, user, options["e_invoice_profile"])
         if gap:
@@ -380,6 +409,18 @@ class InvoicingIntent(Intent):
             logger.exception(ex)
             warnings.append(_pdf_failure("Invoice", ex))
         return invoice, warnings
+
+    def _render_settlement_again(self, final_id: int) -> list[str]:
+        """Render a final invoice and its reminders anew after one of its deposits was cancelled or restored.
+
+        Their PDFs state the deductions and the balance due. Returns any warnings.
+        """
+        chain = self._invoicing_data_source.get_reminder_chain(final_id).data or []
+        warnings: list[str] = []
+        for inv in chain:
+            if inv.rendered:
+                warnings += self._render_saved_invoice(inv.id, "reminder" if inv.is_reminder else "final invoice")[1]
+        return warnings
 
     def _resolved_render_options(self, invoice: Invoice) -> dict:
         """Template, language and layout preferences for rendering ``invoice``."""
@@ -511,7 +552,9 @@ class InvoicingIntent(Intent):
 
         When *manual_items* is provided, each entry is a dict with keys
         ``description``, ``quantity``, ``unit``, and ``unit_price``.  The
-        VAT rate is taken from the contract.
+        VAT rate is taken from the contract.  A line that comes from one of
+        the contract's charges also has its ``contract_charge_id``, so that a
+        one-time charge counts as billed.
 
         When *manual_quantity* is provided (legacy shorthand) the invoice
         is built from that single quantity and the contract rate.
@@ -539,6 +582,7 @@ class InvoicingIntent(Intent):
             # so each line multiplies out to the cent it charges.
             if manual_items is not None:
                 unit_fallback = contract.unit.value if contract.unit else "hour"
+                charge_ids = {charge.id for charge in contract.charges}
                 items = [
                     InvoiceItem(
                         start_date=from_date,
@@ -549,6 +593,8 @@ class InvoicingIntent(Intent):
                         description=it.get("description", project.title),
                         VAT_rate=contract.VAT_rate,
                         VAT_category=contract.VAT_category,
+                        # Not linked if the charge has been removed from the contract meanwhile.
+                        contract_charge_id=it["contract_charge_id"] if it.get("contract_charge_id") in charge_ids else None,
                     )
                     for it in manual_items
                 ]
@@ -1081,10 +1127,14 @@ class InvoicingIntent(Intent):
                     self._invoicing_data_source.save_invoice(fresh.data)
             if invoice.is_deposit or invoice.is_final_invoice:
                 self._invoicing_data_source.reconcile_milestones_invoiced(invoice.contract_id)
+            warnings = []
+            if invoice.is_deposit and invoice.deposit_for_id is not None:
+                warnings = self._render_settlement_again(invoice.deposit_for_id)
             result = self._invoicing_data_source.get_invoice_by_id(invoice.id)
             return IntentResult(
                 was_intent_successful=True,
                 data=result.data if result.was_intent_successful and result.data else invoice,
+                warning="; ".join(warnings),
             )
         except Exception as ex:
             logger.error(f"Error toggling invoice cancelled status: {ex}")

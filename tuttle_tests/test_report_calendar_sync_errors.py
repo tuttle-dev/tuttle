@@ -16,6 +16,7 @@ import tuttle.app.timetracking.data_source as data_source
 import tuttle.app.timetracking.intent as timetracking_intent
 import tuttle.app_db as app_db_mod
 import tuttle.eventkit_bridge as eventkit_bridge
+import tuttle.macos_helper as macos_helper
 from tuttle.app.core.dispatch import _intents, dispatch
 from tuttle.app.core.rpc_utils import reset_all
 from tuttle.app.timetracking.data_source import calendar_cache_path
@@ -68,7 +69,7 @@ def _helper(monkeypatch, fetch, listing=LISTED):
             raise answer
         return answer
 
-    monkeypatch.setattr(eventkit_bridge, "_run_helper", run)
+    monkeypatch.setattr(macos_helper, "_run_helper", run)
 
 
 @pytest.fixture

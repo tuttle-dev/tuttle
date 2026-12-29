@@ -116,7 +116,9 @@ def generate_invoice(
         total_quantity += quantity
         item = InvoiceItem(
             start_date=timesheet.table["begin"].min().date(),
-            end_date=timesheet.table["end"].max().date(),
+            # An entry counts for the day it begins on, as on the timesheet. The
+            # end of an all-day entry is already midnight of the next day.
+            end_date=timesheet.table["begin"].max().date(),
             quantity=float(quantity),
             unit=contract.unit.value,
             unit_price=unit_price,

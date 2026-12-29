@@ -1,11 +1,12 @@
 import datetime
+import re
 import tempfile
 from pathlib import Path
 
 import faker
 import pytest
 
-from tuttle import demo, rendering
+from tuttle import demo, i18n, rendering
 from tuttle.app.preferences.model import INVOICE_TEMPLATES
 from tuttle.model import TimeTrackingItem
 
@@ -215,7 +216,15 @@ class TestRenderOutsideScopeInvoice:
     @pytest.mark.parametrize("template_name", ALL_INVOICE_TEMPLATES)
     def test_shows_legal_note(self, fake, template_name):
         html = _render(demo.create_fake_user(fake), _outside_scope_invoice(fake), template_name)
-        assert "Not subject to German VAT" in html
+        assert "Not subject to VAT — the place of supply is the recipient's country." in html
+
+    @pytest.mark.parametrize("language", i18n.SUPPORTED)
+    @pytest.mark.parametrize("template_name", ALL_INVOICE_TEMPLATES)
+    def test_legal_note_names_no_country_or_law(self, fake, template_name, language):
+        """The note is the same for every operating country, so it must not cite one."""
+        html = _render(demo.create_fake_user(fake), _outside_scope_invoice(fake), template_name, language)
+        note = re.search(r'<div class="tax-note">(.*?)</div>', html, re.DOTALL).group(1)
+        assert not re.search(r"§|\d|UStG|German|německ|deutsch|alem[áã]|tedesc", note, re.IGNORECASE), note
 
     @pytest.mark.parametrize("template_name", ALL_INVOICE_TEMPLATES)
     def test_vat_rate_is_replaced_by_a_dash(self, fake, template_name):
@@ -231,16 +240,16 @@ class TestRenderOutsideScopeInvoice:
         """Regression guard: the ordinary invoice must be untouched."""
         invoice = demo.create_fake_invoice(fake)
         html = _render(demo.create_fake_user(fake), invoice, template_name)
-        assert "Not subject to German VAT" not in html
+        assert "Not subject to VAT" not in html
         assert "&mdash;" not in html
 
     @pytest.mark.parametrize(
         "language,needle",
         [
-            ("en", "§ 3a (2) UStG"),
-            ("de", "Nicht steuerbare sonstige Leistung"),
-            ("es", "No sujeto al IVA alemán"),
-            ("it", "Non soggetto all'IVA tedesca"),
+            ("en", "Not subject to VAT"),
+            ("de", "Nicht steuerbar"),
+            ("es", "No sujeto a IVA"),
+            ("it", "Non soggetto a IVA"),
         ],
     )
     def test_note_is_localized(self, fake, language, needle):
