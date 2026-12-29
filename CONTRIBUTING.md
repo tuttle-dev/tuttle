@@ -13,6 +13,8 @@ Contributions are welcome: bug reports, ideas, code and documentation.
 
 Everyone can open a pull request for any issue. For a feature, the issue must describe the design first: where data is entered and what the app shows. If it doesn't, settle that in the issue.
 
+If an issue is assigned to you, open a draft PR within **7 days**. Otherwise you are unassigned, and you can ask to be assigned again.
+
 # Development Setup
 
 You need [uv](https://docs.astral.sh/uv/), which also installs Python, [just](https://github.com/casey/just) and Node.js 22.
