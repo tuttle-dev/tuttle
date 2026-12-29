@@ -114,7 +114,7 @@ Your PR must pass the following automated checks before it can be merged:
 | `check-template` | Every item of the PR template's checklist is there, unchanged and ticked, whoever opened the PR |
 | `conflict-check` | The branch has no merge conflicts with `main` |
 
-The merge queue then packages the app on macOS, Windows and Linux. A change that breaks this is not merged.
+The merge queue then packages the app on macOS, Windows and Linux. A change that breaks this is not merged. If only the packaging fails, a maintainer fixes it, not you.
 
 In addition, the following rules are enforced on the `main` branch:
 
