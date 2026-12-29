@@ -137,6 +137,56 @@ class TestSecondFinalInvoice:
         assert _ok(ProjectsIntent().get_by_id(project_id)).final_invoice.id == replacement.id
 
 
+class TestRestoringACancelledFinalInvoice:
+    """Restoring a cancelled final invoice must not leave two active finals."""
+
+    def test_is_refused_while_another_final_settles_the_project(self, in_memory_db):
+        project_id, (first, _) = _persist(in_memory_db, "50", "50")
+        intent = InvoicingIntent()
+        _ok(intent.create_deposit(project_id, first, DATE))
+        final = _ok(intent.create_final(project_id, DATE))
+        _ok(intent.toggle_cancelled(final.id))
+        replacement = _ok(intent.create_final(project_id, DATE))
+
+        result = intent.toggle_cancelled(final.id)
+
+        assert not result.was_intent_successful
+        assert result.error_msg == (
+            f"Final invoice {replacement.number} already settles this project. Cancel it to issue a new final invoice."
+        )
+        assert _ok(intent._invoicing_data_source.get_invoice_by_id(final.id)).cancelled
+        assert _ok(ProjectsIntent().get_by_id(project_id)).final_invoice.id == replacement.id
+
+    def test_takes_the_deposits_back_once_the_replacement_is_cancelled(self, in_memory_db):
+        project_id, (first, _) = _persist(in_memory_db, "50", "50")
+        intent = InvoicingIntent()
+        deposit = _ok(intent.create_deposit(project_id, first, DATE))
+        final = _ok(intent.create_final(project_id, DATE))
+        _ok(intent.toggle_cancelled(final.id))
+        replacement = _ok(intent.create_final(project_id, DATE))
+        _ok(intent.toggle_cancelled(replacement.id))
+
+        restored = _ok(intent.toggle_cancelled(final.id))
+
+        assert not restored.cancelled
+        assert _ok(ProjectsIntent().get_by_id(project_id)).final_invoice.id == final.id
+        settled = _ok(intent._invoicing_data_source.get_invoice_by_id(final.id))
+        assert [d.id for d in settled.deposits] == [deposit.id]
+        # 11,900 gross less the 5,950 deposit, as when the final was first issued.
+        assert settled.remaining_balance == Decimal("5950.00")
+
+    def test_restoring_the_only_final_invoice_works(self, in_memory_db):
+        project_id, _ = _persist(in_memory_db)
+        intent = InvoicingIntent()
+        final = _ok(intent.create_final(project_id, DATE))
+        _ok(intent.toggle_cancelled(final.id))
+
+        restored = _ok(intent.toggle_cancelled(final.id))
+
+        assert not restored.cancelled
+        assert _ok(ProjectsIntent().get_by_id(project_id)).final_invoice.id == final.id
+
+
 class TestProjectIsSettled:
     @staticmethod
     def _with(*documents: str) -> Project:
