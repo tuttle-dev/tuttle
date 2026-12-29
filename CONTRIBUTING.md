@@ -133,6 +133,8 @@ In addition, the following rules are enforced on the `main` branch:
 
 A push or reply restarts the time. Drafts and maintainers are exempt. To continue after closing, ask there to reopen it.
 
+4. **A maintainer adds it to the merge queue**, which tests it once more together with the current `main`. If the queue removes it, the bot comments why and what to do.
+
 # Get Started!
 
 Ready to contribute? Here's how to set up Tuttle for local development.
