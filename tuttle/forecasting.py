@@ -9,7 +9,7 @@ import pandas
 from pandas import DataFrame
 
 from .fx import convert, primary_currency, rate
-from .model import Contract, Invoice, Project, RecurringExpense, SalaryTarget, TaxPrepayment
+from .model import Contract, Invoice, Project, RecurringExpense, SalaryTarget, TaxPrepayment, TimeUnit
 from .tax_prepayments import in_currency, prepaid_total, prepayments_for
 from .tax_reserves import (
     _dynamic_lines,
@@ -22,7 +22,6 @@ from .tax_reserves import (
     planned_work_label,
     salary_in_currency,
 )
-from .time import TimeUnit
 from .timetracking import drop_completed, drop_invoiced, event_hours
 
 

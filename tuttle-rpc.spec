@@ -61,7 +61,6 @@ if _drafthorse_spec and _drafthorse_spec.submodule_search_locations:
 # 'imports' domain regression).
 hiddenimports = collect_submodules("tuttle.app") + [
     # Supporting modules
-    "tuttle.app.core.formatting",
     "tuttle.model",
     "tuttle.demo",
     "tuttle.db_schema",
@@ -98,8 +97,6 @@ hiddenimports = collect_submodules("tuttle.app") + [
     # Other potentially dynamic imports
     "pycountry",
     "pycountry.databases",
-    "faker",
-    "faker.providers",
     "ics",
     "loguru",
     "pandera",

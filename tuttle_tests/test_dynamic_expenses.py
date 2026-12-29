@@ -21,9 +21,8 @@ import pandas
 import pytest
 
 from tuttle.kpi import compute_kpis
-from tuttle.model import RecurringExpense
+from tuttle.model import Cycle, RecurringExpense
 from tuttle.tax_reserves import compute_effective_salary, compute_spendable_income, dynamic_monthly
-from tuttle.time import Cycle
 
 from .test_tax import _make_invoice
 

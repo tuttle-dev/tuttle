@@ -18,21 +18,24 @@ from tuttle import invoicing, rendering, timetracking
 from tuttle.app.core.abstractions import SQLModelDataSourceMixin
 from tuttle.app.invoicing.data_source import InvoicingDataSource
 from tuttle.app.invoicing.intent import InvoicingIntent
-from tuttle.app.preferences.model import INVOICE_TEMPLATES
+from tuttle.app.preferences.options import INVOICE_TEMPLATES
 from tuttle.einvoice import serialize_zugferd_xml
 from tuttle.model import (
     Address,
     BankAccount,
+    ChargeBasis,
     Client,
     Contract,
     ContractCharge,
+    ContractType,
+    Cycle,
     Invoice,
     InvoiceItem,
     PaymentMilestone,
     Project,
+    TimeUnit,
     User,
 )
-from tuttle.time import ChargeBasis, ContractType, Cycle, TimeUnit
 
 #: 1 h 20 min as an hour quantity, the way invoices created before rounding stored it.
 LONG_QUANTITY = 1.3333333333333333

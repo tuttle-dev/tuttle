@@ -4,9 +4,8 @@ from typing import Optional
 from loguru import logger
 
 from ...fx import default_currency
-from ...model import Contract, ContractCharge, PaymentMilestone, User
+from ...model import ChargeBasis, Contract, ContractCharge, PaymentMilestone, User
 from ...tax import NoTaxRules, get_tax_system
-from ...time import ChargeBasis
 from ..clients.intent import ClientsIntent
 from ..core.abstractions import CrudIntent
 from ..core.intent_result import IntentResult

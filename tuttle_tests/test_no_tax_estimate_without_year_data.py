@@ -7,10 +7,9 @@ import pytest
 
 from tuttle import fx
 from tuttle.einvoice import _tax_currency
-from tuttle.model import Address, Client, Contract, Invoice, InvoiceItem, Project, User
+from tuttle.model import Address, Client, Contract, Cycle, Invoice, InvoiceItem, Project, TimeUnit, User
 from tuttle.tax import NoTaxRules, available_years, get_tax_system, tax_currency
 from tuttle.tax_reserves import compute_income_tax_reserve, compute_spendable_income
-from tuttle.time import Cycle, TimeUnit
 
 FIRST = available_years("Germany")[0]
 LAST = available_years("Germany")[-1]

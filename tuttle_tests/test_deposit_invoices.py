@@ -19,13 +19,14 @@ from tuttle.model import (
     BankAccount,
     Client,
     Contract,
+    ContractType,
+    Cycle,
     Invoice,
     PaymentMilestone,
     Project,
     TaxCategory,
     User,
 )
-from tuttle.time import ContractType, Cycle
 
 # ---------------------------------------------------------------------------
 # Fixtures

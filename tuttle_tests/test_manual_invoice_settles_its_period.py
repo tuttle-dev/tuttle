@@ -8,9 +8,8 @@ import pytest
 
 from tuttle.forecasting import revenue_series
 from tuttle.kpi import compute_kpis
-from tuttle.model import Address, Client, Contract, Invoice, InvoiceItem, Project
+from tuttle.model import Address, Client, Contract, ContractType, Cycle, Invoice, InvoiceItem, Project, TimeUnit
 from tuttle.tax_reserves import compute_planned_revenue
-from tuttle.time import ContractType, Cycle, TimeUnit
 from tuttle.timetracking import invoiced_ranges_by_tag
 
 TODAY = datetime.date.today()

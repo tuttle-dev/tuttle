@@ -2,8 +2,8 @@
 
 from types import SimpleNamespace
 
-from tuttle.app.auth.data_source import UserDataSource
 from tuttle.app.settings.intent import SettingsIntent
+from tuttle.app.users.data_source import UserDataSource
 from tuttle.app.users.intent import UsersIntent
 
 

@@ -7,7 +7,7 @@ read from the same ``AppDatabase`` backend.
 
 from ...app_db import AppDatabase
 from ..core.intent_result import IntentResult
-from .model import (
+from .options import (
     DEFAULT_E_INVOICE_PROFILE,
     DEFAULT_INCLUDE_DUE_DATE,
     DEFAULT_INCLUDE_LOGO,

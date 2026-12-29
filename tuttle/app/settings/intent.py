@@ -4,8 +4,8 @@ from loguru import logger
 
 from ...app_db import AppDatabase
 from ...fx import default_currency, fx_haircut, primary_currency, supported_currencies
-from ..auth.data_source import UserDataSource
 from ..core.intent_result import IntentResult
+from ..users.data_source import UserDataSource
 
 
 class SettingsIntent:

@@ -15,6 +15,7 @@ from ...model import (
     Client,
     Contact,
     Contract,
+    ContractType,
     Invoice,
     InvoiceItem,
     Project,
@@ -22,7 +23,6 @@ from ...model import (
     normalize_tax_category,
     normalize_vat_rate,
 )
-from ...time import ContractType
 from ..core.abstractions import SQLModelDataSourceMixin
 from ..core.intent_result import IntentResult, fails_with
 

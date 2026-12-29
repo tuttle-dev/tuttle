@@ -14,8 +14,7 @@ from sqlmodel import Session, SQLModel, create_engine, select
 from tuttle.app.contracts.intent import ContractsIntent
 from tuttle.app.core.abstractions import SQLModelDataSourceMixin
 from tuttle.app.invoicing.intent import InvoicingIntent
-from tuttle.model import Contract, ContractCharge, Invoice, InvoiceItem, Project, User
-from tuttle.time import ChargeBasis
+from tuttle.model import ChargeBasis, Contract, ContractCharge, Invoice, InvoiceItem, Project, User
 
 
 @pytest.fixture

@@ -12,13 +12,14 @@ from tuttle.model import (
     Client,
     Contact,
     Contract,
+    Cycle,
     Invoice,
     InvoiceItem,
     Project,
     Task,
     TaskRule,
+    TimeUnit,
 )
-from tuttle.time import Cycle, TimeUnit
 
 
 @pytest.fixture

@@ -12,11 +12,11 @@ from tuttle.model import (
     Address,
     Client,
     Contract,
+    ContractType,
     Invoice,
     InvoiceItem,
     Project,
 )
-from tuttle.time import ContractType
 
 
 @pytest.fixture

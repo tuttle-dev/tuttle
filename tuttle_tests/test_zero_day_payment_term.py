@@ -13,11 +13,10 @@ from sqlmodel import Session, SQLModel, create_engine, select
 from tuttle import rendering
 from tuttle.app.contracts.intent import ContractsIntent
 from tuttle.app.core.abstractions import SQLModelDataSourceMixin
-from tuttle.app.preferences.model import INVOICE_TEMPLATES
+from tuttle.app.preferences.options import INVOICE_TEMPLATES
 from tuttle.einvoice import serialize_zugferd_xml
 from tuttle.kpi import compute_kpis
-from tuttle.model import Address, BankAccount, Client, Contract, Invoice, InvoiceItem, User
-from tuttle.time import Cycle, TimeUnit
+from tuttle.model import Address, BankAccount, Client, Contract, Cycle, Invoice, InvoiceItem, TimeUnit, User
 
 TODAY = datetime.date.today()
 YESTERDAY = TODAY - datetime.timedelta(days=1)

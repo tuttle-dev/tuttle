@@ -15,8 +15,7 @@ from tuttle.app.core.abstractions import SQLModelDataSourceMixin
 from tuttle.app.core.rpc_utils import dump
 from tuttle.app.invoicing.intent import InvoicingIntent
 from tuttle.app.projects.intent import ProjectsIntent
-from tuttle.model import Address, Client, Contract, Invoice, PaymentMilestone, Project, User
-from tuttle.time import ContractType, Cycle
+from tuttle.model import Address, Client, Contract, ContractType, Cycle, Invoice, PaymentMilestone, Project, User
 
 DATE = datetime.date(2026, 2, 1)
 

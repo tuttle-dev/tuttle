@@ -6,9 +6,10 @@ from pathlib import Path
 import faker
 import pytest
 
-from tuttle import demo, i18n, rendering
-from tuttle.app.preferences.model import INVOICE_TEMPLATES
+from tuttle import i18n, rendering
+from tuttle.app.preferences.options import INVOICE_TEMPLATES
 from tuttle.model import TimeTrackingItem
+from tuttle_tests import factories
 
 pytestmark = pytest.mark.real_pdf_engine
 
@@ -22,7 +23,7 @@ class TestRenderTimesheet:
     """Tests for render_timesheet"""
 
     def test_logged_duration_has_no_clock_times(self, fake):
-        timesheet = demo.create_fake_timesheet(fake)
+        timesheet = factories.create_fake_timesheet(fake)
         timesheet.items.append(
             TimeTrackingItem(
                 begin=datetime.datetime(2026, 8, 20),
@@ -34,13 +35,13 @@ class TestRenderTimesheet:
                 duration_only=True,
             )
         )
-        html = rendering.render_timesheet(user=demo.create_fake_user(fake), timesheet=timesheet, out_dir=None)
+        html = rendering.render_timesheet(user=factories.create_fake_user(fake), timesheet=timesheet, out_dir=None)
         assert "Logged amount" in html
         assert "00:00 – 02:00" not in html
 
     def test_returns_html_when_out_dir_is_none(self, fake):
-        user = demo.create_fake_user(fake)
-        timesheet = demo.create_fake_timesheet(fake)
+        user = factories.create_fake_user(fake)
+        timesheet = factories.create_fake_timesheet(fake)
         document_format = "html"
         style = "anvil"
         only_final = False
@@ -57,8 +58,8 @@ class TestRenderTimesheet:
         assert isinstance(result, str)
 
     def test_creates_only_final_file(self, fake):
-        user = demo.create_fake_user(fake)
-        timesheet = demo.create_fake_timesheet(fake)
+        user = factories.create_fake_user(fake)
+        timesheet = factories.create_fake_timesheet(fake)
         document_format = "pdf"
         style = "anvil"
         only_final = True
@@ -85,8 +86,8 @@ class TestRenderInvoice:
     """Tests for render_invoice"""
 
     def test_returns_html_when_out_dir_is_none(self, fake):
-        user = demo.create_fake_user(fake)
-        invoice = demo.create_fake_invoice(fake)
+        user = factories.create_fake_user(fake)
+        invoice = factories.create_fake_invoice(fake)
         document_format = "html"
         only_final = False
 
@@ -101,8 +102,8 @@ class TestRenderInvoice:
         assert isinstance(result, str)
 
     def test_deposit_invoice_html_shows_document_type(self, fake):
-        user = demo.create_fake_user(fake)
-        invoice = demo.create_fake_invoice(fake)
+        user = factories.create_fake_user(fake)
+        invoice = factories.create_fake_invoice(fake)
         invoice.document_type = "deposit"
 
         html = rendering.render_invoice(
@@ -119,8 +120,8 @@ class TestRenderInvoice:
         assert "Deposit due" in html
 
     def test_creates_only_final_file(self, fake):
-        user = demo.create_fake_user(fake)
-        invoice = demo.create_fake_invoice(fake)
+        user = factories.create_fake_user(fake)
+        invoice = factories.create_fake_invoice(fake)
         document_format = "pdf"
         only_final = True
 
@@ -141,8 +142,8 @@ class TestRenderInvoice:
             assert not dir.exists()
 
     def test_due_date_shown_when_enabled(self, fake):
-        user = demo.create_fake_user(fake)
-        invoice = demo.create_fake_invoice(fake, render=False)
+        user = factories.create_fake_user(fake)
+        invoice = factories.create_fake_invoice(fake, render=False)
         assert invoice.effective_due_date is not None
 
         html = rendering.render_invoice(
@@ -157,8 +158,8 @@ class TestRenderInvoice:
         assert str(invoice.effective_due_date.year) in html
 
     def test_due_date_hidden_when_disabled(self, fake):
-        user = demo.create_fake_user(fake)
-        invoice = demo.create_fake_invoice(fake, render=False)
+        user = factories.create_fake_user(fake)
+        invoice = factories.create_fake_invoice(fake, render=False)
         assert invoice.effective_due_date is not None
 
         html = rendering.render_invoice(
@@ -190,7 +191,7 @@ def _outside_scope_invoice(fake):
 
     from tuttle.model import TaxCategory
 
-    invoice = demo.create_fake_invoice(fake)
+    invoice = factories.create_fake_invoice(fake)
     invoice.contract.VAT_rate = Decimal("0")
     invoice.contract.VAT_category = TaxCategory.outside_scope
     for item in invoice.items:
@@ -215,20 +216,20 @@ class TestRenderOutsideScopeInvoice:
 
     @pytest.mark.parametrize("template_name", ALL_INVOICE_TEMPLATES)
     def test_shows_legal_note(self, fake, template_name):
-        html = _render(demo.create_fake_user(fake), _outside_scope_invoice(fake), template_name)
+        html = _render(factories.create_fake_user(fake), _outside_scope_invoice(fake), template_name)
         assert "Not subject to VAT — the place of supply is the recipient's country." in html
 
     @pytest.mark.parametrize("language", i18n.SUPPORTED)
     @pytest.mark.parametrize("template_name", ALL_INVOICE_TEMPLATES)
     def test_legal_note_names_no_country_or_law(self, fake, template_name, language):
         """The note is the same for every operating country, so it must not cite one."""
-        html = _render(demo.create_fake_user(fake), _outside_scope_invoice(fake), template_name, language)
+        html = _render(factories.create_fake_user(fake), _outside_scope_invoice(fake), template_name, language)
         note = re.search(r'<div class="tax-note">(.*?)</div>', html, re.DOTALL).group(1)
         assert not re.search(r"§|\d|UStG|German|německ|deutsch|alem[áã]|tedesc", note, re.IGNORECASE), note
 
     @pytest.mark.parametrize("template_name", ALL_INVOICE_TEMPLATES)
     def test_vat_rate_is_replaced_by_a_dash(self, fake, template_name):
-        html = _render(demo.create_fake_user(fake), _outside_scope_invoice(fake), template_name)
+        html = _render(factories.create_fake_user(fake), _outside_scope_invoice(fake), template_name)
         assert "0.0 %" not in html
         assert "0 %" not in html
         assert "(0%)" not in html
@@ -238,8 +239,8 @@ class TestRenderOutsideScopeInvoice:
     @pytest.mark.parametrize("template_name", VAT_COLUMN_TEMPLATES)
     def test_standard_invoice_keeps_its_vat_rate(self, fake, template_name):
         """Regression guard: the ordinary invoice must be untouched."""
-        invoice = demo.create_fake_invoice(fake)
-        html = _render(demo.create_fake_user(fake), invoice, template_name)
+        invoice = factories.create_fake_invoice(fake)
+        html = _render(factories.create_fake_user(fake), invoice, template_name)
         assert "Not subject to VAT" not in html
         assert "&mdash;" not in html
 
@@ -254,7 +255,7 @@ class TestRenderOutsideScopeInvoice:
     )
     def test_note_is_localized(self, fake, language, needle):
         html = _render(
-            demo.create_fake_user(fake),
+            factories.create_fake_user(fake),
             _outside_scope_invoice(fake),
             "invoice-modern",
             language=language,
@@ -263,7 +264,7 @@ class TestRenderOutsideScopeInvoice:
 
     def test_renders_a_pdf(self, fake, tmp_path):
         rendering.render_invoice(
-            user=demo.create_fake_user(fake),
+            user=factories.create_fake_user(fake),
             invoice=_outside_scope_invoice(fake),
             out_dir=tmp_path,
             document_format="pdf",
@@ -282,7 +283,7 @@ class TestSellerTaxIdentifierInFooter:
 
     @staticmethod
     def _user(fake, tax_number):
-        user = demo.create_fake_user(fake)
+        user = factories.create_fake_user(fake)
         user.VAT_number = "DE123456789"
         user.tax_number = tax_number
         return user
@@ -291,7 +292,7 @@ class TestSellerTaxIdentifierInFooter:
     def test_standard_invoice_shows_vat_number(self, fake, template_name):
         html = _render(
             self._user(fake, "21/815/08150"),
-            demo.create_fake_invoice(fake),
+            factories.create_fake_invoice(fake),
             template_name,
         )
         assert "DE123456789" in html
@@ -318,7 +319,7 @@ class TestSellerTaxIdentifierInFooter:
         number, mirroring the FC identifier embedded in the XML."""
         user = self._user(fake, "21/815/08150")
         user.VAT_number = None
-        html = _render(user, demo.create_fake_invoice(fake), template_name)
+        html = _render(user, factories.create_fake_invoice(fake), template_name)
         assert "21/815/08150" in html
 
     @pytest.mark.parametrize(
@@ -328,7 +329,7 @@ class TestSellerTaxIdentifierInFooter:
     def test_vat_number_label_is_localized(self, fake, language, label):
         html = _render(
             self._user(fake, None),
-            demo.create_fake_invoice(fake),
+            factories.create_fake_invoice(fake),
             "invoice-modern",
             language=language,
         )

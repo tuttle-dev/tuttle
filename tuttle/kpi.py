@@ -8,7 +8,7 @@ from pandas import DataFrame, Timestamp
 
 from .forecasting import contracted_this_year_by_contract, contracted_total
 from .fx import primary_currency
-from .model import Contract, Invoice, Project, RecurringExpense
+from .model import Contract, Invoice, Project, RecurringExpense, TimeUnit
 from .tax_reserves import (
     compute_planned_revenue,
     compute_spendable_income,
@@ -16,7 +16,6 @@ from .tax_reserves import (
     distinct,
     planned_revenue_by_project,
 )
-from .time import TimeUnit
 from .timetracking import sum_hours_by_tag
 
 

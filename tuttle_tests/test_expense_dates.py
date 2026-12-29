@@ -6,9 +6,8 @@ from decimal import Decimal
 import pytest
 
 from tuttle.forecasting import cash_flow_series
-from tuttle.model import RecurringExpense
+from tuttle.model import Cycle, RecurringExpense
 from tuttle.tax_reserves import compute_effective_salary, compute_spendable_income
-from tuttle.time import Cycle
 
 from .test_tax import _make_invoice
 

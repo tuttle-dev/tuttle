@@ -7,8 +7,7 @@ import pytest
 
 from tuttle import fx
 from tuttle.forecasting import cash_flow_series
-from tuttle.model import RecurringExpense, SalaryTarget
-from tuttle.time import Cycle
+from tuttle.model import Cycle, RecurringExpense, SalaryTarget
 
 from .test_tax import _make_invoice
 

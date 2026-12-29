@@ -24,17 +24,15 @@ CORE_MODULES = [
     "tuttle.timetracking",
     "tuttle.rendering",
     "tuttle.tax",
-    "tuttle.time",
+    "tuttle.i18n",
     "tuttle.mail",
 ]
 
 APP_MODULES = [
     "tuttle.app.core.abstractions",
     "tuttle.app.core.dispatch",
-    "tuttle.app.core.formatting",
     "tuttle.app.core.intent_result",
     "tuttle.app.core.rpc_utils",
-    "tuttle.app.auth.data_source",
     "tuttle.app.clients.intent",
     "tuttle.app.contacts.intent",
     "tuttle.app.contracts.intent",
@@ -50,6 +48,7 @@ APP_MODULES = [
     "tuttle.app.tax.intent",
     "tuttle.app.timeline.intent",
     "tuttle.app.timetracking.intent",
+    "tuttle.app.users.data_source",
     "tuttle.app.users.intent",
     "tuttle.rpc_server",
 ]

@@ -24,6 +24,7 @@ from tuttle.app.tasks.rules import (
 from tuttle.model import (
     Client,
     Contract,
+    Cycle,
     FinancialGoal,
     Invoice,
     InvoiceItem,
@@ -31,8 +32,8 @@ from tuttle.model import (
     Task,
     TaskRule,
     TaskRuleNotice,
+    TimeUnit,
 )
-from tuttle.time import Cycle, TimeUnit
 
 # Statuses (an invoice being overdue, a project's board stage) are read off the
 # real calendar, so the tests build their records around the real today.

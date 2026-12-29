@@ -3,7 +3,7 @@
 from ...app_db import AppDatabase
 from ..core.intent_result import IntentResult
 from ..core.rpc_utils import reset_all
-from ..preferences.model import PreferencesStorageKeys, invoice_template_or_default
+from ..preferences.options import PreferencesStorageKeys, invoice_template_or_default
 from ..users.intent import UsersIntent
 
 

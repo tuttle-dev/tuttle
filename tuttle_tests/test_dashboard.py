@@ -22,14 +22,16 @@ from tuttle.model import (
     Client,
     Contact,
     Contract,
+    ContractType,
+    Cycle,
     Invoice,
     InvoiceItem,
     Project,
     RecurringExpense,
     Timesheet,
     TimeTrackingItem,
+    TimeUnit,
 )
-from tuttle.time import ContractType, Cycle, TimeUnit
 
 # ── Fixtures ──────────────────────────────────────────────────
 

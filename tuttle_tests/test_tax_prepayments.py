@@ -7,11 +7,21 @@ import pytest
 
 from tuttle import tax
 from tuttle.forecasting import cash_flow_series
-from tuttle.model import Address, Client, Contract, Invoice, InvoiceItem, Project, RecurringExpense, TaxPrepayment
+from tuttle.model import (
+    Address,
+    Client,
+    Contract,
+    Cycle,
+    Invoice,
+    InvoiceItem,
+    Project,
+    RecurringExpense,
+    TaxPrepayment,
+    TimeUnit,
+)
 from tuttle.tax import PrepaymentInstalment, PrepaymentSchedule, prepayment_schedules, supported_countries
 from tuttle.tax_prepayments import prepaid_total, prepayments_for
 from tuttle.tax_reserves import compute_spendable_income
-from tuttle.time import Cycle, TimeUnit
 
 NEW_YEAR = datetime.date(2026, 1, 1)
 

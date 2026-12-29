@@ -33,12 +33,73 @@ from pydantic import BaseModel, NaiveDatetime, condecimal, model_validator, vali
 from sqlalchemy.orm.attributes import set_committed_value
 from sqlmodel import Field, Relationship, SQLModel
 
-from .app.core.formatting import fmt_currency, fmt_quantity
 from .data_dir import get_data_dir
-from .i18n import SUPPORTED
-from .time import ChargeBasis, ContractType, Cycle, TimeUnit
+from .i18n import SUPPORTED, fmt_currency, fmt_quantity
 
 DocumentType = Literal["invoice", "reminder", "deposit", "final"]
+
+
+class ContractType(enum.Enum):
+    """How a contract is priced. The single discriminator that decides
+    whether a contract is time-based (a ``rate`` per unit) or fixed-price
+    (a single ``fixed_price``). A contract is always exactly one of these.
+    """
+
+    time_based = "time_based"
+    fixed_price = "fixed_price"
+
+    def __str__(self):
+        """The stored value."""
+        return str(self.value)
+
+
+class ChargeBasis(enum.Enum):
+    """How an additional contract charge is quantified on an invoice.
+
+    ``per_unit`` charges scale with the billed time quantity — three billed
+    days of work carry three daily fees. The other two are flat: one is
+    repeated on every invoice, the other is billed a single time over the
+    whole life of the contract.
+    """
+
+    per_unit = "per_unit"
+    per_invoice = "per_invoice"
+    once = "once"
+
+    def __str__(self):
+        """The stored value."""
+        return str(self.value)
+
+
+# How often something recurs, such as billing. A comment, because a docstring
+# would go into the schema that document import sends to the language model.
+class Cycle(enum.Enum):
+    hourly = "hourly"
+    daily = "daily"
+    weekly = "weekly"
+    monthly = "monthly"
+    quarterly = "quarterly"
+    yearly = "yearly"
+
+    def __str__(self):
+        """The stored value."""
+        return str(self.value)
+
+
+# The unit a rate is agreed for. A comment for the same reason.
+class TimeUnit(enum.Enum):
+    hour = "hour"
+    day = "day"
+
+    @property
+    def abbrev(self) -> str:
+        """Short display label, e.g. 'h' or 'd'."""
+        _abbrevs = {TimeUnit.hour: "h", TimeUnit.day: "d"}
+        return _abbrevs.get(self, self.value)
+
+    def __str__(self):
+        """The stored value."""
+        return str(self.value)
 
 
 class RpcMixin:

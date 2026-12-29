@@ -6,6 +6,7 @@ from typing import Dict, List, Optional, Sequence
 
 from .i18n import _
 from .model import (
+    ChargeBasis,
     Contract,
     ContractCharge,
     Invoice,
@@ -16,7 +17,6 @@ from .model import (
     round_money,
     round_quantity,
 )
-from .time import ChargeBasis
 from .timetracking import Timesheet
 
 

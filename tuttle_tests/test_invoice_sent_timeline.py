@@ -8,8 +8,7 @@ import sqlmodel
 from tuttle.app.core.intent_result import IntentResult
 from tuttle.app.invoicing.intent import InvoicingIntent
 from tuttle.app.timeline.intent import TimelineIntent
-from tuttle.model import Address, Client, Contract, Invoice, InvoiceItem, Project
-from tuttle.time import Cycle, TimeUnit
+from tuttle.model import Address, Client, Contract, Cycle, Invoice, InvoiceItem, Project, TimeUnit
 
 
 class _SavingDataSource:

@@ -7,8 +7,8 @@ import pytest
 from sqlmodel import Session
 
 from tuttle import fx
-from tuttle.app.auth.data_source import UserDataSource
 from tuttle.app.core.dispatch import dispatch
+from tuttle.app.users.data_source import UserDataSource
 from tuttle.app_db import AppDatabase
 from tuttle.model import Invoice, InvoiceItem, Project
 

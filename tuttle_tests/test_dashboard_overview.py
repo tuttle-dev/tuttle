@@ -7,8 +7,7 @@ import pandas
 import pytest
 
 from tuttle.kpi import compute_kpis
-from tuttle.model import Address, Client, Contract, Invoice, InvoiceItem, Project, RecurringExpense, Timesheet
-from tuttle.time import Cycle, TimeUnit
+from tuttle.model import Address, Client, Contract, Cycle, Invoice, InvoiceItem, Project, RecurringExpense, Timesheet, TimeUnit
 
 TODAY = datetime.date.today()
 YESTERDAY = TODAY - datetime.timedelta(days=1)

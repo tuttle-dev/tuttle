@@ -20,13 +20,14 @@ from tuttle.model import (
     Client,
     Contact,
     Contract,
+    Cycle,
     Invoice,
     InvoiceItem,
     Project,
     TaxCategory,
+    TimeUnit,
     User,
 )
-from tuttle.time import Cycle, TimeUnit
 
 # -- Helper fixtures ----------------------------------------------------------
 

@@ -16,8 +16,7 @@ from tuttle.app.contracts.intent import ContractsIntent
 from tuttle.app.core.abstractions import SQLModelDataSourceMixin
 from tuttle.app.imports.intent import ImportsIntent
 from tuttle.llm import _with_fraction_vat_rates
-from tuttle.model import Client, Contact, Contract, Invoice, Project, TaxCategory
-from tuttle.time import Cycle, TimeUnit
+from tuttle.model import Client, Contact, Contract, Cycle, Invoice, Project, TaxCategory, TimeUnit
 
 
 @pytest.fixture

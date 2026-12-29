@@ -30,7 +30,6 @@ dependencies = [
     "loguru",
     "pandera",
     "plutoprint",
-    "faker",
     "pillow>=13.0.0",
     "pymupdf",
     "pycountry",
@@ -61,6 +60,7 @@ dev = [
     "pre-commit",
     "bump-my-version>=1.3.0",
     "pytest-xdist>=3.8.0",
+    "faker",
 ]
 build = [
     "pyinstaller",

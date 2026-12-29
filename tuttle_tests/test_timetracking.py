@@ -7,8 +7,7 @@ import pandas
 
 from tuttle import timetracking
 from tuttle.calendar import get_month_start_end
-from tuttle.model import Address, Client, Contract, Project
-from tuttle.time import Cycle, TimeUnit
+from tuttle.model import Address, Client, Contract, Cycle, Project, TimeUnit
 
 
 def test_calendar_to_data(demo_calendar_timetracking):
