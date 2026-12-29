@@ -26,7 +26,7 @@ datas = [
     ("templates", "templates"),
     ("tuttle/tax_data", "tuttle/tax_data"),
     ("tuttle/locales", "tuttle/locales"),
-    ("tuttle/demo_assets", "tuttle/demo_assets"),
+    ("tuttle/demo/assets", "tuttle/demo/assets"),
     # Alembic migration scripts are loaded by path at runtime, so
     # PyInstaller's import analyzer cannot discover them. Bundle the
     # whole migrations tree (env.py, script.py.mako, versions/*.py)
@@ -62,7 +62,7 @@ if _drafthorse_spec and _drafthorse_spec.submodule_search_locations:
 hiddenimports = collect_submodules("tuttle.app") + [
     # Supporting modules
     "tuttle.model",
-    "tuttle.demo",
+    "tuttle.demo.install",
     "tuttle.storage.schema_upgrade",
     # LLM providers
     "llama_index.llms.ollama",

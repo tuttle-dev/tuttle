@@ -10,8 +10,9 @@ import faker
 import numpy
 from loguru import logger
 
-from tuttle.demo import HEATING_TASKS
-from tuttle.documents import rendering
+from tuttle.demo.calendar import HEATING_TASKS
+from tuttle.documents.invoice import render_invoice
+from tuttle.documents.timesheet import render_timesheet
 from tuttle.invoicing import generation
 from tuttle.model import (
     Address,
@@ -343,7 +344,7 @@ def create_fake_invoice(
     if render:
         # render invoice
         try:
-            rendering.render_invoice(
+            render_invoice(
                 user=user,
                 invoice=invoice,
                 out_dir=get_data_dir() / "Invoices",
@@ -355,7 +356,7 @@ def create_fake_invoice(
             logger.exception(ex)
         # render timesheet
         try:
-            rendering.render_timesheet(
+            render_timesheet(
                 user=user,
                 timesheet=timesheet,
                 out_dir=get_data_dir() / "Timesheets",

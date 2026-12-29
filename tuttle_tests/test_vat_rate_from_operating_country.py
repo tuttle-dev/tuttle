@@ -14,9 +14,9 @@ from sqlmodel import Session, SQLModel, create_engine, select
 
 from tuttle import tax
 from tuttle.app.contracts.intent import ContractsIntent
-from tuttle.app.core.abstractions import SQLModelDataSourceMixin
 from tuttle.app.imports.intent import _validate_import_data
 from tuttle.model import Contract, TaxCategory, User
+from tuttle.storage.data_source import SQLModelDataSourceMixin
 
 
 @pytest.fixture

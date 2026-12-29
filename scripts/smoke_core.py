@@ -22,7 +22,7 @@ Spawns the actual ``dist/tuttle-rpc`` binary and runs four independent checks:
    bundled. A missing catalog does not fail anywhere: the documents silently
    come out in English.
 
-4. **Demo assets** — every file in ``tuttle/demo_assets`` is bundled. A missing
+4. **Demo assets** — every file in ``tuttle/demo/assets`` is bundled. A missing
    one does not fail anywhere either: the demo user silently has no signature.
    Compared on disk, because installing the demo data renders all its documents.
 
@@ -56,7 +56,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 APP_DIR = REPO_ROOT / "tuttle" / "app"
 LOCALES_DIR = REPO_ROOT / "tuttle" / "locales"
-DEMO_ASSETS_DIR = REPO_ROOT / "tuttle" / "demo_assets"
+DEMO_ASSETS_DIR = REPO_ROOT / "tuttle" / "demo" / "assets"
 PROBE_METHOD = "__smoke_probe__"
 TIMEOUT_SECONDS = 180
 SMOKE_USER_NAME = "Smoke Test User"
@@ -245,13 +245,13 @@ def check_document_languages(binary: Path) -> list[str]:
 
 
 def check_demo_assets(binary: Path) -> list[str]:
-    """Every file the demo data loads from ``tuttle/demo_assets`` is bundled."""
+    """Every file the demo data loads from ``tuttle/demo/assets`` is bundled."""
     print("\nChecking demo assets")
-    bundled = binary.parent / "_internal" / "tuttle" / "demo_assets"
+    bundled = binary.parent / "_internal" / "tuttle" / "demo" / "assets"
     expected = sorted(p.name for p in DEMO_ASSETS_DIR.iterdir() if not p.name.startswith("."))
     missing = [name for name in expected if not (bundled / name).is_file()]
     if missing:
-        return [f"demo assets {missing} are not bundled. Check that tuttle-rpc.spec includes tuttle/demo_assets."]
+        return [f"demo assets {missing} are not bundled. Check that tuttle-rpc.spec includes tuttle/demo/assets."]
     print(f"  ok   {', '.join(expected)}")
     return []
 

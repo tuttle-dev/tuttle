@@ -8,7 +8,7 @@ import { DocumentDropzone } from "../shared/DocumentDropzone";
 
 // ---------------------------------------------------------------------------
 // Types — RPC response shapes from `imports.parse_document_for_import`.
-// Source of truth: tuttle/model.py (SQLModel classes) + tuttle/llm.py (extraction schemas).
+// Source of truth: tuttle/model.py (SQLModel classes) + tuttle/document_import/extraction.py (extraction schemas).
 // These interfaces only type the JSON returned by the backend; validation and
 // required-field logic live server-side. Do NOT add constraints here.
 // Only fields accessed by view rendering logic are listed explicitly.

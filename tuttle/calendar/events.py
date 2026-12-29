@@ -1,4 +1,6 @@
-"""Pandera schemata."""
+"""Calendar entries as time tracking data: the columns they have and the tag in their title."""
+
+import re
 
 from pandera.pandas import (
     Bool,
@@ -22,3 +24,12 @@ time_tracking = DataFrameSchema(
         "all_day": Column(Bool, nullable=True),
     },
 )
+
+
+def extract_hashtag(string) -> str:
+    """Extract the first hashtag from a string."""
+    match = re.search(r"(#\S+)", string)
+    if match:
+        return match.group(1)
+    else:
+        return ""

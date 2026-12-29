@@ -2,7 +2,7 @@
 
 import datetime
 
-from tuttle.finance.forecasting import revenue_series
+from tuttle.finance.revenue_series import revenue_series
 
 
 def _bucket(series, start: datetime.date) -> dict:

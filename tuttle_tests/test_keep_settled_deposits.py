@@ -11,11 +11,10 @@ from decimal import Decimal
 import pytest
 from sqlmodel import Session, SQLModel, create_engine
 
-from tuttle.app.core.abstractions import SQLModelDataSourceMixin
 from tuttle.app.core.intent_result import IntentResult
 from tuttle.app.invoicing.intent import InvoicingIntent
-from tuttle.documents import rendering
 from tuttle.model import Address, Client, Contract, ContractType, Cycle, Invoice, PaymentMilestone, Project, User
+from tuttle.storage.data_source import SQLModelDataSourceMixin
 
 DATE = datetime.date(2026, 2, 1)
 
@@ -162,7 +161,7 @@ class TestACancelledDepositIsNotDeducted:
             if invoice.is_reminder:
                 reminder_options.append(options)
 
-        monkeypatch.setattr(rendering, "render_invoice", _render_invoice)
+        monkeypatch.setattr("tuttle.app.invoicing.intent.render_invoice", _render_invoice)
 
         _ok(intent.toggle_cancelled(deposit.id))
         assert rendered == [("final", Decimal("7140.00")), ("reminder", Decimal("7140.00"))]

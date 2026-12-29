@@ -8,9 +8,13 @@ import pytest
 import sqlmodel
 
 from tuttle.app.timeline.intent import TimelineIntent
-from tuttle.finance.forecasting import cash_flow_series, contracted_revenue, revenue_series
+from tuttle.finance.cash_flow import cash_flow_series
 from tuttle.finance.kpi import compute_kpis
-from tuttle.finance.tax_reserves import compute_effective_salary, compute_spendable_income, monthly_vat_breakdown
+from tuttle.finance.revenue import contracted_revenue
+from tuttle.finance.revenue_series import revenue_series
+from tuttle.finance.salary import compute_effective_salary
+from tuttle.finance.spendable_income import compute_spendable_income
+from tuttle.finance.tax_reserves import monthly_vat_breakdown
 from tuttle.model import Address, Client, Contract, Cycle, Invoice, InvoiceItem, Project, Timesheet, TimeUnit
 
 TODAY = datetime.date.today()

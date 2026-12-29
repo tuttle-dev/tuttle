@@ -13,10 +13,10 @@ import pytest
 from sqlmodel import Session, SQLModel, create_engine, select
 
 from tuttle.app.contracts.intent import ContractsIntent
-from tuttle.app.core.abstractions import SQLModelDataSourceMixin
 from tuttle.app.imports.intent import ImportsIntent
-from tuttle.llm import _with_fraction_vat_rates
+from tuttle.document_import.extraction import _with_fraction_vat_rates
 from tuttle.model import Client, Contact, Contract, Cycle, Invoice, Project, TaxCategory, TimeUnit
+from tuttle.storage.data_source import SQLModelDataSourceMixin
 
 
 @pytest.fixture

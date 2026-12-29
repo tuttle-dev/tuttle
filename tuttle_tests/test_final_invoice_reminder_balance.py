@@ -12,12 +12,13 @@ from pathlib import Path
 import pytest
 from sqlmodel import Session, SQLModel, create_engine
 
-from tuttle.app.core.abstractions import SQLModelDataSourceMixin
 from tuttle.app.core.rpc_utils import dump
 from tuttle.app.invoicing.intent import InvoicingIntent
-from tuttle.documents import rendering
+from tuttle.documents import invoice as invoice_documents
+from tuttle.documents.invoice import generate_payment_qr, render_invoice
 from tuttle.invoicing import generation
 from tuttle.model import Address, BankAccount, Client, Contract, ContractType, Cycle, Invoice, PaymentMilestone, Project, User
+from tuttle.storage.data_source import SQLModelDataSourceMixin
 
 DATE = datetime.date(2026, 2, 1)
 TEMPLATES = sorted(p.parent.name for p in (Path(__file__).parent.parent / "templates").glob("invoice*/invoice.html"))
@@ -117,7 +118,7 @@ class TestReminderForAFinalInvoice:
         intent, deposits, final = settlement
         reminder = _remind(intent, final)
 
-        html = rendering.render_invoice(user=_user(), invoice=reminder, out_dir=None, template_name=template)
+        html = render_invoice(user=_user(), invoice=reminder, out_dir=None, template_name=template)
 
         assert "€2,385.00" in html
         assert "€11,905.00" not in html
@@ -130,11 +131,11 @@ class TestReminderForAFinalInvoice:
         intent, _, final = settlement
         reminder = _remind(intent, final)
         amounts = []
-        make_epc_qr = rendering.make_epc_qr
-        monkeypatch.setattr(rendering, "make_epc_qr", lambda **kw: amounts.append(kw["amount"]) or make_epc_qr(**kw))
+        make_epc_qr = invoice_documents.make_epc_qr
+        monkeypatch.setattr(invoice_documents, "make_epc_qr", lambda **kw: amounts.append(kw["amount"]) or make_epc_qr(**kw))
 
-        assert rendering.generate_payment_qr(_user().bank_account, _load(intent, final)) is not None
-        assert rendering.generate_payment_qr(_user().bank_account, reminder) is not None
+        assert generate_payment_qr(_user().bank_account, _load(intent, final)) is not None
+        assert generate_payment_qr(_user().bank_account, reminder) is not None
 
         assert amounts == [float(FINAL_BALANCE), float(FINAL_BALANCE + FEE)]
 
@@ -176,4 +177,4 @@ def test_a_settled_final_invoice_gets_no_payment_qr_code():
     final = generation.generate_final_invoice(contract, project, deposits, number="2026-09", date=DATE)
 
     assert final.remaining_balance == 0
-    assert rendering.generate_payment_qr(_user().bank_account, final) is None
+    assert generate_payment_qr(_user().bank_account, final) is None

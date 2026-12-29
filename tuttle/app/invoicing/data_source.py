@@ -5,7 +5,7 @@ import sqlmodel
 from loguru import logger
 
 from ...model import Invoice, InvoiceItem, PaymentMilestone, Timesheet
-from ..core.abstractions import SQLModelDataSourceMixin
+from ...storage.data_source import SQLModelDataSourceMixin
 from ..core.intent_result import IntentResult, fails_with
 
 

@@ -8,14 +8,15 @@ from loguru import logger
 from sqlmodel import select
 
 from ...calendar.ics import ICSCalendar
-from ...demo import create_fake_calendar, install_demo_data
+from ...demo.calendar import create_fake_calendar
+from ...demo.install import install_demo_data
 from ...documents.images import normalize_logo, normalize_signature
 from ...model import Address, BankAccount, Invoice, Project, Timesheet, User
 from ...storage.app_db import AppDatabase
 from ...storage.data_dir import get_data_dir
+from ...storage.data_source import get_active_db, set_active_db
 from ...storage.schema_upgrade import ensure_schema
 from ...storage.user_db import delete_user_db, user_db_session
-from ..core.abstractions import get_active_db, set_active_db
 from ..core.intent_result import IntentResult
 from ..core.rpc_utils import reset_all
 from ..timetracking.data_source import (

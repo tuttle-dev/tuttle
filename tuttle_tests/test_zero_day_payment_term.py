@@ -11,12 +11,12 @@ from lxml import etree
 from sqlmodel import Session, SQLModel, create_engine, select
 
 from tuttle.app.contracts.intent import ContractsIntent
-from tuttle.app.core.abstractions import SQLModelDataSourceMixin
 from tuttle.app.preferences.options import INVOICE_TEMPLATES
-from tuttle.documents import rendering
 from tuttle.documents.einvoice import serialize_zugferd_xml
+from tuttle.documents.invoice import render_invoice
 from tuttle.finance.kpi import compute_kpis
 from tuttle.model import Address, BankAccount, Client, Contract, Cycle, Invoice, InvoiceItem, TimeUnit, User
+from tuttle.storage.data_source import SQLModelDataSourceMixin
 
 TODAY = datetime.date.today()
 YESTERDAY = TODAY - datetime.timedelta(days=1)
@@ -93,7 +93,7 @@ class TestDocuments:
     def test_the_pdf_shows_the_due_date(self, template_name):
         def render(term_of_payment):
             invoice = _invoice(term_of_payment, date=datetime.date(2026, 4, 1))
-            return rendering.render_invoice(
+            return render_invoice(
                 user=_user(), invoice=invoice, out_dir=None, document_format="html", template_name=template_name
             )
 

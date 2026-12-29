@@ -6,7 +6,7 @@ from decimal import Decimal
 import pandas
 import pytest
 
-from tuttle.finance.tax_reserves import compute_spendable_income
+from tuttle.finance.spendable_income import compute_spendable_income
 from tuttle.model import Address, Client, Contract, Cycle, Invoice, InvoiceItem, Project, RecurringExpense, Timesheet, TimeUnit
 
 TODAY = datetime.date.today()

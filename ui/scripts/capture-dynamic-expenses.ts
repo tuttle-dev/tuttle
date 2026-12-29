@@ -74,7 +74,7 @@ async function main() {
   await window.locator("nav").first().waitFor({ state: "visible", timeout: 15000 });
 
   // The demo user ships without an operating country, which zeroes the tax line
-  // and hides the deductible path entirely. demo.py already describes Harry as
+  // and hides the deductible path entirely. demo/business.py already describes Harry as
   // taxed in Germany. Also clears any dynamic expense left by an earlier run.
   console.log("setting the operating country, clearing old dynamic expenses");
   const prep = await window.evaluate(async () => {

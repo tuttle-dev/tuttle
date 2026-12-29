@@ -4,9 +4,9 @@ import inspect
 
 import pytest
 
-from tuttle.app.core.abstractions import Intent
 from tuttle.app.core.dispatch import _call
 from tuttle.app.core.intent_result import IntentResult, fails_with
+from tuttle.app.core.intents import Intent
 
 
 class WidgetsIntent(Intent):

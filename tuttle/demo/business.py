@@ -1,23 +1,22 @@
+"""Harry Tuttle, the demo user, and his business: clients, contracts, projects, expenses, taxes and goals.
+
+A fixed cast, small enough to walk through in a demo, where each record is
+there to show a feature; the comments say which. Dates are relative to the
+day of installation, so the demo always looks current.
+"""
+
 import base64
 import datetime
-import random
-from collections import Counter
 from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
-from typing import Callable, Dict, Iterator, List, NamedTuple, Optional
-from zoneinfo import ZoneInfo
+from typing import Dict, List, Optional
 
-import ics
 from loguru import logger
-from pandas import DataFrame
-from sqlmodel import Session, create_engine, select
+from sqlmodel import Session, select
 
-from tuttle import timetracking
-from tuttle.calendar.ics import ICSCalendar
-from tuttle.documents import rendering
+from tuttle.demo.calendar import month_start
 from tuttle.documents.images import normalize_signature
-from tuttle.invoicing import generation
 from tuttle.model import (
     Address,
     BankAccount,
@@ -30,9 +29,6 @@ from tuttle.model import (
     ContractType,
     Cycle,
     FinancialGoal,
-    Invoice,
-    InvoiceItem,
-    InvoiceNote,
     PaymentMilestone,
     Project,
     RecurringExpense,
@@ -41,64 +37,14 @@ from tuttle.model import (
     TaskRuleNotice,
     TaxCategory,
     TaxPrepayment,
-    TimeTrackingItem,
     TimeUnit,
     User,
 )
-from tuttle.storage.data_dir import get_data_dir
-from tuttle.storage.schema_upgrade import ensure_schema
-
-# ---------------------------------------------------------------------------
-# Harry Tuttle, the demo user
-# ---------------------------------------------------------------------------
-# A fixed cast, small enough to walk through in a demo, where each record is
-# there to show a feature; the comments say which. Dates are relative to the
-# day of installation, so the demo always looks current.
-
-# Seeds the demo calendar: installing twice on one day gives the same hours.
-_DEMO_SEED = 276
-
-# What Harry does on a project without a routine of its own.
-HEATING_TASKS = [
-    "Thermostat calibration",
-    "Radiator bleeding",
-    "Boiler diagnostics",
-    "Pump pressure test",
-    "Flue gas analysis",
-    "Pipe insulation check",
-    "Expansion vessel service",
-    "Control panel firmware update",
-    "Heat exchanger cleaning",
-    "Safety valve inspection",
-]
-
-_CET = ZoneInfo("CET")
-
-_DEMO_INVOICE_NOTES = (
-    "Thank you for your business. Please include the invoice number with your payment.",
-    "No form 27B/6 required: just quote the invoice number when you pay.",
-)
-
-
-def _month_start(day: date, months_back: int = 0) -> date:
-    """First day of the month *months_back* months before the month of *day*, or after it if negative."""
-    index = day.year * 12 + day.month - 1 - months_back
-    return date(index // 12, index % 12 + 1, 1)
-
-
-def _add_workdays(day: date, n: int) -> date:
-    """The weekday *n* weekdays after *day*, or before it if *n* is negative."""
-    step = 1 if n > 0 else -1
-    while n:
-        day += timedelta(days=step)
-        if day.weekday() < 5:
-            n -= step
-    return day
 
 
 def _load_demo_signature() -> Optional[str]:
     """Load the demo signature image and process it into a data URI."""
-    sig_path = Path(__file__).parent / "demo_assets" / "harry_tuttle_signature.png"
+    sig_path = Path(__file__).parent / "assets" / "harry_tuttle_signature.png"
     if not sig_path.exists():
         logger.warning(f"Demo signature not found: {sig_path}")
         return None
@@ -262,7 +208,7 @@ def create_demo_business(user: User, today: date) -> tuple[Dict[str, Project], L
 
     # Hourly maintenance with a budget of hours, billed by the quarter: five
     # complete quarters so far.
-    maintenance_start = _month_start(today, 15 + (today.month - 1) % 3)
+    maintenance_start = month_start(today, 15 + (today.month - 1) % 3)
     projects.append(
         Project(
             title="Heating Engineering",
@@ -368,7 +314,7 @@ def create_demo_business(user: User, today: date) -> tuple[Dict[str, Project], L
 
     # A retainer has no agreed total, only the hours Harry expects to put in
     # each week: its future revenue follows that pace.
-    retainer_start = _month_start(today, 9)
+    retainer_start = month_start(today, 9)
     projects.append(
         Project(
             title="Emergency Repairs",
@@ -390,7 +336,7 @@ def create_demo_business(user: User, today: date) -> tuple[Dict[str, Project], L
     # Billed by the day, two days a week until the 60 agreed days are used up,
     # with a daily allowance and a one-off survey fee: charges that do not
     # come from tracked time.
-    retrofit_start = _month_start(today, 4)
+    retrofit_start = month_start(today, 4)
     projects.append(
         Project(
             title="Boiler Retrofit",
@@ -430,7 +376,7 @@ def create_demo_business(user: User, today: date) -> tuple[Dict[str, Project], L
     # Harry is taxed in Germany but bills this US client in dollars, into his
     # dollar account: the mixed-currency case. B2B to a non-EU recipient, so
     # the supply is outside the scope of German VAT (§ 3a Abs. 2 UStG).
-    review_start = _month_start(today, 2)
+    review_start = month_start(today, 2)
     projects.append(
         Project(
             title="Duct Control Review",
@@ -520,381 +466,6 @@ def create_demo_business(user: User, today: date) -> tuple[Dict[str, Project], L
     )
 
     return {project.tag: project for project in projects}, client_contacts
-
-
-class _Routine(NamedTuple):
-    """How Harry's weeks go on one project."""
-
-    weekdays: tuple  # Monday is 0
-    start_hour: int
-    hours: tuple  # an entry's length is drawn from these; none for a whole day on site
-    chance: float  # of an entry on one of the weekdays
-    tasks: tuple
-    planned_ahead: bool = True  # emergencies can't be
-
-
-# Arranged so that no two entries on one day overlap.
-_DEMO_ROUTINES = {
-    "#heatingengineering": _Routine(
-        (1, 3),
-        8,
-        (3, 3, 4),
-        0.9,
-        ("Boiler diagnostics", "Flue gas analysis", "Pump pressure test", "Safety valve inspection"),
-    ),
-    "#modernisation": _Routine((4,), 8, (4, 5), 0.9, ("Plant room installation", "Riser balancing", "Pipework")),
-    "#ductinspection": _Routine((4,), 14, (2, 3), 0.9, ("Duct inspection",)),
-    "#heatingrepair": _Routine((1,), 13, (2, 3), 0.9, ("Repair at Sam's flat",)),
-    "#emergency": _Routine(
-        (0, 1, 2, 3, 4),
-        17,
-        (1, 2, 2, 3),
-        0.6,
-        ("Callout: burst pipe", "Callout: no hot water", "Callout: radiator leak", "Callout: boiler lockout"),
-        planned_ahead=False,
-    ),
-    "#boilerretrofit": _Routine((0, 2), 8, (), 0.95, ("On site",)),
-    "#ductcontrol": _Routine((3,), 13, (4,), 0.8, ("Control valve testing", "Pneumatic line survey", "Review report")),
-}
-_DEFAULT_ROUTINE = _Routine((0, 1, 2, 3, 4), 9, (1, 2, 3), 0.3, tuple(HEATING_TASKS))
-
-
-def _calendar_entry(project: Project, routine: _Routine, day: date, rng: random.Random) -> ics.Event:
-    """One day's work on *project*: a few hours, or the whole day on site."""
-    task = rng.choice(routine.tasks)
-    event = ics.Event(name=f"{task} {project.tag}", description=f"{task} for {project.title}")
-    if routine.hours:
-        begin = datetime.datetime.combine(day, datetime.time(routine.start_hour), tzinfo=_CET)
-        event.begin = begin
-        event.end = begin + timedelta(hours=rng.choice(routine.hours))
-    else:
-        event.begin = day
-        event.make_all_day()
-    return event
-
-
-def create_fake_calendar(project_list: List[Project], today: Optional[date] = None) -> ics.Calendar:
-    """Harry's work calendar: everything he has worked so far, and the next two weeks.
-
-    Each project follows its routine in ``_DEMO_ROUTINES`` between its start
-    and end date. Emergencies are only in the calendar once they happened, and
-    leads and offers not at all. One appointment carries no project tag, as in
-    any real calendar, so Time Tracking asks about it.
-    """
-    rng = random.Random(_DEMO_SEED)
-    calendar = ics.Calendar()
-    today = today or date.today()
-    horizon = today + timedelta(days=14)
-    for project in sorted(project_list, key=lambda p: p.tag):
-        if project.stage in ("Lead", "Offer"):
-            continue
-        routine = _DEMO_ROUTINES.get(project.tag, _DEFAULT_ROUTINE)
-        day = max(project.start_date, _month_start(today, 18))
-        last = min(horizon if routine.planned_ahead else today, project.end_date or horizon)
-        while day <= last:
-            if day.weekday() in routine.weekdays and rng.random() < routine.chance:
-                calendar.events.add(_calendar_entry(project, routine, day, rng))
-            day += timedelta(days=1)
-
-    meeting = datetime.datetime.combine(_add_workdays(today, -4), datetime.time(12), tzinfo=_CET)
-    calendar.events.add(
-        ics.Event(name="Bloody paperwork with the accountant", begin=meeting, end=meeting + timedelta(hours=1))
-    )
-    return calendar
-
-
-def _invoice_numbers() -> Callable[[date], str]:
-    """Invoice numbers in the app's default scheme: the date and a sequence number for the day."""
-    issued: Counter = Counter()
-
-    def number(day: date) -> str:
-        issued[day] += 1
-        return f"{day:%Y-%m-%d}-{issued[day]:02d}"
-
-    return number
-
-
-def _billing_periods(start: date, months: int, today: date, workdays_after: int) -> Iterator[tuple[date, date, date]]:
-    """First day, last day and invoice date of each *months*-month period from *start* invoiced by *today*.
-
-    A period is invoiced *workdays_after* weekdays after it ends.
-    """
-    while True:
-        end = _month_start(start, -months) - timedelta(days=1)
-        invoice_date = _add_workdays(end, workdays_after)
-        if invoice_date > today:
-            return
-        yield start, end, invoice_date
-        start = end + timedelta(days=1)
-
-
-def _bill_tracked_time(
-    time_data: DataFrame,
-    project: Project,
-    start: date,
-    end: date,
-    invoice_date: date,
-    number: Callable[[date], str],
-    charges: Optional[List[ContractCharge]] = None,
-) -> Optional[Invoice]:
-    """Invoice the time tracked on *project* from *start* to *end*, with its timesheet, as Create Invoice does."""
-    try:
-        timesheet = timetracking.generate_timesheet(time_data, project, start, end, date=invoice_date)
-    except ValueError:
-        return None  # nothing tracked in that period
-    invoice = generation.generate_invoice(
-        timesheets=[timesheet],
-        contract=project.contract,
-        project=project,
-        number=number(invoice_date),
-        date=invoice_date,
-        charges=charges,
-    )
-    timesheet.invoice = invoice
-    return invoice
-
-
-def _bill_by_hand(
-    time_data: DataFrame,
-    project: Project,
-    start: date,
-    end: date,
-    invoice_date: date,
-    number: Callable[[date], str],
-) -> Optional[Invoice]:
-    """Invoice *project* from *start* to *end* by a typed quantity, without a timesheet, as a manual invoice does.
-
-    Harry bills the tracked hours rounded down to full ten.
-    """
-    days = time_data.index.date
-    tracked = time_data[(time_data["tag"] == project.tag) & (days >= start) & (days <= end)]
-    hours = timetracking.total_event_hours(tracked) // 10 * 10
-    if not hours:
-        return None
-    contract = project.contract
-    return Invoice(
-        number=number(invoice_date),
-        date=invoice_date,
-        contract=contract,
-        project=project,
-        items=[
-            InvoiceItem(
-                start_date=start,
-                end_date=end,
-                quantity=hours,
-                unit=contract.unit.value,
-                unit_price=contract.rate,
-                description=project.title,
-                VAT_rate=contract.VAT_rate,
-                VAT_category=contract.VAT_category,
-            )
-        ],
-    )
-
-
-def _copy_items(invoice: Invoice, extra: float = 0) -> List[InvoiceItem]:
-    """New items like those of *invoice*, each with *extra* added to its quantity."""
-    return [
-        InvoiceItem(
-            start_date=item.start_date,
-            end_date=item.end_date,
-            quantity=item.quantity + extra,
-            unit=item.unit,
-            unit_price=item.unit_price,
-            description=item.description,
-            VAT_rate=item.VAT_rate,
-            VAT_category=item.VAT_category,
-            contract_charge=item.contract_charge,
-        )
-        for item in invoice.items
-    ]
-
-
-# How many days after the invoice date each client pays, at the earliest and
-# latest: always within the 14-day term, so only the demo's deliberate
-# examples are overdue.
-_PAYMENT_DAYS = {
-    "Central Services": (9, 14),
-    "Sam Lowry": (3, 6),
-    "Shangri-La Towers": (10, 14),
-    "Ductwork Security Inc.": (6, 12),
-}
-
-
-def _payment_date(invoice: Invoice) -> date:
-    """The weekday the client pays *invoice*, at their usual pace."""
-    earliest, latest = _PAYMENT_DAYS[invoice.contract.client.name]
-    day = invoice.date + timedelta(days=random.Random(f"{_DEMO_SEED}:{invoice.number}").randint(earliest, latest))
-    while day.weekday() >= 5:
-        day -= timedelta(days=1)
-    return day
-
-
-def _send(invoice: Invoice, today: date, paid: Optional[bool] = None) -> Invoice:
-    """Mark *invoice* sent on its date, and paid once the client's payment comes in unless *paid* says otherwise."""
-    invoice.sent = True
-    invoice.sent_date = invoice.date
-    paid_date = _payment_date(invoice)
-    invoice.paid = paid_date <= today if paid is None else paid
-    invoice.paid_date = min(paid_date, today) if invoice.paid else None
-    return invoice
-
-
-def _remind(invoice: Invoice, on: date, fee: Decimal) -> Invoice:
-    """A first payment reminder for *invoice*, sent *on* that day with two more weeks to pay."""
-    return Invoice(
-        document_type="reminder",
-        number=invoice.number,
-        date=on,
-        contract=invoice.contract,
-        project=invoice.project,
-        reminder_for=invoice,
-        reminder_level=1,
-        reminder_fee=fee,
-        reminder_due_date=on + timedelta(days=14),
-        sent=True,
-        sent_date=on,
-        items=_copy_items(invoice),
-    )
-
-
-def create_demo_invoices(projects: Dict[str, Project], time_data: DataFrame, today: date) -> List[Invoice]:
-    """Harry's invoices, built from his calendar the way the app builds them.
-
-    Each client pays a few days after the invoice, within the term, so the
-    latest invoices may still be open. The exceptions show the rest of the
-    workflow: an overdue invoice with a payment reminder, an overdue one
-    still waiting for its reminder, a cancelled invoice and its correction, a
-    draft, an invoice typed in by hand, deposits and a final invoice.
-    """
-    number = _invoice_numbers()
-    invoices: List[Invoice] = []
-
-    # The latest quarter is typed in by hand, for fewer hours than tracked. It
-    # has no timesheet: its billing period keeps the quarter's calendar time
-    # out of Planned revenue.
-    maintenance = projects["#heatingengineering"]
-    periods = list(_billing_periods(maintenance.start_date, 3, today, workdays_after=2))
-    for k, (start, end, on) in enumerate(periods):
-        bill = _bill_by_hand if k == len(periods) - 1 else _bill_tracked_time
-        if invoice := bill(time_data, maintenance, start, end, on, number):
-            invoices.append(_send(invoice, today))
-
-    # Shangri-La Towers' invoices close with a saved note. The invoice of two
-    # months ago is unpaid, and a reminder has gone out.
-    emergency = projects["#emergency"]
-    for start, end, on in _billing_periods(emergency.start_date, 1, today, workdays_after=1):
-        if not (invoice := _bill_tracked_time(time_data, emergency, start, end, on, number)):
-            continue
-        invoice.notes = _DEMO_INVOICE_NOTES[1]
-        if start == _month_start(today, 2):
-            invoices += [_send(invoice, today, paid=False), _remind(invoice, today - timedelta(days=9), Decimal("5"))]
-        else:
-            invoices.append(_send(invoice, today))
-
-    retrofit = projects["#boilerretrofit"]
-    periods = list(_billing_periods(retrofit.start_date, 1, today, workdays_after=3))
-    for k, (start, end, on) in enumerate(periods):
-        corrected = k == 1 and k < len(periods) - 1
-        # The one-off survey fee goes on the first invoice only.
-        charges = list(retrofit.contract.charges) if k == 0 else None
-        invoice_date = _add_workdays(on, 3) if corrected else on
-        if not (invoice := _bill_tracked_time(time_data, retrofit, start, end, invoice_date, number, charges)):
-            continue
-        invoice.notes = _DEMO_INVOICE_NOTES[1]
-        if k == len(periods) - 1:
-            # Last month's invoice is a draft, not sent yet.
-            invoices.append(invoice)
-            continue
-        if corrected:
-            # First sent with two days too many, cancelled and sent again.
-            invoices.append(
-                Invoice(
-                    number=number(on),
-                    date=on,
-                    contract=invoice.contract,
-                    project=invoice.project,
-                    sent=True,
-                    sent_date=on,
-                    cancelled=True,
-                    notes=invoice.notes,
-                    items=_copy_items(invoice, extra=2),
-                )
-            )
-        invoices.append(_send(invoice, today))
-
-    duct_review = projects["#ductcontrol"]
-    for start, end, on in _billing_periods(duct_review.start_date, 1, today, workdays_after=4):
-        if invoice := _bill_tracked_time(time_data, duct_review, start, end, on, number):
-            invoices.append(_send(invoice, today))
-
-    # The first instalment of the modernisation, paid.
-    modernisation = projects["#modernisation"]
-    first = modernisation.contract.payment_milestones[0]
-    deposit_date = modernisation.start_date + timedelta(days=10)
-    deposit = generation.generate_deposit_invoice(
-        contract=modernisation.contract,
-        project=modernisation,
-        milestone=first,
-        number=number(deposit_date),
-        date=deposit_date,
-    )
-    deposit.milestone = first
-    first.invoiced = True
-    invoices.append(_send(deposit, today, paid=True))
-
-    # Sam Lowry paid the deposit. The final invoice states the full price,
-    # deducts the deposit, and is overdue, with no reminder yet: a task asks
-    # for one.
-    repair = projects["#heatingrepair"]
-    deposit_date = repair.start_date + timedelta(days=3)
-    deposit = generation.generate_deposit_invoice(
-        contract=repair.contract,
-        project=repair,
-        milestone=repair.contract.payment_milestones[0],
-        number=number(deposit_date),
-        date=deposit_date,
-    )
-    deposit.milestone = repair.contract.payment_milestones[0]
-    final_date = today - timedelta(days=21)
-    final = generation.generate_final_invoice(
-        contract=repair.contract,
-        project=repair,
-        deposit_invoices=[deposit],
-        number=number(final_date),
-        date=final_date,
-    )
-    for milestone in repair.contract.payment_milestones:
-        milestone.invoiced = True
-    invoices += [_send(deposit, today, paid=True), _send(final, today, paid=False)]
-
-    inspection = projects["#ductinspection"]
-    inspection_date = inspection.end_date + timedelta(days=3)
-    invoices.append(
-        _send(
-            Invoice(
-                number=number(inspection_date),
-                date=inspection_date,
-                contract=inspection.contract,
-                project=inspection,
-                items=[
-                    InvoiceItem(
-                        start_date=inspection.start_date,
-                        end_date=inspection.end_date,
-                        quantity=inspection.contract.volume,
-                        unit="hour",
-                        unit_price=inspection.contract.rate,
-                        description="Duct inspection",
-                        VAT_rate=inspection.contract.VAT_rate,
-                    )
-                ],
-            ),
-            today,
-            paid=True,
-        )
-    )
-
-    return invoices
 
 
 def create_demo_expenses(today: date) -> List[RecurringExpense]:
@@ -1006,32 +577,6 @@ def create_demo_goals(today: date) -> List[FinancialGoal]:
     ]
 
 
-def create_demo_manual_entries(today: date) -> List[TimeTrackingItem]:
-    """Time logged in Tuttle rather than in the calendar: a time slot, and an amount of time on a day."""
-    # Stored as wall-clock time in CET, like entries made in the app.
-    slot = datetime.datetime.combine(_add_workdays(today, -1), datetime.time(12, 15))
-    day = datetime.datetime.combine(_add_workdays(today, -2), datetime.time(0))
-    return [
-        TimeTrackingItem(
-            begin=slot,
-            end=slot + timedelta(minutes=30),
-            duration=timedelta(minutes=30),
-            title="Phone triage: no hot water",
-            tag="#emergency",
-            description="",
-        ),
-        TimeTrackingItem(
-            begin=day,
-            end=day + timedelta(minutes=90),
-            duration=timedelta(minutes=90),
-            title="Ordering spare parts",
-            tag="#heatingengineering",
-            description="",
-            duration_only=True,
-        ),
-    ]
-
-
 def create_demo_task_rules(session: Session, today: datetime.date) -> None:
     """Harry's own task rules, besides the two every user starts with.
 
@@ -1106,87 +651,3 @@ def create_demo_task_rules(session: Session, today: datetime.date) -> None:
             session.add(TaskRuleNotice(rule_id=rules[3].id, subject_id=project.id, noticed_on=today - timedelta(days=9)))
         if stage == "Completed" and (not central_services or project.client and project.client.id == central_services.id):
             session.add(TaskRuleNotice(rule_id=rules[4].id, subject_id=project.id, noticed_on=today, already=True))
-
-
-def _render_demo_documents(user: User, invoice: Invoice, language: str, template: str):
-    """Render *invoice* and its timesheet to PDF, in the client's language if it has one."""
-    language = invoice.contract.client.language or language
-    try:
-        rendering.render_invoice(
-            user=user,
-            invoice=invoice,
-            out_dir=get_data_dir() / "Invoices",
-            template_name=template,
-            only_final=True,
-            language=language,
-            include_signature=True,
-        )
-        for timesheet in invoice.timesheets:
-            rendering.render_timesheet(
-                user=user,
-                timesheet=timesheet,
-                out_dir=get_data_dir() / "Timesheets",
-                only_final=True,
-                language=language,
-            )
-    except Exception as ex:
-        logger.warning(f"Could not render demo invoice {invoice.number}: {ex}")
-
-
-def install_demo_data(
-    db_path: str,
-    on_cache_timetracking_dataframe: Callable[[DataFrame], None],
-    invoice_language: str = "en",
-    invoice_template: str = "invoice-modern",
-):
-    """
-    Install the Harry Tuttle demo in the database.
-
-    Args:
-    db_path (str): The path to the database.
-    on_cache_timetracking_dataframe (Callable): Called with the demo calendar's
-        time tracking data, to store it as the demo user's.
-    invoice_language (str): Language of documents for clients without one of their own.
-    invoice_template (str): Template to render the invoices with.
-    """
-    db_url = f"""sqlite:///{db_path}"""
-    logger.info(f"Installing demo data in {db_url}...")
-    ensure_schema(db_url)
-    db_engine = create_engine(db_url)
-    today = date.today()
-
-    user = create_demo_user()
-    projects, client_contacts = create_demo_business(user, today)
-
-    logger.info("Creating the demo calendar...")
-    calendar = ICSCalendar(name="Demo calendar", ics_calendar=create_fake_calendar(list(projects.values())))
-    time_data = calendar.to_data()
-    on_cache_timetracking_dataframe(time_data)
-
-    invoices = create_demo_invoices(projects, time_data, today)
-
-    with Session(db_engine, expire_on_commit=False) as session:
-        session.add(user)
-        session.add_all(projects.values())
-        session.add_all(client_contacts)
-        session.add_all(invoices)
-        session.add_all(create_demo_expenses(today))
-        session.add_all(create_demo_prepayments(today))
-        session.add(create_demo_salary())
-        session.add_all(InvoiceNote(text=text) for text in _DEMO_INVOICE_NOTES)
-        session.add_all(create_demo_goals(today))
-        session.add_all(create_demo_manual_entries(today))
-        session.commit()
-
-        logger.info(f"Rendering {len(invoices)} demo invoices...")
-        for invoice in invoices:
-            _render_demo_documents(user, invoice, invoice_language, invoice_template)
-        session.commit()
-
-    logger.info("Adding task rules...")
-    with Session(db_engine) as session:
-        create_demo_task_rules(session, today)
-        session.commit()
-
-    db_engine.dispose()
-    logger.info("Demo data installed.")

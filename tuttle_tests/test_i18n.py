@@ -15,9 +15,10 @@ from babel.messages.frontend import parse_mapping_cfg
 from babel.messages.pofile import read_po
 
 from tuttle import i18n
-from tuttle.documents import rendering
+from tuttle.documents.invoice import render_invoice, unit_label
+from tuttle.documents.timesheet import render_timesheet
 from tuttle.i18n import _, ngettext, use_language
-from tuttle.invoicing import generation
+from tuttle.invoicing.email_text import generate_invoice_email
 from tuttle.model import Client, Contact, Contract, Cycle, Invoice, Project, TimeUnit, User
 from tuttle_tests import factories
 
@@ -63,7 +64,7 @@ class TestLookup:
     )
     def test_invoice_units_are_translated(self, unit, quantity, expected):
         with use_language("de"):
-            assert rendering.unit_label(unit, quantity) == expected
+            assert unit_label(unit, quantity) == expected
 
     def test_broken_placeholder_in_a_translation_falls_back_to_english(self, tmp_path, monkeypatch):
         catalog = tmp_path / "xx" / "LC_MESSAGES" / "messages.po"
@@ -104,7 +105,7 @@ def _invoice_to_jill(reminder_level: int = 0) -> Invoice:
 class TestEmail:
     def test_is_written_in_the_document_language(self):
         with use_language("de"):
-            email = generation.generate_invoice_email(_invoice_to_jill(), User(name="Harry Tuttle"))
+            email = generate_invoice_email(_invoice_to_jill(), User(name="Harry Tuttle"))
         assert email["subject"] == "Rechnung 2026-07"
         assert email["body"].startswith("Guten Tag Jill Layton,")
         assert "Rechnung für Ducts" in email["body"]
@@ -114,7 +115,7 @@ class TestEmail:
         "level,phrase", [(1, "This is a reminder"), (2, "2nd reminder"), (3, "3rd reminder"), (4, "3rd reminder")]
     )
     def test_reminder_names_its_level(self, level, phrase):
-        email = generation.generate_invoice_email(_invoice_to_jill(level), User(name="Harry Tuttle"))
+        email = generate_invoice_email(_invoice_to_jill(level), User(name="Harry Tuttle"))
         assert email["subject"] == "Payment Reminder: Invoice 2026-07"
         assert phrase in email["body"]
 
@@ -123,9 +124,7 @@ class TestTimesheet:
     def test_is_written_in_the_document_language(self):
         fake = faker.Faker()
         timesheet = factories.create_fake_timesheet(fake)
-        html = rendering.render_timesheet(
-            user=factories.create_fake_user(fake), timesheet=timesheet, out_dir=None, language="de"
-        )
+        html = render_timesheet(user=factories.create_fake_user(fake), timesheet=timesheet, out_dir=None, language="de")
         assert '<html class="no-js" lang="de">' in html
         assert "Stundennachweis" in html
         assert "Auftraggeber" in html
@@ -221,7 +220,7 @@ class TestEveryDocument:
     @pytest.mark.parametrize("style", INVOICE_STYLES)
     def test_invoice_is_marked_with_its_language(self, style, language):
         fake = faker.Faker()
-        html = rendering.render_invoice(
+        html = render_invoice(
             user=factories.create_fake_user(fake),
             invoice=factories.create_fake_invoice(fake, render=False),
             out_dir=None,
@@ -243,7 +242,7 @@ class TestCzech:
 
     def test_invoice_is_written_in_czech(self):
         fake = faker.Faker()
-        html = rendering.render_invoice(
+        html = render_invoice(
             user=factories.create_fake_user(fake),
             invoice=factories.create_fake_invoice(fake),
             out_dir=None,

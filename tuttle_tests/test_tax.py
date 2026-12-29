@@ -8,13 +8,9 @@ import pytest
 
 from tuttle import tax
 from tuttle.app.tax.intent import TaxIntent
-from tuttle.finance.tax_reserves import (
-    _normalize_to_monthly,
-    compute_income_tax_reserve,
-    compute_spendable_income,
-    compute_vat_reserves,
-    monthly_vat_breakdown,
-)
+from tuttle.finance.expenses import _normalize_to_monthly
+from tuttle.finance.spendable_income import compute_spendable_income
+from tuttle.finance.tax_reserves import compute_income_tax_reserve, compute_vat_reserves, monthly_vat_breakdown
 from tuttle.model import (
     Address,
     Client,

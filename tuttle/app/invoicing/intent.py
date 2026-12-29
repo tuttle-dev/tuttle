@@ -7,14 +7,18 @@ from loguru import logger
 
 from ... import mail, timetracking
 from ...currency import convert, primary_currency, rate
-from ...documents import einvoice, rendering
+from ...documents import einvoice
+from ...documents.invoice import render_invoice
+from ...documents.pdf import PdfEngineUnavailable
+from ...documents.timesheet import render_timesheet
 from ...i18n import SUPPORTED, fmt_currency, use_language
 from ...invoicing import generation
+from ...invoicing.email_text import generate_invoice_email
 from ...model import ChargeBasis, Client, Invoice, InvoiceItem, Project, Timesheet, User, round_quantity
 from ...storage.app_db import AppDatabase
 from ...storage.data_dir import get_data_dir
-from ..core.abstractions import Intent
 from ..core.intent_result import IntentResult, fails_with
+from ..core.intents import Intent
 from ..preferences.intent import PreferencesIntent
 from ..preferences.options import (
     DEFAULT_E_INVOICE_PROFILE,
@@ -44,7 +48,7 @@ def _as_date(value, what: str) -> date:
 
 def _pdf_failure(document: str, ex: Exception) -> str:
     """User-facing warning for a saved document whose PDF could not be created."""
-    if isinstance(ex, rendering.PdfEngineUnavailable):
+    if isinstance(ex, PdfEngineUnavailable):
         # Same text for every document, so a timesheet and an invoice failing
         # together read as one warning.
         return f"Saved without a PDF. {ex}"
@@ -396,7 +400,7 @@ class InvoicingIntent(Intent):
             warnings.append(gap)
             options["e_invoice_profile"] = None
         try:
-            rendering.render_invoice(
+            render_invoice(
                 user=user,
                 invoice=invoice,
                 out_dir=get_data_dir() / "Invoices",
@@ -690,7 +694,7 @@ class InvoicingIntent(Intent):
             if render:
                 if manual_quantity is None and manual_items is None and with_timesheet and "timesheet" in locals():
                     try:
-                        rendering.render_timesheet(
+                        render_timesheet(
                             user=user,
                             timesheet=timesheet,
                             out_dir=get_data_dir() / "Timesheets",
@@ -735,7 +739,7 @@ class InvoicingIntent(Intent):
                     render_warnings.append(gap)
                     e_invoice_profile = None
                 try:
-                    rendering.render_invoice(
+                    render_invoice(
                         user=user,
                         invoice=invoice,
                         out_dir=get_data_dir() / "Invoices",
@@ -884,7 +888,7 @@ class InvoicingIntent(Intent):
                 )
 
                 try:
-                    rendering.render_invoice(
+                    render_invoice(
                         user=user,
                         invoice=reminder,
                         out_dir=get_data_dir() / "Invoices",
@@ -937,7 +941,7 @@ class InvoicingIntent(Intent):
         try:
             user = self._user_data_source.get_user()
             with use_language(_document_language(invoice.client)):
-                email = generation.generate_invoice_email(invoice, user)
+                email = generate_invoice_email(invoice, user)
             if email is None:
                 return IntentResult(
                     was_intent_successful=False,
@@ -976,7 +980,7 @@ class InvoicingIntent(Intent):
         try:
             user = self._user_data_source.get_user()
             with use_language(_document_language(invoice.client)):
-                email = generation.generate_invoice_email(invoice, user)
+                email = generate_invoice_email(invoice, user)
             if email is None:
                 return IntentResult(
                     was_intent_successful=False,
@@ -1170,7 +1174,7 @@ class InvoicingIntent(Intent):
         try:
             user = self._user_data_source.get_user()
             timesheet = invoice.timesheets[0]
-            rendering.render_timesheet(
+            render_timesheet(
                 user=user,
                 timesheet=timesheet,
                 out_dir=get_data_dir() / "Timesheets",
@@ -1183,7 +1187,7 @@ class InvoicingIntent(Intent):
                 was_intent_successful=True,
                 data=reload.data if reload.was_intent_successful else invoice,
             )
-        except rendering.PdfEngineUnavailable as ex:
+        except PdfEngineUnavailable as ex:
             return IntentResult(was_intent_successful=False, error_msg=str(ex))
         except Exception as ex:
             logger.error(f"Error rendering timesheet for invoice {id}: {ex}")

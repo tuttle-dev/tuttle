@@ -23,7 +23,7 @@ from ...model import (
     normalize_vat_rate,
 )
 from ...storage.data_dir import get_data_dir
-from ..core.abstractions import SQLModelDataSourceMixin
+from ...storage.data_source import SQLModelDataSourceMixin
 from ..core.intent_result import IntentResult, fails_with
 
 # Fields that are internal to the import workflow, not part of the model

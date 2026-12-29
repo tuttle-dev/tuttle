@@ -8,7 +8,10 @@ import pytest
 
 from tuttle import i18n
 from tuttle.app.preferences.options import INVOICE_TEMPLATES
-from tuttle.documents import rendering
+from tuttle.documents import pdf
+from tuttle.documents.invoice import render_invoice
+from tuttle.documents.pdf import PdfEngineUnavailable, convert_html_to_pdf, pdf_engine_unavailable_message
+from tuttle.documents.timesheet import render_timesheet
 from tuttle.model import TimeTrackingItem
 from tuttle_tests import factories
 
@@ -36,7 +39,7 @@ class TestRenderTimesheet:
                 duration_only=True,
             )
         )
-        html = rendering.render_timesheet(user=factories.create_fake_user(fake), timesheet=timesheet, out_dir=None)
+        html = render_timesheet(user=factories.create_fake_user(fake), timesheet=timesheet, out_dir=None)
         assert "Logged amount" in html
         assert "00:00 – 02:00" not in html
 
@@ -47,7 +50,7 @@ class TestRenderTimesheet:
         style = "anvil"
         only_final = False
 
-        result = rendering.render_timesheet(
+        result = render_timesheet(
             user=user,
             timesheet=timesheet,
             out_dir=None,
@@ -66,7 +69,7 @@ class TestRenderTimesheet:
         only_final = True
 
         with tempfile.TemporaryDirectory() as out_dir:
-            rendering.render_timesheet(
+            render_timesheet(
                 user=user,
                 timesheet=timesheet,
                 out_dir=out_dir,
@@ -92,7 +95,7 @@ class TestRenderInvoice:
         document_format = "html"
         only_final = False
 
-        result = rendering.render_invoice(
+        result = render_invoice(
             user=user,
             invoice=invoice,
             out_dir=None,
@@ -107,7 +110,7 @@ class TestRenderInvoice:
         invoice = factories.create_fake_invoice(fake)
         invoice.document_type = "deposit"
 
-        html = rendering.render_invoice(
+        html = render_invoice(
             user=user,
             invoice=invoice,
             out_dir=None,
@@ -127,7 +130,7 @@ class TestRenderInvoice:
         only_final = True
 
         with tempfile.TemporaryDirectory() as out_dir:
-            rendering.render_invoice(
+            render_invoice(
                 user=user,
                 invoice=invoice,
                 out_dir=out_dir,
@@ -147,7 +150,7 @@ class TestRenderInvoice:
         invoice = factories.create_fake_invoice(fake, render=False)
         assert invoice.effective_due_date is not None
 
-        html = rendering.render_invoice(
+        html = render_invoice(
             user=user,
             invoice=invoice,
             out_dir=None,
@@ -163,7 +166,7 @@ class TestRenderInvoice:
         invoice = factories.create_fake_invoice(fake, render=False)
         assert invoice.effective_due_date is not None
 
-        html = rendering.render_invoice(
+        html = render_invoice(
             user=user,
             invoice=invoice,
             out_dir=None,
@@ -202,7 +205,7 @@ def _outside_scope_invoice(fake):
 
 
 def _render(user, invoice, template_name, language="en") -> str:
-    return rendering.render_invoice(
+    return render_invoice(
         user=user,
         invoice=invoice,
         out_dir=None,
@@ -264,7 +267,7 @@ class TestRenderOutsideScopeInvoice:
         assert needle in html
 
     def test_renders_a_pdf(self, fake, tmp_path):
-        rendering.render_invoice(
+        render_invoice(
             user=factories.create_fake_user(fake),
             invoice=_outside_scope_invoice(fake),
             out_dir=tmp_path,
@@ -356,21 +359,19 @@ class TestPdfEngineUnavailable:
     MACOS_14 = "Creating PDFs requires macOS 14 (Sonoma) or newer. Update macOS to create PDFs."
 
     def test_old_macos_asks_for_macos_14(self, monkeypatch, tmp_path):
-        monkeypatch.setattr(rendering, "plutoprint", None)
-        monkeypatch.setattr(rendering.platform, "mac_ver", lambda: ("13.6.1", ("", "", ""), "arm64"))
+        monkeypatch.setattr(pdf, "plutoprint", None)
+        monkeypatch.setattr(pdf.platform, "mac_ver", lambda: ("13.6.1", ("", "", ""), "arm64"))
         html = tmp_path / "doc.html"
         html.write_text("<p>Hi</p>")
-        with pytest.raises(rendering.PdfEngineUnavailable, match=r"^Creating PDFs requires macOS 14"):
-            rendering.convert_html_to_pdf(in_path=html, out_path=tmp_path / "doc.pdf")
-        assert str(rendering.pdf_engine_unavailable_message()) == self.MACOS_14
+        with pytest.raises(PdfEngineUnavailable, match=r"^Creating PDFs requires macOS 14"):
+            convert_html_to_pdf(in_path=html, out_path=tmp_path / "doc.pdf")
+        assert str(pdf_engine_unavailable_message()) == self.MACOS_14
 
     def test_other_systems_ask_for_reinstall(self, monkeypatch):
-        monkeypatch.setattr(rendering, "plutoprint", None)
-        monkeypatch.setattr(rendering.platform, "mac_ver", lambda: ("", ("", "", ""), ""))
-        assert rendering.pdf_engine_unavailable_message() == (
-            "The PDF engine could not be loaded. Reinstall Tuttle to create PDFs."
-        )
+        monkeypatch.setattr(pdf, "plutoprint", None)
+        monkeypatch.setattr(pdf.platform, "mac_ver", lambda: ("", ("", "", ""), ""))
+        assert pdf_engine_unavailable_message() == ("The PDF engine could not be loaded. Reinstall Tuttle to create PDFs.")
 
     def test_available_engine_has_no_message(self):
-        assert rendering.plutoprint is not None
-        assert rendering.pdf_engine_unavailable_message() is None
+        assert pdf.plutoprint is not None
+        assert pdf_engine_unavailable_message() is None

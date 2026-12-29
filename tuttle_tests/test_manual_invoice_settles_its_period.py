@@ -6,9 +6,9 @@ from decimal import Decimal
 import pandas
 import pytest
 
-from tuttle.finance.forecasting import revenue_series
 from tuttle.finance.kpi import compute_kpis
-from tuttle.finance.tax_reserves import compute_planned_revenue
+from tuttle.finance.revenue import compute_planned_revenue
+from tuttle.finance.revenue_series import revenue_series
 from tuttle.model import Address, Client, Contract, ContractType, Cycle, Invoice, InvoiceItem, Project, TimeUnit
 from tuttle.timetracking import invoiced_ranges_by_tag
 

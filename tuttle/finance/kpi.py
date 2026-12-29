@@ -9,14 +9,15 @@ from pandas import DataFrame, Timestamp
 from ..currency import primary_currency
 from ..model import Contract, Invoice, Project, RecurringExpense, TimeUnit
 from ..timetracking import sum_hours_by_tag
-from .forecasting import contracted_this_year_by_contract, contracted_total
-from .tax_reserves import (
+from .revenue import (
     compute_planned_revenue,
-    compute_spendable_income,
+    contracted_this_year_by_contract,
+    contracted_total,
     convert_invoice,
     distinct,
     planned_revenue_by_project,
 )
+from .spendable_income import compute_spendable_income
 
 
 class KPISummary(NamedTuple):
@@ -201,7 +202,7 @@ def revenue_by_client(
 
     The income Spendable Income is estimated on: received and invoiced
     revenue, planned work and *contracted* revenue (from
-    ``forecasting.contracted_this_year_by_contract``). Amounts are in
+    ``revenue.contracted_this_year_by_contract``). Amounts are in
     *currency*; those without an exchange rate are left out, as they are
     from the totals.
     """

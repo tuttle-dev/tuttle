@@ -7,7 +7,8 @@ import pytest
 
 from tuttle import currency as currency_mod
 from tuttle.documents.einvoice import _tax_currency
-from tuttle.finance.tax_reserves import compute_income_tax_reserve, compute_spendable_income
+from tuttle.finance.spendable_income import compute_spendable_income
+from tuttle.finance.tax_reserves import compute_income_tax_reserve
 from tuttle.model import Address, Client, Contract, Cycle, Invoice, InvoiceItem, Project, TimeUnit, User
 from tuttle.tax import NoTaxRules, available_years, get_tax_system, tax_currency
 

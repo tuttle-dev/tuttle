@@ -17,7 +17,7 @@ import pandas
 from loguru import logger
 
 from ..macos_helper import NO_ACCESS, HelperError, query_helper
-from .ics import extract_hashtag
+from .events import extract_hashtag
 
 _IS_DARWIN = platform.system() == "Darwin"
 

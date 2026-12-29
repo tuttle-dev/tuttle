@@ -1,9 +1,8 @@
-"""Calendar integration."""
+"""Calendars in iCalendar files."""
 
 import calendar
 import datetime
 import io
-import re
 from typing import Optional
 
 import ics
@@ -12,15 +11,7 @@ from pandas import DataFrame
 from pandera import check_io
 
 from . import events
-
-
-def extract_hashtag(string) -> str:
-    """Extract the first hashtag from a string."""
-    match = re.search(r"(#\S+)", string)
-    if match:
-        return match.group(1)
-    else:
-        return ""
+from .events import extract_hashtag
 
 
 class Calendar:

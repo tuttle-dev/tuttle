@@ -8,20 +8,21 @@ from types import SimpleNamespace
 import pytest
 from pypdf import PdfWriter
 
-import tuttle.app.core.abstractions as abstractions
 import tuttle.storage.app_db as app_db_mod
 from tuttle import currency
 from tuttle.app.core.dispatch import _intents, dispatch
 from tuttle.app.core.rpc_utils import reset_all
 from tuttle.calendar.ics import ICSCalendar
-from tuttle.documents import rendering
+from tuttle.documents import pdf
 from tuttle.model import Address, BankAccount, Client, Contact, Contract, Cycle, Project, TimeUnit, User
+from tuttle.storage import data_source
+from tuttle.storage.data_source import get_active_db
 
 # Every non-EUR amount in the suite converts at this rate. A fixed number keeps
 # assertions stable; the real ECB average would make them depend on the day.
 STUB_FX_RATE = Decimal("0.9")
 
-REAL_PDF_ENGINE = rendering.plutoprint
+REAL_PDF_ENGINE = pdf.plutoprint
 
 
 @pytest.fixture(autouse=True, scope="session")
@@ -83,14 +84,14 @@ def blank_pdfs():
     Tests that check the PDFs themselves are marked ``real_pdf_engine``.
     """
     with pytest.MonkeyPatch.context() as mp:
-        mp.setattr(rendering, "plutoprint", SimpleNamespace(Book=BlankPdfBook, PAGE_SIZE_A4=None))
+        mp.setattr(pdf, "plutoprint", SimpleNamespace(Book=BlankPdfBook, PAGE_SIZE_A4=None))
         yield
 
 
 @pytest.fixture(autouse=True)
 def real_pdf_engine(request, monkeypatch):
     if request.node.get_closest_marker("real_pdf_engine"):
-        monkeypatch.setattr(rendering, "plutoprint", REAL_PDF_ENGINE)
+        monkeypatch.setattr(pdf, "plutoprint", REAL_PDF_ENGINE)
 
 
 @pytest.fixture
@@ -245,16 +246,16 @@ def harry_tuttle_db(tmp_path_factory):
     def _patched_init(self, app_dir=None):
         orig_app_init(self, app_dir=tmp)
 
-    previous_db = abstractions._active_db_path
+    previous_db = data_source._active_db_path
     app_db_mod.AppDatabase.__init__ = _patched_init
-    abstractions._active_db_path = tmp / "tuttle.db"
+    data_source._active_db_path = tmp / "tuttle.db"
     try:
         assert dispatch("db.ensure", {})["ok"]
         assert dispatch("users.ensure_demo", {})["ok"]
         assert dispatch("users.switch", {"db_file": "harry-tuttle.db"})["ok"]
-        yield abstractions.get_active_db()
+        yield get_active_db()
     finally:
         app_db_mod.AppDatabase.__init__ = orig_app_init
-        abstractions._active_db_path = previous_db
+        data_source._active_db_path = previous_db
         reset_all()
         _intents.clear()

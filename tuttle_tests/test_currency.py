@@ -7,10 +7,11 @@ import pandas
 import pytest
 
 from tuttle import currency as currency_mod
-from tuttle.finance import forecasting, kpi, tax_reserves
-from tuttle.finance.forecasting import revenue_series
 from tuttle.finance.kpi import compute_kpis
-from tuttle.finance.tax_reserves import compute_effective_salary, compute_income_tax_reserve, compute_spendable_income
+from tuttle.finance.revenue_series import revenue_series
+from tuttle.finance.salary import compute_effective_salary
+from tuttle.finance.spendable_income import compute_spendable_income
+from tuttle.finance.tax_reserves import compute_income_tax_reserve
 from tuttle.model import Client, Contract, Cycle, Invoice, InvoiceItem, Project, RecurringExpense, TaxCategory, TimeUnit
 
 
@@ -31,12 +32,14 @@ def stub_rates(monkeypatch):
             Decimal(amount) if base == quote else (Decimal(amount) * Decimal("0.9")).quantize(Decimal("0.01"))
         ),
     )
-    # kpi/tax_reserves/forecasting bound these at import time.
-    monkeypatch.setattr(forecasting, "primary_currency", currency_mod.primary_currency)
-    monkeypatch.setattr(forecasting, "convert", currency_mod.convert)
-    monkeypatch.setattr(kpi, "primary_currency", currency_mod.primary_currency)
-    monkeypatch.setattr(tax_reserves, "convert", currency_mod.convert)
-    monkeypatch.setattr(tax_reserves, "fx_haircut", currency_mod.fx_haircut)
+    # The modules of the finance package bound these at import time.
+    for name, modules in {
+        "primary_currency": ("cash_flow", "kpi", "revenue_series"),
+        "convert": ("expenses", "revenue", "salary"),
+        "fx_haircut": ("salary", "spendable_income"),
+    }.items():
+        for module in modules:
+            monkeypatch.setattr(f"tuttle.finance.{module}.{name}", getattr(currency_mod, name))
 
 
 def _invoice(currency: str, amount: str, vat_rate="0") -> Invoice:
@@ -169,7 +172,7 @@ class TestCurrencyValidation:
 
 
 def test_unresolvable_rate_leaves_the_invoice_out_rather_than_zeroing_it(monkeypatch):
-    monkeypatch.setattr(tax_reserves, "convert", lambda amount, base, quote, on: None)
+    monkeypatch.setattr("tuttle.finance.revenue.convert", lambda amount, base, quote, on: None)
     spending = compute_spendable_income([_invoice("EUR", "1000"), _invoice("USD", "10000")], "Germany", currency="EUR")
 
     assert spending.gross_revenue_ytd == Decimal("1000")
@@ -222,7 +225,7 @@ class TestMonthStart:
 
 def test_income_tax_is_computed_in_the_tax_systems_currency(monkeypatch):
     monkeypatch.setattr(
-        tax_reserves, "fx_rate", lambda base, quote, on: Decimal(11) if (base, quote) == ("EUR", "SEK") else None
+        "tuttle.finance.tax_reserves.fx_rate", lambda base, quote, on: Decimal(11) if (base, quote) == ("EUR", "SEK") else None
     )
     in_eur = compute_income_tax_reserve(Decimal(50000), "Sweden", currency="EUR")
     in_sek = compute_income_tax_reserve(Decimal(550000), "Sweden", currency="SEK")

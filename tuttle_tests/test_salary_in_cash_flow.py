@@ -6,7 +6,7 @@ from decimal import Decimal
 import pytest
 
 from tuttle import currency as currency_mod
-from tuttle.finance.forecasting import cash_flow_series
+from tuttle.finance.cash_flow import cash_flow_series
 from tuttle.model import Cycle, RecurringExpense, SalaryTarget
 
 from .test_tax import _make_invoice

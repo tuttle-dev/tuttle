@@ -16,8 +16,8 @@ from ...calendar.macos import (
     open_calendar_privacy_settings,
 )
 from ...macos_helper import DeveloperToolsMissingError
-from ..core.abstractions import Intent
 from ..core.intent_result import IntentResult
+from ..core.intents import Intent
 from ..projects.intent import ProjectsIntent
 from .aggregation import (
     build_calendar_data,

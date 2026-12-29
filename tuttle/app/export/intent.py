@@ -7,14 +7,14 @@ from typing import Callable
 
 from loguru import logger
 
-from ...documents.rendering import PdfEngineUnavailable
+from ...documents.pdf import PdfEngineUnavailable
 from ...export.listings import LISTINGS, Table
 from ...export.writers import WRITERS, as_text, write_pdf
 from ..clients.intent import ClientsIntent
 from ..contacts.intent import ContactsIntent
 from ..contracts.intent import ContractsIntent
-from ..core.abstractions import Intent
 from ..core.intent_result import IntentResult
+from ..core.intents import Intent
 from ..invoicing.intent import InvoicingIntent
 from ..projects.intent import ProjectsIntent
 from ..salary.intent import SalaryIntent

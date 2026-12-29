@@ -6,9 +6,9 @@ from decimal import Decimal
 import pytest
 
 from tuttle import tax
-from tuttle.finance.forecasting import cash_flow_series
+from tuttle.finance.cash_flow import cash_flow_series
+from tuttle.finance.spendable_income import compute_spendable_income
 from tuttle.finance.tax_prepayments import prepaid_total, prepayments_for
-from tuttle.finance.tax_reserves import compute_spendable_income
 from tuttle.model import (
     Address,
     Client,
