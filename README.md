@@ -3,7 +3,7 @@
   <h1>Tuttle</h1>
 
   [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-green?style=flat-square)](https://github.com/tuttle-dev/tuttle/blob/main/LICENSE)
-  [![Python](https://img.shields.io/badge/python-3.12+-blue?style=flat-square)](https://www.python.org/)
+  [![Python](https://img.shields.io/badge/python-3.14-blue?style=flat-square)](https://www.python.org/)
   [![Release](https://img.shields.io/github/v/release/tuttle-dev/tuttle?style=flat-square&include_prereleases)](https://github.com/tuttle-dev/tuttle/releases)
 
 
