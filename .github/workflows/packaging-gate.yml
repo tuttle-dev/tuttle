@@ -1,8 +1,9 @@
 name: Packaging Gate
 
 # The required check of the merge queue: passes only if the app was packaged on
-# every platform (pack-electron.yml). If GitHub had no free machine for a job,
-# which happens on macOS, it runs that job again, up to four attempts in total.
+# every platform (pack-electron.yml), or if only documentation changed. If GitHub
+# had no free machine for a job, which happens on macOS, it runs that job again,
+# up to four attempts in total.
 #
 # This is a workflow of its own because a run must have ended before its jobs can
 # run again. Running the same job again replaces its result. A job for each
