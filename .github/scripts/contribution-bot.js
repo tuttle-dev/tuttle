@@ -114,7 +114,7 @@ function todoItems(pr, docs) {
   for (const suite of suites.filter((s) => failed(s.conclusion))) {
     // The gate only sums up the other jobs of its workflow.
     const checks = suite.checkRuns.nodes.filter((check) => failed(check.conclusion) && check.name !== GATE);
-    // GitHub had no machine for a job. A second attempt may have passed, but the workflow counts as failed.
+    // GitHub had no machine for a job.
     if (checks.length === 0 && suite.checkRuns.nodes.some((check) => check.conclusion === 'CANCELLED')) continue;
     if (checks.length === 0) items.push(`Find out why a check fails. ([checks](${pr.url}/checks))`);
     items.push(...checkItems(checks, known));
@@ -140,14 +140,17 @@ function todoComment(pr, items) {
   ].join('\n') + SIGNATURE;
 }
 
-/** The jobs that made the merge queue give up: the required checks, and for the gate the jobs that it sums up. */
+/** The jobs that made the merge queue give up: the required checks, and for the gate the packaging jobs that it sums up. */
 function queueCulprits(commit) {
-  const bad = (check) => check.conclusion && !['SUCCESS', 'SKIPPED', 'NEUTRAL'].includes(check.conclusion);
-  return (commit?.checkSuites.nodes ?? []).flatMap((suite) => {
-    const checks = suite.checkRuns.nodes.filter(bad);
-    const required = checks.filter((check) => check.isRequired);
+  const suites = commit?.checkSuites.nodes ?? [];
+  const bad = (suite) => suite.checkRuns.nodes.filter((check) => check.conclusion && !['SUCCESS', 'SKIPPED', 'NEUTRAL'].includes(check.conclusion));
+  // The packaging is a workflow of its own, see packaging-gate.yml.
+  const packaging = suites.filter((suite) => suite.workflowRun?.workflow.name === 'Pack Electron App').flatMap(bad);
+  return suites.flatMap((suite) => {
+    const required = bad(suite).filter((check) => check.isRequired);
     if (!required.some((check) => check.name === GATE)) return required;
-    return checks.length > 1 ? checks.filter((check) => check.name !== GATE) : checks;
+    const jobs = [...bad(suite), ...packaging].filter((check) => check.name !== GATE);
+    return jobs.length > 0 ? jobs : required;
   });
 }
 
@@ -283,7 +286,7 @@ const QUEUE_REMOVAL = `query ($owner: String!, $repo: String!, $number: Int!) {
         __typename
         ... on AddedToMergeQueueEvent { actor { login } }
         ... on RemovedFromMergeQueueEvent { createdAt reason actor { __typename } beforeCommit {
-          checkSuites(last: 30) { nodes { checkRuns(first: 20, filterBy: { checkType: LATEST }) { nodes {
+          checkSuites(last: 30) { nodes { workflowRun { workflow { name } } checkRuns(first: 20, filterBy: { checkType: LATEST }) { nodes {
             name conclusion url isRequired(pullRequestNumber: $number)
             annotations(first: 10) { nodes { message } }
             steps(first: 30) { nodes { name conclusion } }

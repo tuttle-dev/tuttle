@@ -76,13 +76,11 @@ test('the to-do list names what is left', () => {
 });
 
 test('a missing machine is not the fault of the author', () => {
-  const smoke = (second, gate, linux = 'SUCCESS') => suite('Core Smoke Test', 'FAILURE', [check('smoke (linux-x64)', linux),
-    check('smoke (macos-arm64)', 'CANCELLED'), check('smoke (macos-arm64, second attempt)', second), check('Core smoke gate', gate)]);
-  const count = (...jobs) => todoItems(pullRequest({ suites: [...PASSED, smoke(...jobs)] }), 'docs').length;
-  assert.equal(count('SUCCESS', 'SUCCESS'), 0, 'the second attempt passed');
-  assert.equal(count('CANCELLED', 'FAILURE'), 0, 'neither attempt found a machine');
-  assert.equal(count('FAILURE', 'FAILURE'), 1, 'the second attempt found an error');
-  assert.equal(count('SUCCESS', 'FAILURE', 'FAILURE'), 1, 'another platform failed');
+  const smoke = (linux) => suite('Core Smoke Test', 'FAILURE',
+    [check('smoke (linux-x64)', linux), check('smoke (macos-arm64)', 'CANCELLED'), check('Core smoke gate', 'FAILURE')]);
+  const count = (linux) => todoItems(pullRequest({ suites: [...PASSED, smoke(linux)] }), 'docs').length;
+  assert.equal(count('SUCCESS'), 0);
+  assert.equal(count('FAILURE'), 1, 'another platform failed');
 });
 
 test('there is no to-do list before the checks have finished', () => {
@@ -161,7 +159,7 @@ const removed = (workflows, { reason = 'failed_checks', by = 'Bot', events = [],
   timelineItems: { nodes: [
     { __typename: 'AddedToMergeQueueEvent', actor: { login: 'maintainer' } },
     { __typename: 'RemovedFromMergeQueueEvent', createdAt: ago(1), reason, actor: { __typename: by },
-      beforeCommit: { checkSuites: { nodes: workflows.map((nodes) => ({ checkRuns: { nodes } })) } } },
+      beforeCommit: { checkSuites: { nodes: workflows.map((nodes) => ({ workflowRun: { workflow: { name: nodes.workflow } }, checkRuns: { nodes } })) } } },
     ...events,
   ] },
   ...more,
@@ -211,6 +209,16 @@ test('if only packaging fails in the merge queue, it is up to the maintainer', (
   const both = queueComment(removed([[packing, smoke, GATE]]), 'docs');
   assert.match(both, /@sam, the merge queue removed[^]*x\/smoke/);
   assert.doesNotMatch(both, /x\/pack/, 'the author is asked for the smoke test only');
+});
+
+test('the gate of the merge queue stands for the packaging, which is another workflow', () => {
+  const gate = [job('Core smoke gate', 'FAILURE', { isRequired: true, step: 'Verify that the app was packaged on every platform' })];
+  const packaging = (...jobs) => Object.assign(jobs, { workflow: 'Pack Electron App' });
+  const smoke = job('linux', 'FAILURE', { step: 'Smoke-test core (every domain bundled)' });
+  assert.match(queueComment(removed([packaging(MAC), gate]), 'docs'), /@maintainer[^]*no free machine.*x\/mac/);
+  assert.match(queueComment(removed([gate, packaging(smoke, MAC)]), 'docs'), /@sam[^]*just build-core smoke-core.*x\/linux/);
+  const pytest = [job('test', 'FAILURE', { isRequired: true, step: 'Test with pytest' })];
+  assert.doesNotMatch(queueComment(removed([pytest, packaging(smoke)]), 'docs'), /x\/linux/, 'the gate did not fail');
 });
 
 test('checks that did not stop the merge queue are not blamed', () => {

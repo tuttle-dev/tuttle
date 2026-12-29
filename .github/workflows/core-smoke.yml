@@ -4,11 +4,8 @@ name: Core Smoke Test
 # core on every platform, without packaging the app, and checks that every RPC
 # domain is bundled. The merge queue then packages the app (pack-electron.yml).
 #
-# GitHub gives up on a job if it finds no free machine for 15 minutes or more,
-# which happens on macOS. So macOS has a job of its own, with a second attempt.
-#
 # "Core smoke gate" is a required check. In the merge queue, the job of the same
-# name in pack-electron.yml reports it.
+# name in packaging-gate.yml reports it.
 
 on:
   pull_request:
@@ -67,33 +64,19 @@ jobs:
     runs-on: macos-latest
     steps: *smoke-steps
 
-  # Only if GitHub had no machine. It reports that as "abandoned", which it does
-  # not document. A build that fails or is cancelled is not repeated.
-  # On macos-15, which has machines of its own and builds the released app.
-  smoke-macos-second:
-    name: smoke (macos-arm64, second attempt)
-    needs: smoke-macos
-    if: always() && needs.smoke-macos.result == 'abandoned'
-    runs-on: macos-15
-    steps: *smoke-steps
-
   # Single aggregated status so branch protection needs only ONE required check
   # name regardless of how many platforms the matrix grows to.
   gate:
     name: Core smoke gate
     if: always()
-    needs: [smoke, smoke-macos, smoke-macos-second]
+    needs: [smoke, smoke-macos]
     runs-on: ubuntu-latest
     steps:
     - name: Verify all smoke jobs passed
       env:
         OTHERS: ${{ needs.smoke.result }}
         MACOS: ${{ needs.smoke-macos.result }}
-        MACOS_SECOND: ${{ needs.smoke-macos-second.result }}
       run: |
-        if [ "$MACOS" = "abandoned" ]; then
-          MACOS="$MACOS_SECOND"
-        fi
         echo "macOS: $MACOS, other platforms: $OTHERS"
         # skipped: switched off above
         [[ "$MACOS" = "success" || "$MACOS" = "skipped" ]] && [ "$OTHERS" = "success" ]
