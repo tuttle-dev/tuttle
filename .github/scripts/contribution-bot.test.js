@@ -177,6 +177,17 @@ test('if the change fails in the merge queue, the author is told what to fix', (
   assert.match(queueComment(removed([[smoke, GATE]]), 'docs'), /just build-core smoke-core.*x\/linux/);
 });
 
+test('if only packaging fails in the merge queue, it is up to the maintainer', () => {
+  const packing = job('pack', 'FAILURE', { step: 'Package Electron app (unsigned)' });
+  const smoke = job('smoke', 'FAILURE', { step: 'Smoke-test core (every domain bundled)' });
+  const comment = queueComment(removed([[packing, GATE]]), 'docs');
+  assert.match(comment, /@maintainer, the merge queue removed[^]*x\/pack[^]*up to the maintainers/);
+  assert.doesNotMatch(comment, /@sam/);
+  const both = queueComment(removed([[packing, smoke, GATE]]), 'docs');
+  assert.match(both, /@sam, the merge queue removed[^]*x\/smoke/);
+  assert.doesNotMatch(both, /x\/pack/, 'the author is asked for the smoke test only');
+});
+
 test('checks that did not stop the merge queue are not blamed', () => {
   const optional = job('pack', 'FAILURE', { step: 'Package' });
   assert.doesNotMatch(queueComment(removed([[optional], [MAC, GATE]]), 'docs'), /x\/pack/);

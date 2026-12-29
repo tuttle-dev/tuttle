@@ -64,17 +64,21 @@ function advice(docs) {
     'TypeScript type-check': `Fix the type errors that \`cd ui && npx tsc --noEmit\` shows. ${later}`,
     'Test the UI with node:test': `Fix the failing UI tests: \`cd ui && npm test\`. ${later}`,
     'Test with pytest': 'Fix the failing Python tests: `uv run pytest`.',
-    // These two run only in the merge queue.
     'Build Python core (PyInstaller)': 'Fix the build of the Python core: `just build-core`.',
     'Smoke-test core (every domain bundled)': 'Fix what the smoke test of the bundled core reports: `just build-core smoke-core`.',
   };
 }
 
-/** The to-do item for a failed check. Its name and output are never copied. */
-function checkItem(check, known) {
+/** The advice for a failed check, by its name or by the step it failed at, if there is any. */
+function adviceFor(check, known) {
   const step = check.steps.nodes.find((s) => s.conclusion === 'FAILURE')?.name;
   const key = [check.name, step].find((name) => Object.hasOwn(known, name));
-  return `${key ? known[key] : 'Find out why this check fails.'} ([log](${check.url}))`;
+  return key && known[key];
+}
+
+/** The to-do item for a failed check. Its name and output are never copied. */
+function checkItem(check, known) {
+  return `${adviceFor(check, known) ?? 'Find out why this check fails.'} ([log](${check.url}))`;
 }
 
 /** What the author has to do before the pull request can be merged, or null while the checks have not finished. */
@@ -170,7 +174,13 @@ function queueComment(pr, docs) {
   const failed = culprits.filter((check) => ['FAILURE', 'TIMED_OUT'].includes(check.conclusion));
   if (failed.length > 0) {
     const known = advice(docs);
-    return comment(author, [...failed.map((check) => checkItem(check, known)), thenAgain],
+    // The author fixes the tests and the smoke test, a maintainer what fails only when the app is packaged.
+    const forAuthor = failed.filter((check) => adviceFor(check, known));
+    if (forAuthor.length === 0) {
+      return comment(added, [...failed.map((check) => checkItem(check, known)), again],
+        'This is up to the maintainers: neither the tests nor the smoke test failed.');
+    }
+    return comment(author, [...forAuthor.map((check) => checkItem(check, known)), thenAgain],
       `The queue tests the change together with the current \`${pr.baseRefName}\`. To see the failure on the branch, merge \`${pr.baseRefName}\` into it.`);
   }
   const noRunner = culprits.find((check) => check.annotations.nodes.some((a) => a.message.includes('not acquired by Runner')));
