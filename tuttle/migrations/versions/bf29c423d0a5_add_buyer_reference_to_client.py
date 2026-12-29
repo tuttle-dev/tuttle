@@ -1,7 +1,7 @@
 """add buyer reference to client
 
 Revision ID: bf29c423d0a5
-Revises: 3497abbca2cb
+Revises: 2c09d199ee6a
 Create Date: 2026-12-25 22:18:53.757341
 
 ======================================================================
@@ -47,7 +47,7 @@ import sqlmodel.sql.sqltypes  # noqa: F401 — ensures runtime resolution of Aut
 from alembic import op
 
 revision: str = "bf29c423d0a5"
-down_revision: Union[str, Sequence[str], None] = "3497abbca2cb"
+down_revision: Union[str, Sequence[str], None] = "2c09d199ee6a"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
